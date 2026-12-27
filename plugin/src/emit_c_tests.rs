@@ -43,6 +43,11 @@ fn a_method_name_becomes_a_c_name() {
         ("Get", "get"),
         ("Switch", "switch_"),
         ("Set_Mode", "set_mode"),
+        ("Delete", "delete_"),
+        ("New", "new_"),
+        ("StaticAssert", "static_assert_"),
+        ("Main", "main"),
+        ("Repeat", "repeat"),
     ] {
         assert_eq!(snake(from), to);
     }

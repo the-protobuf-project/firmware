@@ -1,8 +1,7 @@
 //! The words that no name of firmware.yaml may be: the keywords of the languages of the generated files, and the names the generated code uses itself.
 
-/// The words of C11, C++20, Kotlin and Swift that cannot be a name in generated code.
-pub(crate) const KEYWORDS: &[&str] = &[
-    // C and C++
+/// The words of C (to C23) and C++20 that cannot be a name in generated code.
+pub(crate) const C_WORDS: &[&str] = &[
     "alignas",
     "alignof",
     "and",
@@ -99,6 +98,11 @@ pub(crate) const KEYWORDS: &[&str] = &[
     "NULL",
     "errno",
     "main",
+    "typeof",
+];
+
+/// The words of Kotlin and Swift that cannot be a name in generated code.
+pub(crate) const KEYWORDS: &[&str] = &[
     // Kotlin
     "as",
     "fun",
@@ -110,7 +114,6 @@ pub(crate) const KEYWORDS: &[&str] = &[
     "package",
     "super",
     "typealias",
-    "typeof",
     "val",
     "var",
     "when",

@@ -3,7 +3,7 @@
 //! without passing this rule or another one of the same strictness (the pin and the numbers are numbers; the find name has its own rule in read_find.rs).
 
 use crate::error::{Error, Loc};
-use crate::names_words::{KEYWORDS, OURS};
+use crate::names_words::{C_WORDS, KEYWORDS, OURS};
 
 /// The most characters of a name.
 pub const MAX_LEN: usize = 32;
@@ -63,7 +63,7 @@ pub fn problem(kind: Kind, name: &str) -> Option<String> {
         return None;
     }
     let id = name.replace('-', "_");
-    if KEYWORDS.contains(&id.as_str()) {
+    if C_WORDS.contains(&id.as_str()) || KEYWORDS.contains(&id.as_str()) {
         return Some(format!("`{id}` is a word of C, C++, Kotlin or Swift"));
     }
     if OURS.contains(&id.as_str()) {

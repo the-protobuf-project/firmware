@@ -41,7 +41,7 @@ pub fn render_all(
     }
     if let (Some(c), Some(f)) = (&p.contract, file) {
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
-        let proj = if w.proto.is_empty() {
+        let mut proj = if w.proto.is_empty() {
             emit_model::bare(&contract, &w)?
         } else {
             emit_model::project(f, &contract, &w)?
@@ -61,6 +61,10 @@ pub fn render_all(
         let rows = crate::settings::rows(&w, f)?;
         if w.device_service && (w.claim.is_some() || !rows.is_empty()) {
             app = crate::emit_settings::add(app, &proj, &rows, w.claim.is_some())?;
+            proj.settings = Some(crate::emit_c_settings::Decl {
+                rows: rows.clone(),
+                claim: w.claim.is_some(),
+            });
         }
         if !rows.is_empty() {
             files.push((

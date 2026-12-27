@@ -18,6 +18,9 @@ pub mod emit_c;
 pub mod emit_c_parts;
 #[cfg(test)]
 mod emit_c_parts_tests;
+pub mod emit_c_settings;
+#[cfg(test)]
+mod emit_c_settings_tests;
 #[cfg(test)]
 mod emit_c_tests;
 pub mod emit_device;

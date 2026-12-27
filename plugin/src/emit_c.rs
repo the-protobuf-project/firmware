@@ -4,7 +4,9 @@
 
 use crate::emit::base;
 use crate::emit_c_parts::{events, members};
+use crate::emit_c_settings;
 use crate::emit_model::{Method, Proj};
+use crate::names_words::C_WORDS;
 use std::fmt::Write;
 
 /// The members that the table of handlers has beside the methods, with their words.
@@ -14,16 +16,15 @@ const HOOKS: &[(&str, &str)] = &[
     ("link_lost", "Runs when the connection was lost; optional."),
 ];
 
-/// The words that C11 keeps for itself and a method name could become.
-const KEYWORDS: &[&str] = &[
-    "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else",
-    "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register",
-    "restrict", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef",
-    "union", "unsigned", "void", "volatile", "while", "bool", "true", "false",
-];
+/// The optional members of the table of this project beside the methods and the events of the buttons.
+fn hooks(p: &Proj) -> Vec<(&'static str, &'static str)> {
+    let settings = p.settings.as_ref().map(|_| emit_c_settings::HOOK);
+    HOOKS.iter().copied().chain(settings).collect()
+}
 
 /// Returns a method name as a C name: SwitchLed gives switch_led, GetLEDState gives
-/// get_led_state, and Switch gives switch_ because switch is a word of C.
+/// get_led_state, and Switch gives switch_ because switch is a word of C. The header is read by C++ too,
+/// so Delete gives delete_. (main is a name like any other for a member.)
 pub fn snake(name: &str) -> String {
     let c: Vec<char> = name.chars().collect();
     let mut o = String::new();
@@ -37,7 +38,7 @@ pub fn snake(name: &str) -> String {
         }
         o.push(x.to_ascii_lowercase());
     }
-    if KEYWORDS.contains(&o.as_str()) {
+    if o != "main" && C_WORDS.contains(&o.as_str()) {
         o.push('_');
     }
     o
@@ -45,7 +46,7 @@ pub fn snake(name: &str) -> String {
 
 /// Refuses what the C table of handlers cannot say: two members of one name.
 fn check(p: &Proj) -> Result<(), String> {
-    let mut seen: Vec<String> = HOOKS.iter().map(|h| h.0.to_owned()).collect();
+    let mut seen: Vec<String> = hooks(p).iter().map(|h| h.0.to_owned()).collect();
     for m in &p.methods {
         let n = snake(&m.name);
         if seen.contains(&n) {
@@ -94,6 +95,7 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
         o.push_str(&members(p)?);
         let _ = writeln!(o, "}} {n}_parts;\n");
     }
+    o.push_str(&emit_c_settings::structs(p));
     let _ = writeln!(
         o,
         "/** The application, given to every handler. There is one, and it lives as long as the program. */\ntypedef struct {n}_app {{"
@@ -101,14 +103,17 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
     if !p.parts.is_empty() {
         let _ = writeln!(o, "  {n}_parts parts; /**< The parts. */");
     }
+    o.push_str(&emit_c_settings::members(p));
     let _ = writeln!(
         o,
         "  tpp_fw_runner *runner; /**< The runner, for alarms and posted records. */\n}} {n}_app;\n"
     );
-    let more = if events(p).is_empty() {
+    let more = if events(p).is_empty() && p.settings.is_none() {
         "three optional ones"
-    } else {
+    } else if p.settings.is_none() {
         "optional ones for the life of the device and for each button"
+    } else {
+        "optional ones for the life of the device, for its settings and for each button"
     };
     let _ = writeln!(
         o,
@@ -124,7 +129,7 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
             m.name
         );
     }
-    for (h, what) in HOOKS {
+    for (h, what) in hooks(p) {
         let _ = writeln!(o, "  void (*{h})({n}_app *app); /**< {what} */");
     }
     for e in events(p) {
@@ -153,8 +158,14 @@ pub fn app_hpp(p: &Proj, head: &str) -> String {
         .map(|x| format!("    c_.parts.{0} = tpp::fw::CHandle(parts.{0});\n", x.name))
         .collect();
     let mut o = format!(
-        "{head}\n\n// The App of a project in C: it gives each call to the owner's table {n}_app_handlers ({n}.app.h). All behaviour is in {n}.app.hpp and the library,\n// as for a project in C++.\n#ifndef {g}\n#define {g}\n\n#include \"{n}.app.h\"\n#include \"{n}.app.hpp\"\n#include \"tpp/firmware/app_c.hpp\"\n\n/// The application: the base of {n} over the owner's C functions.\nstruct App : {ns}::{b}<App> {{\n  /// Makes the C handles on the parts.\n  App() {{\n{}  }}\n  App(const App&) = delete;             ///< Not copyable: the C handles point into it.\n  App& operator=(const App&) = delete;  ///< Not assignable.\n\n  /// Gives the C side the runner, then serves the methods.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner{reach}) {{\n    c_.runner = tpp::fw::CHandle(runner);\n    return {b}::bind(conn, runner{pass});\n  }}\n",
-        fill.concat()
+        "{head}\n\n// The App of a project in C: it gives each call to the owner's table {n}_app_handlers ({n}.app.h). All behaviour is in {n}.app.hpp and the library,\n// as for a project in C++.\n#ifndef {g}\n#define {g}\n\n#include \"{n}.app.h\"\n#include \"{n}.app.hpp\"\n#include \"tpp/firmware/app_c.hpp\"\n\n/// The application: the base of {n} over the owner's C functions.\nstruct App : {ns}::{b}<App> {{\n  /// Makes the C handles on the parts{}.\n  App() {{\n{}{}  }}\n  App(const App&) = delete;             ///< Not copyable: the C handles point into it.\n  App& operator=(const App&) = delete;  ///< Not assignable.\n\n  /// Gives the C side the runner, then serves the methods.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner{reach}) {{\n    c_.runner = tpp::fw::CHandle(runner);\n    return {b}::bind(conn, runner{pass});\n  }}\n",
+        if p.settings.is_some() {
+            " and the settings"
+        } else {
+            ""
+        },
+        fill.concat(),
+        emit_c_settings::fill(p)
     );
     for m in &p.methods {
         let (name, c) = (&m.name, snake(&m.name));
@@ -164,8 +175,8 @@ pub fn app_hpp(p: &Proj, head: &str) -> String {
             m.input, m.output
         );
     }
-    let hooks = HOOKS.iter().map(|h| h.0.to_owned());
-    for h in hooks.chain(events(p).into_iter().map(|e| e.name)) {
+    let named = hooks(p).into_iter().map(|h| h.0.to_owned());
+    for h in named.chain(events(p).into_iter().map(|e| e.name)) {
         let _ = write!(
             o,
             "\n  /// Calls {h} of the owner, if there is one.\n  void {h}() {{\n    if ({n}_app_handlers.{h} != nullptr) {n}_app_handlers.{h}(&c_);\n  }}\n"

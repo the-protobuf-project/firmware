@@ -63,6 +63,8 @@ pub struct Proj {
     pub retired: bool,
     /// The parts.
     pub parts: Vec<PartDecl>,
+    /// The settings, when the device has any (emit_run.rs fills it).
+    pub settings: Option<crate::emit_c_settings::Decl>,
     /// The language of the owner's code.
     pub language: Language,
     /// True when the device answers the standard service (device_service: true).
@@ -189,5 +191,6 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         parts: parts(w),
         device: w.device_service,
         language: w.language,
+        settings: None,
     })
 }

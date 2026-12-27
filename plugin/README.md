@@ -69,7 +69,8 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 - With `language: c` in `firmware.yaml` (the default is `cpp`), two more:
   `NAME.app.h` (C11: the parts and the table of handlers that the owner's C file
   fills) and `app.hpp` (the App that calls that table). Every part works in C: LEDs, buttons, analog
-  sensors and dimmers; the table has `NAME_pressed` and `NAME_released` for each button. The code is in
+  sensors and dimmers; the table has `NAME_pressed` and `NAME_released` for each button. The settings are
+  handles by name in `app->settings`, and the table has `settings_changed` (`settings_allowed` is for C++ only). The code is in
   `src/emit_c.rs` and `src/emit_c_parts.rs`; a method whose C name is that of a button's event is an error.
 
 - The claim, off by default: the line `claim: BUTTON` at the top of
