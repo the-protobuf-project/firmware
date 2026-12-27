@@ -68,22 +68,36 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   for a computer) and `NAME.app_main.cpp` (the entry for ESP-IDF).
 - With `language: c` in `firmware.yaml` (the default is `cpp`), two more:
   `NAME.app.h` (C11: the parts and the table of handlers that the owner's C file
-  fills) and `app.hpp` (the App that calls that table). The code is in
-  `src/emit_c.rs`; a part with no C interface is an error.
+  fills) and `app.hpp` (the App that calls that table). Every part works in C: LEDs, buttons, analog
+  sensors and dimmers; the table has `NAME_pressed` and `NAME_released` for each button. The settings are
+  handles by name in `app->settings`, and the table has `settings_changed` (`settings_allowed` is for C++ only). The code is in
+  `src/emit_c.rs` and `src/emit_c_parts.rs`; a method whose C name is that of a button's event is an error.
 
 - The claim, off by default: the line `claim: BUTTON` at the top of
   `firmware.yaml` names a wired button. A new device then waits, outputs safe,
-  until a host sends the command `claim`; holding the button gives the claim up.
+  until a host sends the command `claim`; holding the button gives the claim up. That is a factory reset: the settings and their secrets are erased first.
   Without the line the output is unchanged. **The claim is a flag and no
   protection: it has no secret.**
 
 - `device_service: true` in `firmware.yaml` (default false): the application base also holds the standard
   device service. One more file, `NAME.device.hpp`, has the description of the device, whether its transports are
-  a radio, and the pin table of the board as two sets, read from `firmware/boards/BOARD/pins.yaml` of `runtime=`
+  a radio, and the pin table of the board as sets (the pins it has, those that are refused, those with an ADC or a PWM), read from `firmware/boards/BOARD/pins.yaml` of `runtime=`
   (required then). With this key `proto:` may be left out: the project has the standard service only
   (`examples/bench`), and no `NAME.codec.hpp`.
 
-**Comes next:** the settings glue, the build check of the wired pins against the board's pin table (refused and
+- The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and
+  writes by field number. One more file, `NAME.settings.hpp`, has their table; the range comes from `buf.validate`, the default from the block
+  `settings:` of `firmware.yaml` (every field needs one but `bytes`, which start empty), and `INPUT_ONLY` makes a setting a secret. The application base gets the
+  member `settings` and calls `settings_changed()` of the owner's class, if it has one, after a change. It is called with no link too, and not in Safe or before
+  `started()`. A field of another type, a rule the
+  device cannot check (`cel`, `required`, `ignore`, a rule of another type, any rule of a bool, `buf.validate.message`), a name with an upper-case letter or of a C macro, a missing or wrong default, and more than 63 settings or 234 bytes are errors. With `claim:` the hold time of the button is a
+  setting too, also in a project with no `Settings`. 
+  If the owner's class has `bool settings_allowed(const NAME::Settings& next) const`, it is asked before a write is kept, and a "no" refuses the
+  change. It must allow the defaults, because a reset is not asked about, and two settings that depend on each other must be written in an order that it allows; `NAME::Settings` is a generated struct with every setting by name. This is for C++ only: `language: c` has no such function.
+  A `settings:` block without `device_service: true` is refused with its line. A message `Settings` in the proto without the service is no error, because
+  the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
+
+**Comes next:** the build check of the wired pins against the board's pin table (refused and
 strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the
 `max_hold_ms` column of the wiring table.
 
@@ -104,6 +118,7 @@ src/generate.rs     the parameters, the loading and the wiring table
 src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
 src/model.rs        the typed wiring: build, parts, settings, switches
 src/read*.rs        firmware.yaml into the model, with the shape errors
+src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
 src/check.rs        the build checks of safety-and-faults.md, part 9

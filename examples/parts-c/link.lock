@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: tpp.firmware.v1.Device.ExecuteCommand
+    input: tpp.firmware.v1.ExecuteCommandRequest
+    output: tpp.firmware.v1.ExecuteCommandResponse
+    hash: 3cf95e58
+    digest: 9515cb6a
+  - id: 33
+    kind: topic
+    name: tpp.firmware.v1.Device.PublishEvent
+    input: tpp.firmware.v1.PublishEventRequest
+    output: tpp.firmware.v1.PublishEventResponse
+    hash: 8c48e44f
+    digest: eb0b1e81
+  - id: 34
+    kind: call
+    name: gadget.v1.Gadget.AdjustDimmer
+    input: gadget.v1.AdjustDimmerRequest
+    output: gadget.v1.GadgetState
+    hash: cad161d5
+    digest: ffaf33db
+  - id: 35
+    kind: call
+    name: gadget.v1.Gadget.GetGadgetState
+    input: gadget.v1.GetGadgetStateRequest
+    output: gadget.v1.GadgetState
+    hash: 8cb7d0ab
+    digest: 04e3725e

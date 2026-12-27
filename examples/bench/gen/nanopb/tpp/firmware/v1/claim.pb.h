@@ -24,11 +24,14 @@ typedef struct _tpp_firmware_v1_ClaimCommand {
  its application starts. */
 typedef struct _tpp_firmware_v1_ClaimReply {
     /* How the command ended: google.rpc.Code, 0 to 16. ALREADY_EXISTS when the device was
- claimed before. A host that lost the reply of its own claim gets this on its next try. */
+ claimed before. A host that lost the reply of its own claim gets this on its next try.
+ INTERNAL when the settings of an earlier owner are still there and cannot be erased:
+ the device then stays unclaimed. */
     google_rpc_Code status;
     /* A short text for a person, at most 24 bytes. It says why when the status is not OK.
- With status OK it is empty, or says that the store failed: the device then runs,
- and is unclaimed again after a restart. */
+ With status OK it is empty, or says that the store failed: the device then runs with
+ the defaults of its settings, takes no change of them, and is unclaimed again after a
+ restart. Another claim tries it again. */
     char text[25];
 } tpp_firmware_v1_ClaimReply;
 

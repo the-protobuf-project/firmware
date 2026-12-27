@@ -10,29 +10,29 @@ namespace gadget::v1::link {
 /// The number of table entries, removed ones included.
 inline constexpr std::size_t kTableSize = 4;
 /// The digest d(4) of all names of the table.
-inline constexpr std::uint32_t kNamesDigest = 0x623b6855u;
+inline constexpr std::uint32_t kNamesDigest = 0x5e72e304u;
 /// The digest of the schema of the payload messages.
-inline constexpr std::uint32_t kSchemaDigest = 0x8ab1732eu;
+inline constexpr std::uint32_t kSchemaDigest = 0x34252fddu;
 /// The digests d(0)..d(4) of the first 0 to 4 names of the table.
-inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0xab6bb46eu, 0x4f33acebu, 0x115c939du, 0x623b6855u};
+inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0xdb33afffu, 0x5e72e304u};
 /// The removed ids: pass each to link.retire.
 inline constexpr std::array<std::uint32_t, 0> kRetired{};
 /// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 3;
-/// The largest encoded gadget.v1.GetGadgetRequest, in bytes.
-inline constexpr std::size_t kGetGadgetRequestMaxSize = 10;
+/// The largest encoded gadget.v1.GetGadgetStateRequest, in bytes.
+inline constexpr std::size_t kGetGadgetStateRequestMaxSize = 18;
 /// The largest encoded gadget.v1.GadgetState, in bytes.
-inline constexpr std::size_t kGadgetStateMaxSize = 34;
-/// The largest encoded gadget.v1.SetDimRequest, in bytes.
-inline constexpr std::size_t kSetDimRequestMaxSize = 13;
+inline constexpr std::size_t kGadgetStateMaxSize = 54;
+/// The largest encoded gadget.v1.AdjustDimmerRequest, in bytes.
+inline constexpr std::size_t kAdjustDimmerRequestMaxSize = 21;
 
-/// Call GetGadget: host to device, channel 2, acknowledged.
-inline constexpr tpp::link::Method<::gadget::v1::GetGadgetRequest, ::gadget::v1::GadgetState> kGetGadget{.id = 32, .channel = 2};
-/// The deadline of GetGadget, the whole call.
-inline constexpr std::chrono::milliseconds kGetGadgetDeadline{5000};
+/// Call GetGadgetState: host to device, channel 2, acknowledged.
+inline constexpr tpp::link::Method<::gadget::v1::GetGadgetStateRequest, ::gadget::v1::GadgetState> kGetGadgetState{.id = 35, .channel = 2};
+/// The deadline of GetGadgetState, the whole call.
+inline constexpr std::chrono::milliseconds kGetGadgetStateDeadline{5000};
 
-/// Call SetDim: host to device, channel 2, acknowledged.
-inline constexpr tpp::link::Method<::gadget::v1::SetDimRequest, ::gadget::v1::GadgetState> kSetDim{.id = 33, .channel = 2};
-/// The deadline of SetDim, the whole call.
-inline constexpr std::chrono::milliseconds kSetDimDeadline{5000};
+/// Call AdjustDimmer: host to device, channel 2, acknowledged.
+inline constexpr tpp::link::Method<::gadget::v1::AdjustDimmerRequest, ::gadget::v1::GadgetState> kAdjustDimmer{.id = 34, .channel = 2};
+/// The deadline of AdjustDimmer, the whole call.
+inline constexpr std::chrono::milliseconds kAdjustDimmerDeadline{5000};
 }  // namespace gadget::v1::link

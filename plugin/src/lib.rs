@@ -15,6 +15,12 @@ pub mod claim;
 mod claim_tests;
 pub mod emit;
 pub mod emit_c;
+pub mod emit_c_parts;
+#[cfg(test)]
+mod emit_c_parts_tests;
+pub mod emit_c_settings;
+#[cfg(test)]
+mod emit_c_settings_tests;
 #[cfg(test)]
 mod emit_c_tests;
 pub mod emit_device;
@@ -26,6 +32,7 @@ mod emit_entry_tests;
 pub mod emit_model;
 pub mod emit_parts;
 pub mod emit_run;
+pub mod emit_settings;
 #[cfg(test)]
 mod emit_tests;
 pub mod error;
@@ -64,6 +71,18 @@ pub mod read;
 mod read_cx;
 mod read_find;
 mod read_part;
+pub mod settings;
+#[cfg(test)]
+mod settings_check_tests;
+mod settings_range;
+#[cfg(test)]
+mod settings_refuse_tests;
+mod settings_rules;
+mod settings_service;
+#[cfg(test)]
+mod settings_service_tests;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod tests;
 mod yaml;

@@ -38,6 +38,10 @@ fn the_pin_table_gives_two_sets() {
         e.contains("refused.flash must be a list of pin numbers"),
         "{e}"
     );
+    assert_eq!((t.adc, t.pwm), (0, 0), "a table that does not say has none");
+    let more = "adc:\n  adc1: [1, 2]\n  adc2: [4]\npwm:\n  pins: [2, 5]\n";
+    let t = pin_table::read("pins.yaml", &format!("{TABLE}{more}")).expect("reads");
+    assert_eq!((t.adc, t.pwm), (0b1_0110, 0b10_0100));
     let e = pin_table::load(None, "b1").expect_err("no runtime");
     assert!(e.starts_with("parameter runtime: is not set."), "{e}");
 }

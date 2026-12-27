@@ -20,7 +20,7 @@ struct Raw {
 
 /// The sizes of the host's link: the same table and channels, and room for a larger message than the device accepts, so that the host can try to send it.
 inline constexpr tpp::link::Limits kHostLimits{.max_packet = 244, .mtu = 244, .channels = blink_host_table::kChannelsNeeded, .max_message = 64, .rx_slots = 1,
-                                               .tx_slots = 1, .max_calls = 2, .handlers = 0, .stream = true, .stream_window = 0};
+                                               .tx_slots = 1, .max_calls = 2, .handlers = blink_host_table::kRetired.size(), .stream = true, .stream_window = 0};
 
 /// What the host knows of the last call it made.
 struct Answer {

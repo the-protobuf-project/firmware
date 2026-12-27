@@ -73,10 +73,6 @@ TEST(Pins, ValuesOutsideTheProtoAreRefused) {
   q = Setup(kFreePin, tpp_firmware_v1_PinMode_PIN_MODE_OUTPUT);
   Any(q.command.pin_setup.safe_level, 3);
   EXPECT_EQ(r->Do(q).reply.pin_setup.status, google_rpc_Code_INVALID_ARGUMENT);
-  for (const auto mode : {tpp_firmware_v1_PinMode_PIN_MODE_ANALOG_INPUT, tpp_firmware_v1_PinMode_PIN_MODE_PWM_OUTPUT}) {
-    EXPECT_EQ(r->Do(Setup(kFreePin, mode)).reply.pin_setup.status, google_rpc_Code_UNIMPLEMENTED);
-    EXPECT_STREQ(r->host.answer.value.reply.pin_setup.text, "not supported here");
-  }
   EXPECT_EQ(sim::mode(kFreePin), sim::kUnset);
   (void)r->Do(Setup(kFreePin, tpp_firmware_v1_PinMode_PIN_MODE_OUTPUT));
   q = Write(kFreePin, true);

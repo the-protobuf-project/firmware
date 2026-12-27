@@ -116,6 +116,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         .collect::<Result<_, _>>()?;
     crate::names::same_identifier(&parts)?;
     let claim = crate::claim::read(&cx, map, &parts)?;
+    crate::settings_service::check(&cx, map, device_service)?;
     let mut settings = Vec::new();
     for e in find(map, "settings").map_or(Ok(&[][..]), |n| cx.map(n, "settings"))? {
         if let Some(err) = names::check(
@@ -126,10 +127,18 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         ) {
             return Err(err);
         }
-        let v = cx.number(&e.node, &format!("settings.{}", e.key), "a whole number")?;
+        let path = format!("settings.{}", e.key);
+        let word = cx.scalar(&e.node, &path)?;
+        let flag = !word.quoted && matches!(word.text.as_str(), "true" | "false");
+        let v = if flag {
+            i64::from(word.text == "true")
+        } else {
+            cx.number(&e.node, &path, "a whole number, or true or false")?
+        };
         settings.push(Setting {
             name: e.key.clone(),
             default: cx.at(v, &e.node),
+            flag,
         });
     }
     for (k, known) in [

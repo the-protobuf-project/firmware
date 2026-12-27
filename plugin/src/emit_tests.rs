@@ -79,3 +79,31 @@ fn ws2812_has_no_active_level() {
         "{e:?}"
     );
 }
+
+#[test]
+fn removed_ids_of_the_lock_get_their_handler_entries() {
+    let w = crate::read::read(
+        "t.yaml",
+        &format!(
+            "{}  led:\n    part: led\n    pin: 4\n    safe: \"off\"\n",
+            crate::parts_tests::HEAD
+        ),
+    )
+    .expect("reads");
+    let limits = |removed: bool| {
+        let c = format!("{{\"max_message\": 244, \"entries\": [{{\"removed\": {removed}}}]}}");
+        let p = crate::emit_model::project(&crate::parts_tests::graph(), &c, &w).expect("project");
+        crate::emit::app(&p, "//")
+    };
+    assert!(limits(false).contains(".handlers = link::Svc::kHandlersNeeded, .stream"));
+    let t = limits(true);
+    let sum = ".handlers = link::Svc::kHandlersNeeded + x_table::kRetired.size(), .stream";
+    assert!(t.contains(sum), "{t}");
+    let p = crate::emit_model::Proj {
+        service: "Svc".into(),
+        ..Default::default()
+    };
+    let t = crate::claim::add(t, &p, "led").expect("claim");
+    let sum = "kHandlersNeeded + tpp::fw::kClaimHandlers + x_table::kRetired.size(), .stream";
+    assert!(t.contains(sum), "{t}");
+}

@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "tpp/firmware/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "EventsProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// An input pin that is watched changed its level.
+message PinChangedEvent {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+
+  // The level of the pin after the change.
+  Level level = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+}
+
+// The report that the device sends after it started. It says what the host needs to know first.
+message StartedEvent {
+  // Why the device started.
+  ResetReason reset_reason = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // The version of the firmware, at most 16 bytes.
+  string firmware_version = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 16
+  ];
+
+  // The life state at the time of the report.
+  LifeState life_state = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // How many times the device started since the store was last erased, this start included.
+  int32 start_count = 4 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 1, lte: 2147483647}
+  ];
+}
+
+// A fault that the device found.
+message FaultEvent {
+  // What kind of fault.
+  FaultKind kind = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+
+  // The name of the part, when the fault is in a part, at most 12 bytes.
+  string part = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 12
+  ];
+
+  // A short text for a person, at most 24 bytes.
+  string text = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}
+
+// A setting changed its value, by a host or by the device itself.
+message SettingChangedEvent {
+  // The field number of the setting in the Settings message of the product.
+  int32 number = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 536870911}
+  ];
+
+  // The value after the change.
+  SettingValue value = 2 [(google.api.field_behavior) = REQUIRED];
+}

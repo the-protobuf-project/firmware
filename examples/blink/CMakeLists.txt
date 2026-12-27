@@ -89,6 +89,17 @@ target_compile_options(pty_wire PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME blink_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:blink_device> $<TARGET_FILE:blink_ctl> $<TARGET_FILE:pty_wire>)
 set_tests_properties(blink_e2e PROPERTIES TIMEOUT 120)
 
+# The same host programs with a table that has a removed method (test/retired): they must still open the link.
+add_executable(blink_retired_test test/blink_test.cpp test/host.cpp)
+target_include_directories(blink_retired_test BEFORE PRIVATE test/retired test gen/test "${TPP_RUNTIME_CPP}")
+target_link_libraries(blink_retired_test PRIVATE blink_app tpp::firmware_hw_sim tpp_link_memory ${blink_gtest} Threads::Threads blink_warnings)
+add_test(NAME blink_retired_test COMMAND blink_retired_test)
+add_executable(blink_ctl_retired host/blink_ctl.cpp)
+target_include_directories(blink_ctl_retired BEFORE PRIVATE test/retired gen/test)
+target_link_libraries(blink_ctl_retired PRIVATE blink_app tpp_link_serial blink_warnings)
+add_test(NAME blink_retired_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:blink_device> $<TARGET_FILE:blink_ctl_retired> $<TARGET_FILE:pty_wire>)
+set_tests_properties(blink_retired_e2e PROPERTIES TIMEOUT 120)
+
 # The bridge to a backend: gRPC on one side, Link on the other. Needs gRPC for C++, so it is off unless asked for.
 option(BLINK_GATEWAY "Build gateway/: blink_gateway, blink_device_udp and their end-to-end test" OFF)
 if(BLINK_GATEWAY)

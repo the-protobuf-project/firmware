@@ -1,0 +1,27 @@
+# The dial in C, as the owner writes it: the wiring and the settings of ../dial, and one line more, "language: c". The owner writes only app/app.c.
+firmware: v1
+name: dial
+proto: proto/dial/v1/dial.proto
+language: c             # app/app.c is plain C; without this line the owner writes app/app.hpp in C++
+device_service: true    # the standard service answers the setting commands
+claim: key              # nobody can use a new device before a host claimed it; holding the button "key" gives the claim up
+build:
+  board: esp32s3
+  framework: esp-idf
+  transports: [serial]
+wiring:
+  lamp:
+    part: dimmer
+    pin: 5              # TEST PIN, not a real board
+    pwm_hz: 1000
+    safe: "off"
+  key:
+    part: button
+    pin: 9              # TEST PIN
+    active: low
+settings:               # the defaults of the message Settings; the ranges are in the proto
+  brightness: 300
+  trim: -5
+  night: false
+  mode: 1
+  run_limit: 4294967295

@@ -8,11 +8,11 @@ namespace gadget_host_table {
 /** The number of table entries of all services, removed ones included. */
 inline constexpr std::size_t kTableSize = 4;
 /** The names digest of the table: d(n), the digest of all n names. */
-inline constexpr std::uint32_t kNamesDigest = 0x623b6855u;
+inline constexpr std::uint32_t kNamesDigest = 0x5e72e304u;
 /** The digest of the payload schemas of all services. */
-inline constexpr std::uint32_t kSchemaDigest = 0x8ab1732eu;
+inline constexpr std::uint32_t kSchemaDigest = 0x34252fddu;
 /** The digests of the table prefixes, d(0)..d(n). */
-inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0xab6bb46eu, 0x4f33acebu, 0x115c939du, 0x623b6855u};
+inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0xdb33afffu, 0x5e72e304u};
 /** The names of the table as the link takes them: count, names digest and prefix digests. */
 inline constexpr tpp::link::Names kNames{.count = kTableSize, .digest = kNamesDigest, .prefix_digests = kPrefixDigests.data()};
 /** The ids of the removed entries: every Use passes each to link.retire. */

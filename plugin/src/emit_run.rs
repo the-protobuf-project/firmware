@@ -41,7 +41,7 @@ pub fn render_all(
     }
     if let (Some(c), Some(f)) = (&p.contract, file) {
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
-        let proj = if w.proto.is_empty() {
+        let mut proj = if w.proto.is_empty() {
             emit_model::bare(&contract, &w)?
         } else {
             emit_model::project(f, &contract, &w)?
@@ -57,6 +57,23 @@ pub fn render_all(
         };
         if let Some(c) = &w.claim {
             app = crate::claim::add(app, &proj, &emit_model::ident(&c.value))?;
+        }
+        let rows = crate::settings::rows(&w, f)?;
+        if w.device_service && (w.claim.is_some() || !rows.is_empty()) {
+            app = crate::emit_settings::add(app, &proj, &rows, w.claim.is_some())?;
+            proj.settings = Some(crate::emit_c_settings::Decl {
+                rows: rows.clone(),
+                claim: w.claim.is_some(),
+            });
+        }
+        if !w.device_service && crate::settings_service::message(f).is_some() {
+            app = crate::settings_service::note(app, &w.proto)?;
+        }
+        if !rows.is_empty() {
+            files.push((
+                format!("{stem}.settings.hpp"),
+                crate::emit_settings::settings_hpp(&w.name, &rows, &head),
+            ));
         }
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);

@@ -16,6 +16,10 @@ pub struct PinTable {
     pub exist: u64,
     /// The pins that no command may reach.
     pub refused: u64,
+    /// The pins that can read a voltage.
+    pub adc: u64,
+    /// The pins that can carry a PWM.
+    pub pwm: u64,
 }
 
 /// Reads a list of pin numbers into a set.
@@ -59,6 +63,14 @@ pub fn read(file: &str, text: &str) -> Result<PinTable, String> {
     {
         refused |= group(&e.node, &format!("refused.{}", e.key))?;
     }
+    let mut adc = 0;
+    if let Some(n) = find(map, "adc") {
+        let units = cx.map(n, "adc").map_err(text_of)?;
+        for unit in ["adc1", "adc2"] {
+            adc |= find(units, unit).map_or(Ok(0), |n| pins(&cx, n, &format!("adc.{unit}")))?;
+        }
+    }
+    let pwm = find(map, "pwm").map_or(Ok(0), |n| group(n, "pwm"))?;
     Ok(PinTable {
         chip: chip
             .chars()
@@ -67,6 +79,8 @@ pub fn read(file: &str, text: &str) -> Result<PinTable, String> {
             .collect(),
         exist: group(need(&cx, map, "exist", "")?, "exist")?,
         refused,
+        adc,
+        pwm,
     })
 }
 

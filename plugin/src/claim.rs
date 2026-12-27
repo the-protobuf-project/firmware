@@ -33,10 +33,10 @@ pub(crate) fn read(cx: &Cx, map: &[Entry], parts: &[Part]) -> Result<Option<At<S
 }
 
 /// Replaces the one place where from stands; an error when it is not there exactly once.
-fn swap(text: &mut String, from: &str, to: &str) -> Result<(), String> {
+pub(crate) fn swap(text: &mut String, from: &str, to: &str) -> Result<(), String> {
     if text.matches(from).count() != 1 {
         return Err(format!(
-            "claim: the application base does not have `{}` exactly once.",
+            "the application base does not have `{}` exactly once.",
             from.trim()
         ));
     }
@@ -100,8 +100,8 @@ fn add_handler(t: &mut String, service: &str) -> Result<(), String> {
     let handlers = format!(".handlers = link::{service}::kHandlersNeeded");
     swap(
         t,
-        &format!("{handlers},"),
-        &format!("{handlers} + tpp::fw::kClaimHandlers,"),
+        &handlers,
+        &format!("{handlers} + tpp::fw::kClaimHandlers"),
     )?;
     let bound = "    return st ? this->bind_runner(conn, runner) : st;\n";
     swap(

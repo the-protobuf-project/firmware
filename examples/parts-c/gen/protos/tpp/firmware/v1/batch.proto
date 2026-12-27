@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/rpc/code.proto";
+import "tpp/firmware/v1/analog.proto";
+import "tpp/firmware/v1/control.proto";
+import "tpp/firmware/v1/info.proto";
+import "tpp/firmware/v1/pins.proto";
+import "tpp/firmware/v1/settings.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "BatchProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The input of batch. The device runs the steps in order, and runs every step even when an earlier one failed.
+message BatchCommand {
+  // The steps, one to four.
+  repeated BatchStep steps = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).repeated = {min_items: 1, max_items: 4}
+  ];
+}
+
+// One step of a batch. It is a command that has a short reply: the commands that
+// are not here (describe, supported, setting_list, health, log_read and batch) get
+// the answer "unknown" in a batch. A command added later may be a step only if its
+// reply fits in a result (see the README of this folder).
+message BatchStep {
+  oneof command {
+    // Sets up a pin.
+    PinSetupCommand pin_setup = 3 [(google.api.field_behavior) = OPTIONAL];
+    // Drives an output pin.
+    PinWriteCommand pin_write = 4 [(google.api.field_behavior) = OPTIONAL];
+    // Reads a digital pin.
+    PinReadCommand pin_read = 5 [(google.api.field_behavior) = OPTIONAL];
+    // Starts or stops the watch on an input pin.
+    PinWatchCommand pin_watch = 6 [(google.api.field_behavior) = OPTIONAL];
+    // Reads an analog input.
+    AnalogReadCommand analog_read = 7 [(google.api.field_behavior) = OPTIONAL];
+    // Writes the ratio of a PWM output.
+    PwmWriteCommand pwm_write = 8 [(google.api.field_behavior) = OPTIONAL];
+    // Reads one setting.
+    SettingReadCommand setting_read = 10 [(google.api.field_behavior) = OPTIONAL];
+    // Writes one setting.
+    SettingWriteCommand setting_write = 11 [(google.api.field_behavior) = OPTIONAL];
+    // Sets every setting back to its default.
+    SettingsResetCommand settings_reset = 12 [(google.api.field_behavior) = OPTIONAL];
+    // Sets how much the device logs.
+    LogLevelCommand log_level = 15 [(google.api.field_behavior) = OPTIONAL];
+    // Restarts the device.
+    RestartCommand restart = 16 [(google.api.field_behavior) = OPTIONAL];
+  }
+}
+
+// The result of batch.
+message BatchReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // One result for each step, in the order of the steps.
+  repeated BatchResult results = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).repeated.max_items = 4
+  ];
+}
+
+// The result of one step: the reply of the command, with the member of the same number as the step.
+message BatchResult {
+  oneof reply {
+    // The result of setting up a pin.
+    PinSetupReply pin_setup = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of driving a pin.
+    PinWriteReply pin_write = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The level of a pin.
+    PinReadReply pin_read = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of changing a watch.
+    PinWatchReply pin_watch = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The voltage of an analog input.
+    AnalogReadReply analog_read = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of writing a PWM ratio.
+    PwmWriteReply pwm_write = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The value of one setting.
+    SettingReadReply setting_read = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of writing a setting.
+    SettingWriteReply setting_write = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of resetting the settings.
+    SettingsResetReply settings_reset = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of setting the log level.
+    LogLevelReply log_level = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of a restart command. The restart comes after it.
+    RestartReply restart = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The device does not know the command of the step, or does not allow it in a batch.
+    UnknownReply unknown = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+}

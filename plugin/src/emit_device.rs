@@ -22,9 +22,17 @@ pub fn device_hpp(w: &Wiring, t: &PinTable, head: &str) -> String {
     let mut o = format!(
         "{head}\n\n#ifndef {g}\n#define {g}\n\n#include <span>\n\n#include \"{name}.wiring.hpp\"\n#include \"tpp/firmware/device_service.hpp\"\n\n#ifndef TPP_FW_VERSION\n#define TPP_FW_VERSION \"dev\"  ///< The version of the firmware, at most 16 bytes; a build sets it.\n#endif\n\nnamespace {name} {{\n\n"
     );
+    let (more, which) = if t.adc == 0 && t.pwm == 0 {
+        (String::new(), "")
+    } else {
+        (
+            format!(", .adc = 0x{:x}u, .pwm = 0x{:x}u", t.adc, t.pwm),
+            " Then the pins with an ADC, and those that can carry a PWM.",
+        )
+    };
     let _ = write!(
         o,
-        "/// The pin table of the board {} as sets, bit 0 for pin 0: the pins the chip has, and those that no command may reach.\ninline constexpr tpp::fw::BoardPins kBoardPins{{.exist = 0x{:x}u, .refused = 0x{:x}u}};\n",
+        "/// The pin table of the board {} as sets, bit 0 for pin 0: the pins the chip has, and those that no command may reach.{which}\ninline constexpr tpp::fw::BoardPins kBoardPins{{.exist = 0x{:x}u, .refused = 0x{:x}u{more}}};\n",
         b.board.value, t.exist, t.refused
     );
     let _ = write!(

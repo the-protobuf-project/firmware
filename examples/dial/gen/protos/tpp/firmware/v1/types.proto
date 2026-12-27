@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "TypesProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The value of one setting. Exactly one member is set. The member says the type
+// of the setting, and the product's Settings message says which member each
+// field number must use.
+message SettingValue {
+  oneof value {
+    // A yes or no setting.
+    bool flag = 1 [(google.api.field_behavior) = OPTIONAL];
+    // An unsigned number, 0 to 4294967295. The type is int64 because the
+    // proto style forbids unsigned types.
+    int64 unsigned_value = 2 [
+      (google.api.field_behavior) = OPTIONAL,
+      (buf.validate.field).int64 = {gte: 0, lte: 4294967295}
+    ];
+    // A signed number of 32 bits.
+    int32 signed_value = 3 [
+      (google.api.field_behavior) = OPTIONAL,
+      (buf.validate.field).int32 = {gte: -2147483648, lte: 2147483647}
+    ];
+    // A short value as bytes, at most 16.
+    bytes bytes_value = 4 [
+      (google.api.field_behavior) = OPTIONAL,
+      (buf.validate.field).bytes.max_len = 16
+    ];
+  }
+}
+
+// One line of the log of the device.
+message LogLine {
+  // The number of the line. The first line is 1. The number wraps from 2147483647 to 1.
+  int32 sequence = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 1, lte: 2147483647}
+  ];
+
+  // How important the line is.
+  LogLevel level = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // The text of the line, at most 48 bytes.
+  string text = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 48
+  ];
+}
+
+// How many times the device started for each reason. A counter stops at 2147483647.
+message ResetCounts {
+  // Starts after power was applied.
+  int32 power_on = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 2147483647}];
+  // Starts that the firmware asked for.
+  int32 software = 2 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 2147483647}];
+  // Starts after the watchdog fired.
+  int32 watchdog = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 2147483647}];
+  // Starts after the supply voltage fell too low.
+  int32 brown_out = 4 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 2147483647}];
+  // Starts after a fault of the firmware.
+  int32 panic = 5 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 2147483647}];
+  // Starts after a wake from deep sleep.
+  int32 wake = 6 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).int32 = {gte: 0, lte: 2147483647}];
+}
+
+// What a pin reads, or is driven to.
+enum Level {
+  // Not set.
+  LEVEL_UNSPECIFIED = 0;
+  // The pin is low.
+  LEVEL_LOW = 1;
+  // The pin is high.
+  LEVEL_HIGH = 2;
+}
+
+// What a pin is set up to do.
+enum PinMode {
+  // Not set.
+  PIN_MODE_UNSPECIFIED = 0;
+  // A digital input with no pull resistor.
+  PIN_MODE_INPUT = 1;
+  // A digital input with the pull-up resistor on.
+  PIN_MODE_INPUT_PULL_UP = 2;
+  // A digital input with the pull-down resistor on.
+  PIN_MODE_INPUT_PULL_DOWN = 3;
+  // A digital output.
+  PIN_MODE_OUTPUT = 4;
+  // An analog input, read in millivolts.
+  PIN_MODE_ANALOG_INPUT = 5;
+  // An output driven by a PWM generator.
+  PIN_MODE_PWM_OUTPUT = 6;
+}
+
+// Why the device started.
+enum ResetReason {
+  // Not known.
+  RESET_REASON_UNSPECIFIED = 0;
+  // Power was applied.
+  RESET_REASON_POWER_ON = 1;
+  // The firmware asked for it, for example with the restart command.
+  RESET_REASON_SOFTWARE = 2;
+  // The watchdog fired.
+  RESET_REASON_WATCHDOG = 3;
+  // The supply voltage fell too low.
+  RESET_REASON_BROWN_OUT = 4;
+  // The firmware stopped on a fault.
+  RESET_REASON_PANIC = 5;
+  // The device woke from deep sleep.
+  RESET_REASON_WAKE = 6;
+}
+
+// The life states of a device, in the order of a normal start.
+enum LifeState {
+  // Not known.
+  LIFE_STATE_UNSPECIFIED = 0;
+  // The chip started and the firmware has not checked anything yet.
+  LIFE_STATE_BOOT = 1;
+  // The firmware checks the store and the parts.
+  LIFE_STATE_CHECK = 2;
+  // No host has claimed the device yet.
+  LIFE_STATE_UNCLAIMED = 3;
+  // The device waits for a link.
+  LIFE_STATE_LINK_WAIT = 4;
+  // The application runs.
+  LIFE_STATE_RUNNING = 5;
+  // The application runs and the link is lost.
+  LIFE_STATE_LINK_LOST = 6;
+  // A firmware update is being written.
+  LIFE_STATE_UPDATING = 7;
+  // The device runs only what keeps it safe.
+  LIFE_STATE_SAFE = 8;
+}
+
+// How much the device writes to its log.
+enum LogLevel {
+  // Not set.
+  LOG_LEVEL_UNSPECIFIED = 0;
+  // Nothing is logged.
+  LOG_LEVEL_OFF = 1;
+  // Only errors.
+  LOG_LEVEL_ERROR = 2;
+  // Errors and warnings.
+  LOG_LEVEL_WARN = 3;
+  // Errors, warnings and notes.
+  LOG_LEVEL_INFO = 4;
+  // Everything, for a person who looks for a fault.
+  LOG_LEVEL_DEBUG = 5;
+}
+
+// What went wrong, in a fault event.
+enum FaultKind {
+  // Not known.
+  FAULT_KIND_UNSPECIFIED = 0;
+  // A part does not answer or gives values that cannot be true.
+  FAULT_KIND_PART = 1;
+  // The store failed to read or write.
+  FAULT_KIND_STORE = 2;
+  // The battery is low.
+  FAULT_KIND_BATTERY = 3;
+  // The firmware dropped posts because its queue was full.
+  FAULT_KIND_OVERLOAD = 4;
+}

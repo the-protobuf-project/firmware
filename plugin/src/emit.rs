@@ -115,8 +115,13 @@ pub fn app(p: &Proj, head: &str) -> String {
         "{head}\n\n#ifndef {g}\n#define {g}\n\n#include <cstring>\n#include <span>\n#include <string_view>\n\n#include \"{name}.codec.hpp\"\n{device}#include \"{name}.wiring.hpp\"\n#include \"tpp/firmware.hpp\"\n\nnamespace {ns} {{\n\n"
     );
     let n = p.methods.len();
+    let retired = if p.retired {
+        format!(" + {name}_table::kRetired.size()")
+    } else {
+        String::new()
+    };
     let sizes = format!(
-        "/// The sizes of the link of the device, from the numbers Link generated for the service {svc}. The link is a serial line: a byte stream.\ninline constexpr tpp::link::Limits kLimits{{.max_packet = {m}, .mtu = {m}, .channels = {name}_table::kChannelsNeeded, .max_message = link::{svc}::kMaxMessage,\n                                           .rx_slots = 1, .tx_slots = 1, .max_calls = {n}, .handlers = link::{svc}::kHandlersNeeded, .stream = true,\n                                           .stream_window = 0, .parked = {n}}};\nstatic_assert(link::{svc}::Fits(kLimits), \"the limits must fit the service\");\n\n",
+        "/// The sizes of the link of the device, from the numbers Link generated for the service {svc}. The link is a serial line: a byte stream.\ninline constexpr tpp::link::Limits kLimits{{.max_packet = {m}, .mtu = {m}, .channels = {name}_table::kChannelsNeeded, .max_message = link::{svc}::kMaxMessage,\n                                           .rx_slots = 1, .tx_slots = 1, .max_calls = {n}, .handlers = link::{svc}::kHandlersNeeded{retired}, .stream = true,\n                                           .stream_window = 0, .parked = {n}}};\nstatic_assert(link::{svc}::Fits(kLimits), \"the limits must fit the service\");\n\n",
         m = p.max_message
     );
     o.push_str(&if p.device {

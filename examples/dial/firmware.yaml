@@ -1,0 +1,26 @@
+# The dial, as the owner writes it: a dimmed lamp whose values are settings of the device, and a button that gives the claim up. The generator reads this file and the proto.
+firmware: v1
+name: dial
+proto: proto/dial/v1/dial.proto
+device_service: true    # the standard service answers the setting commands
+claim: key              # nobody can use a new device before a host claimed it; holding the button "key" gives the claim up
+build:
+  board: esp32s3
+  framework: esp-idf
+  transports: [serial]
+wiring:
+  lamp:
+    part: dimmer
+    pin: 5              # TEST PIN, not a real board
+    pwm_hz: 1000
+    safe: "off"
+  key:
+    part: button
+    pin: 9              # TEST PIN
+    active: low
+settings:               # the defaults of the message Settings; the ranges are in the proto
+  brightness: 300
+  trim: -5
+  night: false
+  mode: 1
+  run_limit: 4294967295

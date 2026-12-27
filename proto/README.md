@@ -68,6 +68,27 @@ follows the proto type of that field: `bool` is `flag`, `int32` or an enum is `s
 (0 to 4294967295) is `unsigned_value`, `bytes` (at most 16) is `bytes_value`. Unsigned types are not used
 because the lint rule core::0141::forbidden-types refuses them.
 
+A field with `INPUT_ONLY` (`google.api.field_behavior`) is a secret: `setting_write` takes it, `setting_read` answers PERMISSION_DENIED,
+`setting_list` gives its number with no value, and no event tells it. **Taking `INPUT_ONLY` off in an update makes the stored secret readable.** To
+open such a field, give it a new number and reserve the old one.
+
+The library has one setting of its own: **number 19000**, the time that the button of the claim must be held to give the claim up, in
+milliseconds (`unsigned_value`, 1000 to 60000, default 5000). It is there when the device has a claim. Protobuf keeps the
+numbers 19000 to 19999 for itself, so no field of a `Settings` can have it. Whether a device is claimed is no setting.
+
+Giving the claim up is a factory reset: the held button erases the settings, secrets and the hold time included, and then the owner. `settings_reset`
+erases the settings and leaves the owner. A claim erases them too, before the owner is written: a device can lose its owner in other ways, and the next one starts clean. When
+that is not possible, `claim` answers INTERNAL, "old settings not erased", and the device stays unclaimed. While the claim is not in the flash ("not kept: store failed"), the settings have their defaults, and
+`setting_write` and `settings_reset` answer FAILED_PRECONDITION, "the claim is not kept".
+
+`setting_write` answers OK when the value is in the flash. NOT_FOUND: no such number. INVALID_ARGUMENT: no value, or the wrong member. OUT_OF_RANGE:
+outside the range. FAILED_PRECONDITION: the application does not allow it together with the other settings, or
+the store has settings of a newer firmware, which only `settings_reset` replaces (a read then gives the default with the same status). RESOURCE_EXHAUSTED: the store is full,
+or too many writes ("wait: one write a minute"): a device takes 16 at once and then one a minute, to spare its flash. INTERNAL: the store failed. In each of these the old value holds, but for INTERNAL with
+"maybe done: store failed": then the device could not find out, and the flash has the old value or the new one. Read the setting again. A write that changed nothing in the flash is not counted, and
+`settings_reset` counts as one. It always works: the application is not asked. Two settings that depend on each other may need an order, so that each step is allowed. A read answers
+DATA_LOSS with the default when the stored values are damaged; the next write or `settings_reset` repairs them.
+
 ## Sizes: what a new member may cost
 
 The largest message is `ExecuteCommandResponse` with a batch of four results: 240 bytes in Link and 240 in

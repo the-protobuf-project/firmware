@@ -20,7 +20,8 @@ It is off by default. `pins: open` is a second, separate line: without it every 
 | `describe`, `supported`, `health`, `log_read` | The device, what it can do, its counters, its last 24 log lines (three at a time) |
 | `pin_setup`, `pin_write`, `pin_read`, `pin_watch` | A free pin. The pins of the board (flash, USB, Link, console, boot pins) and the pin of a part (here pin 2, the LED) are refused with PERMISSION_DENIED |
 | `log_level`, `restart`, `batch` | `restart` answers first and restarts at least 100 ms later. A batch runs one to four steps, all of them |
-| `analog_read`, `pwm_write`, the settings | UNIMPLEMENTED, "not supported here" |
+| `analog_read`, `pwm_write` | A free pin with an ADC or a PWM, set up first (`PIN_MODE_ANALOG_INPUT`, `PIN_MODE_PWM_OUTPUT` with `pwm_hz` 10 to 40000, 0 for 1000). At most four PWM pins; a fifth is RESOURCE_EXHAUSTED and stays as it was |
+| the settings | UNIMPLEMENTED, "not supported here": Bench has no message `Settings`. `examples/dial` has one |
 | Anything newer than this firmware | The reply `unknown` |
 
 It publishes `started`, `pin_changed` and `fault`. Over a radio transport only the reading commands work, unless `firmware.yaml` says `dev_open_radio: true`.
@@ -37,6 +38,6 @@ For the board, `fw build --project .` makes the ESP-IDF image; the pin of the LE
 
 ## The tests
 
-`test/` has a real host on the other end of the wire: every command (`read_test`, `pin_test`, `batch_test`), what is refused (`refuse_test`: pins, the radio rule, unknown and broken
+`test/` has a real host on the other end of the wire: every command (`read_test`, `pin_test`, `analog_test`, `batch_test`, and `settings_test` with a table of settings that the test adds), what is refused (`refuse_test`: pins, the radio rule, unknown and broken
 commands), the events (`event_test`, and `drop_test` for a full queue), a lost link, a restart, a crash that leaves a pin driven and Safe (`life_test`), the claim (`claim_test`,
-`claim_safe_test`), and the largest request (`size_test`).
+`claim_safe_test`), settings with a power loss while saving and a full or damaged store (`settings_life_test`), how often they may be written and what the application refuses (`settings_limit_test`), and the largest request (`size_test`).

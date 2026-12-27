@@ -13,16 +13,16 @@ namespace gadget_test {
 
 /// The sizes of the host's link: the same table and channels as the device's, one call at a time.
 inline constexpr tpp::link::Limits kHostLimits{.max_packet = 244, .mtu = 244, .channels = gadget_host_table::kChannelsNeeded, .max_message = 64, .rx_slots = 1,
-                                               .tx_slots = 1, .max_calls = 2, .handlers = 0, .stream = true, .stream_window = 0};
+                                               .tx_slots = 1, .max_calls = 2, .handlers = gadget_host_table::kRetired.size(), .stream = true, .stream_window = 0};
 
 /// What the host knows of the last call it made.
 struct Answer {
   bool done = false;                                    ///< The call has ended.
   tpp::link::Rpc status = tpp::link::Rpc::Unavailable;  ///< How it ended.
-  std::uint32_t presses = 0;                            ///< presses of the reply.
-  std::uint32_t releases = 0;                           ///< releases of the reply.
-  std::uint32_t sensor_mv = 0;                          ///< sensor_mv of the reply.
-  std::uint32_t dim_permille = 0;                       ///< dim_permille of the reply.
+  std::int32_t presses = 0;                            ///< presses of the reply.
+  std::int32_t releases = 0;                           ///< releases of the reply.
+  std::int32_t sensor_mv = 0;                          ///< sensor_mv of the reply.
+  std::int32_t dim_permille = 0;                       ///< dim_permille of the reply.
 };
 
 /// The host: opens its end of the wire, calls the methods of the gadget, and keeps what came back.
@@ -32,10 +32,10 @@ class Host {
   bool Start(tpp::link::memory::End end);
   /// Runs the link at time now; returns when to come back (UINT64_MAX: only an event).
   std::uint64_t pump(std::uint64_t now) const { return conn_.pump(now); }
-  /// Calls GetGadget for the state named "state". The reply lands in answer.
+  /// Calls GetGadgetState for the state named "gadgetState". The reply lands in answer.
   tpp::link::Status get(std::uint64_t now);
-  /// Calls SetDim to permille.
-  tpp::link::Status set_dim(std::uint32_t permille, std::uint64_t now);
+  /// Calls AdjustDimmer to permille.
+  tpp::link::Status adjust_dimmer(std::int32_t permille, std::uint64_t now);
   /// Closes the link; the wire end stays.
   void Close() { conn_.close(); }
   Answer answer;        ///< What the last call got.

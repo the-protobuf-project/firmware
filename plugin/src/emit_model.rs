@@ -22,6 +22,8 @@ pub struct PartDecl {
     pub ty: &'static str,
     /// The member name.
     pub name: String,
+    /// The file and the line of the part, for a message.
+    pub at: String,
     /// The index of its row in kWiring.
     pub row: usize,
     /// What follows the wiring row in the constructor, such as `, tpp::fw::Button::Pull::Up, 30`; empty for most parts.
@@ -57,8 +59,12 @@ pub struct Proj {
     pub named: BTreeSet<String>,
     /// The largest payload of the whole link (the contract's max_message).
     pub max_message: u32,
+    /// True when link.lock has removed ids: Link takes one handler entry for each.
+    pub retired: bool,
     /// The parts.
     pub parts: Vec<PartDecl>,
+    /// The settings, when the device has any (emit_run.rs fills it).
+    pub settings: Option<crate::emit_c_settings::Decl>,
     /// The language of the owner's code.
     pub language: Language,
     /// True when the device answers the standard service (device_service: true).
@@ -107,6 +113,7 @@ fn parts(w: &Wiring) -> Vec<PartDecl> {
             Some(PartDecl {
                 ty,
                 name: ident(&p.name),
+                at: p.at.to_string(),
                 row,
                 args,
                 button: p.role == Role::Input,
@@ -180,8 +187,10 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         singletons,
         named,
         max_message,
+        retired: contract.replace(' ', "").contains("\"removed\":true"),
         parts: parts(w),
         device: w.device_service,
         language: w.language,
+        settings: None,
     })
 }

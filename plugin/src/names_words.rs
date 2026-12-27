@@ -1,8 +1,7 @@
 //! The words that no name of firmware.yaml may be: the keywords of the languages of the generated files, and the names the generated code uses itself.
 
-/// The words of C11, C++20, Kotlin and Swift that cannot be a name in generated code.
-pub(crate) const KEYWORDS: &[&str] = &[
-    // C and C++
+/// The words of C (to C23) and C++20 that cannot be a name in generated code.
+pub(crate) const C_WORDS: &[&str] = &[
     "alignas",
     "alignof",
     "and",
@@ -99,6 +98,11 @@ pub(crate) const KEYWORDS: &[&str] = &[
     "NULL",
     "errno",
     "main",
+    "typeof",
+];
+
+/// The words of Kotlin and Swift that cannot be a name in generated code.
+pub(crate) const KEYWORDS: &[&str] = &[
     // Kotlin
     "as",
     "fun",
@@ -110,7 +114,6 @@ pub(crate) const KEYWORDS: &[&str] = &[
     "package",
     "super",
     "typealias",
-    "typeof",
     "val",
     "var",
     "when",
@@ -143,4 +146,41 @@ pub(crate) const KEYWORDS: &[&str] = &[
 pub(crate) const OURS: &[&str] = &[
     "std", "tpp", "link", "fw", "app", "App", "parts", "Parts", "probes", "device", "store",
     "claim", "runner", "conn", "service", "st", "gen", "kWiring", "kLimits",
+];
+
+/// The macros in lower case, without arguments, that the headers of C bring on a computer and on the ESP32-S3: a
+/// setting of such a name would be replaced by the preprocessor. Those in upper case are refused by a rule.
+pub(crate) const MACROS: &[&str] = &[
+    "errno",
+    "fds_bits",
+    "linux",
+    "math_errhandling",
+    "physadr",
+    "quad",
+    "ru_first",
+    "ru_last",
+    "sa_handler",
+    "sa_sigaction",
+    "si_addr",
+    "si_pid",
+    "si_status",
+    "si_uid",
+    "si_value",
+    "signgam",
+    "st_atime",
+    "st_birthtime",
+    "st_ctime",
+    "st_mtime",
+    "stderr",
+    "stdin",
+    "stdout",
+    "strtodf",
+    "sv_onstack",
+    "tzname",
+    "unix",
+    "w_coredump",
+    "w_retcode",
+    "w_stopsig",
+    "w_stopval",
+    "w_termsig",
 ];

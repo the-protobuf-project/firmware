@@ -32,7 +32,7 @@ fn reads_a_part() {
 #[test]
 fn reads_settings_and_blocks() {
     let text = format!(
-        "{BASE}settings:\n  heartbeat_s: 900\nlink:\n  mode: on_demand\npins: open\ndev_identity: true\n"
+        "{BASE}device_service: true\nsettings:\n  heartbeat_s: 900\nlink:\n  mode: on_demand\npins: open\ndev_identity: true\n"
     );
     let w = read("f.yaml", &text).expect("reads");
     assert_eq!(

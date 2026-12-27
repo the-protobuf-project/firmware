@@ -16,16 +16,16 @@ option java_package = "com.example.gadget.v1";
 // The firmware needs two handlers: one reads the state, one sets the dimmer.
 service Gadget {
   // Reads the state of the gadget.
-  rpc GetGadget(GetGadgetRequest) returns (GadgetState) {
-    option (google.api.http) = {get: "/v1/{name=state}"};
+  rpc GetGadgetState(GetGadgetStateRequest) returns (GadgetState) {
+    option (google.api.http) = {get: "/v1/{name=gadgetState}"};
     option (google.api.method_signature) = "name";
   }
 
-  // Sets the dimmer, from 0 to 1000 per mille, and returns the new state.
+  // Adjusts the dimmer, from 0 to 1000 per mille, and returns the new state.
   // This is a custom method on purpose: it changes one value and nothing else.
-  rpc SetDim(SetDimRequest) returns (GadgetState) {
+  rpc AdjustDimmer(AdjustDimmerRequest) returns (GadgetState) {
     option (google.api.http) = {
-      post: "/v1/{name=state}:setDim"
+      post: "/v1/{name=gadgetState}:adjustDimmer"
       body: "*"
     };
     option (google.api.method_signature) = "name,dim_permille";
@@ -37,52 +37,66 @@ service Gadget {
 message GadgetState {
   option (google.api.resource) = {
     type: "gadget.example.com/GadgetState"
-    pattern: "state"
-    singular: "state"
-    plural: "states"
+    pattern: "gadgetState"
+    singular: "gadgetState"
+    plural: "gadgetStates"
   };
 
-  // The name of the state. It is always "state".
+  // The name of the state. It is always "gadgetState".
   string name = 1 [
     (google.api.field_behavior) = IDENTIFIER,
-    (buf.validate.field).string.max_bytes = 8
+    (buf.validate.field).string.max_bytes = 16
   ];
 
   // How many times the button was pressed since the device started.
-  uint32 presses = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 presses = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32.gte = 0
+  ];
 
   // How many times the button was released since the device started.
-  uint32 releases = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 releases = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32.gte = 0
+  ];
 
   // The voltage on the sensor pin, in millivolts, at the time of the call.
-  uint32 sensor_mv = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 sensor_mv = 4 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32.gte = 0
+  ];
 
   // The dimmer, from 0 (off) to 1000 (fully on), in parts per thousand.
-  uint32 dim_permille = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 dim_permille = 5 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).int32.lte = 1000
+  ];
 }
 
 // The request to read the state of the gadget.
-message GetGadgetRequest {
-  // The name of the state. It is "state".
+message GetGadgetStateRequest {
+  // The name of the state. It is "gadgetState".
   string name = 1 [
     (google.api.field_behavior) = REQUIRED,
     (google.api.resource_reference) = {type: "gadget.example.com/GadgetState"},
-    (buf.validate.field).string.max_bytes = 8
+    (buf.validate.field).string.max_bytes = 16
   ];
 }
 
-// The request to set the dimmer.
-message SetDimRequest {
-  // The name of the state. It is "state".
+// The request to adjust the dimmer.
+message AdjustDimmerRequest {
+  // The name of the state. It is "gadgetState".
   string name = 1 [
     (google.api.field_behavior) = REQUIRED,
     (google.api.resource_reference) = {type: "gadget.example.com/GadgetState"},
-    (buf.validate.field).string.max_bytes = 8
+    (buf.validate.field).string.max_bytes = 16
   ];
 
   // The new value, from 0 (off) to 1000 (fully on), in parts per thousand.
-  uint32 dim_permille = 2 [
+  int32 dim_permille = 2 [
     (google.api.field_behavior) = REQUIRED,
-    (buf.validate.field).uint32.lte = 1000
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).int32.lte = 1000
   ];
 }
