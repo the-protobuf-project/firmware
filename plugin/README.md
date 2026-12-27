@@ -1,0 +1,59 @@
+# protoc-gen-firmware
+
+A plugin for [kiln](https://github.com/the-protobuf-project/kiln), in Rust. It
+is an ordinary `protoc` plugin, so kiln, `protoc` and `buf generate` all run
+it:
+
+```console
+$ kiln --emit=firmware=gen
+$ protoc --firmware_out=gen api.proto
+```
+
+It reads kiln's API graph and facts. kiln sends them with the request. Under
+`protoc` and `buf` the plugin runs kiln to get them, so kiln must be
+installed there, or `KILN` must name it.
+
+### Under protoc and buf
+
+There each run of the plugin runs kiln once more, on the request's files: it
+compiles and lints them again to make the graph and the facts, which takes
+tens of milliseconds even for a small API, and `buf generate` with
+`strategy: directory` runs the plugin once for each directory.
+`kiln --emit=firmware=gen` compiles once and sends the graph with the request, so
+it has no such cost.
+
+The plugin keeps what kiln made in a cache, `kiln/plugin-context` in the
+user's cache directory (`~/.cache` or `~/Library/Caches`), under the
+request's files, the kiln program and `kiln.yaml`, so a run on the same files
+does not run kiln again. The cache holds at most 256 MiB; the entries used
+longest ago go first. `KILN_PLUGIN_CACHE=off` turns it off, and
+`KILN_PLUGIN_CACHE=DIR` keeps it in DIR.
+
+## Layout
+
+```text
+src/main.rs        the entry point and the header of the generated files
+src/generate.rs    the generator: what each file says
+src/tests.rs       runs each case of testdata as kiln would
+testdata/NAME/     a case: proto/ the protos, params the parameter, golden/ the output
+```
+
+The case `library` has a file in proto2, one in proto3, one in edition 2023
+and one in edition 2024. Commit `Cargo.lock`, as for any program.
+
+## Testing
+
+```console
+$ kiln plugin test                 # build, run each case, compare with golden/
+$ kiln plugin test --update        # rewrite golden/ from the output
+$ cargo test                       # the same cases, as a Rust test
+$ KILN_UPDATE=1 cargo test         # rewrite golden/ from cargo test
+```
+
+`kiln plugin test` also runs each case twice and fails when the two runs
+differ, and runs it as `protoc` would, where the plugin runs kiln itself, and
+fails when that output differs. Under `protoc` the graph has no spans, the
+facts have no `at`, and files that are only imported have no comments, so the
+output must not depend on them.
+
+See [the plugin contract](https://github.com/the-protobuf-project/kiln/blob/main/docs/plugins.md).
