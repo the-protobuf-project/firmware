@@ -15,6 +15,9 @@ pub mod claim;
 mod claim_tests;
 pub mod emit;
 pub mod emit_c;
+pub mod emit_c_parts;
+#[cfg(test)]
+mod emit_c_parts_tests;
 #[cfg(test)]
 mod emit_c_tests;
 pub mod emit_device;

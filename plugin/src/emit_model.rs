@@ -22,6 +22,8 @@ pub struct PartDecl {
     pub ty: &'static str,
     /// The member name.
     pub name: String,
+    /// The file and the line of the part, for a message.
+    pub at: String,
     /// The index of its row in kWiring.
     pub row: usize,
     /// What follows the wiring row in the constructor, such as `, tpp::fw::Button::Pull::Up, 30`; empty for most parts.
@@ -107,6 +109,7 @@ fn parts(w: &Wiring) -> Vec<PartDecl> {
             Some(PartDecl {
                 ty,
                 name: ident(&p.name),
+                at: p.at.to_string(),
                 row,
                 args,
                 button: p.role == Role::Input,

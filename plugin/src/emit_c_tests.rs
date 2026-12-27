@@ -74,14 +74,7 @@ fn a_project_without_parts_has_no_empty_struct() {
 }
 
 #[test]
-fn a_name_that_is_taken_and_a_part_without_c_are_refused() {
+fn a_name_that_is_taken_is_refused() {
     let e = app_h(&proj("LinkUp"), "//").expect_err("fails");
     assert!(e.contains("the method LinkUp is `link_up` in C"), "{e}");
-    let mut p = proj("Get");
-    p.parts[0].ty = "tpp::fw::Button";
-    let e = app_h(&p, "//").expect_err("fails");
-    assert!(
-        e.contains("wiring.led: this part has no C interface yet"),
-        "{e}"
-    );
 }

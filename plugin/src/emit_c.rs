@@ -3,6 +3,7 @@
 //! same application base, runner and entries as a project in C++.
 
 use crate::emit::base;
+use crate::emit_c_parts::{events, members};
 use crate::emit_model::{Method, Proj};
 use std::fmt::Write;
 
@@ -42,7 +43,7 @@ pub fn snake(name: &str) -> String {
     o
 }
 
-/// Refuses what the C files cannot say: two members of one name, and a part with no C interface.
+/// Refuses what the C table of handlers cannot say: two members of one name.
 fn check(p: &Proj) -> Result<(), String> {
     let mut seen: Vec<String> = HOOKS.iter().map(|h| h.0.to_owned()).collect();
     for m in &p.methods {
@@ -55,13 +56,15 @@ fn check(p: &Proj) -> Result<(), String> {
         }
         seen.push(n);
     }
-    match p.parts.iter().find(|x| !x.ty.ends_with("Led")) {
-        Some(x) => Err(format!(
-            "wiring.{}: this part has no C interface yet ({}). `language: c` has outputs only; use `language: cpp`.",
-            x.name, x.ty
-        )),
-        None => Ok(()),
+    for e in events(p) {
+        if seen.contains(&e.name) {
+            return Err(format!(
+                "{}: wiring.{}: the button's event is `{}` in the table of handlers, and a method of {} has that name in C. Rename the part or the method.",
+                e.part.at, e.part.name, e.name, p.source
+            ));
+        }
     }
+    Ok(())
 }
 
 /// Returns the parameters of a handler after the application.
@@ -88,13 +91,7 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
             o,
             "/** The parts of {n}, as the wiring file wires them. */\ntypedef struct {n}_parts {{"
         );
-        for x in &p.parts {
-            let _ = writeln!(
-                o,
-                "  tpp_fw_led {}; /**< The part \"{}\". */",
-                x.name, x.name
-            );
-        }
+        o.push_str(&members(p)?);
         let _ = writeln!(o, "}} {n}_parts;\n");
     }
     let _ = writeln!(
@@ -108,9 +105,14 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
         o,
         "  tpp_fw_runner *runner; /**< The runner, for alarms and posted records. */\n}} {n}_app;\n"
     );
+    let more = if events(p).is_empty() {
+        "three optional ones"
+    } else {
+        "optional ones for the life of the device and for each button"
+    };
     let _ = writeln!(
         o,
-        "/**\n * What the owner writes: one function for each method of {}, and three optional ones. A method that is left out is answered \"not implemented\".\n * A method fills *reply and returns 0, or it returns a status (TPP_LINK_STATUS_*, 1 to 16) and *reply is not sent.\n */\ntypedef struct {n}_handlers {{",
+        "/**\n * What the owner writes: one function for each method of {}, and {more}. A method that is left out is answered \"not implemented\".\n * A method fills *reply and returns 0, or it returns a status (TPP_LINK_STATUS_*, 1 to 16) and *reply is not sent.\n */\ntypedef struct {n}_handlers {{",
         p.service
     );
     for m in &p.methods {
@@ -124,6 +126,9 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
     }
     for (h, what) in HOOKS {
         let _ = writeln!(o, "  void (*{h})({n}_app *app); /**< {what} */");
+    }
+    for e in events(p) {
+        let _ = writeln!(o, "  void (*{})({n}_app *app); /**< {} */", e.name, e.what);
     }
     let _ = write!(
         o,
@@ -159,7 +164,8 @@ pub fn app_hpp(p: &Proj, head: &str) -> String {
             m.input, m.output
         );
     }
-    for (h, _) in HOOKS {
+    let hooks = HOOKS.iter().map(|h| h.0.to_owned());
+    for h in hooks.chain(events(p).into_iter().map(|e| e.name)) {
         let _ = write!(
             o,
             "\n  /// Calls {h} of the owner, if there is one.\n  void {h}() {{\n    if ({n}_app_handlers.{h} != nullptr) {n}_app_handlers.{h}(&c_);\n  }}\n"
