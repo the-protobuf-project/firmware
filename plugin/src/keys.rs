@@ -17,7 +17,10 @@ pub const TOP: &[&str] = &[
     "dev_open_radio",
     "dev_identity",
     "pins",
+    "find",
 ];
+/// Keys of the find: block.
+pub const FIND: &[&str] = &["name", "apple", "android", "fast_pair"];
 /// Keys of the build: block.
 pub const BUILD: &[&str] = &["board", "framework", "transports"];
 /// Keys of one part under wiring:.

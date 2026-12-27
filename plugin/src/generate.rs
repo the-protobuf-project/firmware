@@ -107,6 +107,7 @@ pub fn load(p: &Params) -> Result<Wiring, String> {
         release: p.release,
         runtime: p.runtime.as_ref().map(PathBuf::from),
     };
+    crate::find_plan::plan(&w, &p.wiring)?;
     match check::check(&w, &rules) {
         errors if errors.is_empty() => Ok(w),
         errors => Err(join(&errors)),

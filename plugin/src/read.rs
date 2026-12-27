@@ -136,5 +136,6 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         parts,
         settings,
         switches,
+        find: crate::read_find::read(&cx, map)?,
     })
 }

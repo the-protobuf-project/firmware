@@ -17,6 +17,14 @@ pub mod emit_run;
 mod emit_tests;
 pub mod error;
 pub mod error_text;
+#[cfg(test)]
+mod find_block_tests;
+#[cfg(test)]
+mod find_build_tests;
+pub mod find_out;
+pub mod find_plan;
+#[cfg(test)]
+mod find_tests;
 pub mod generate;
 #[cfg(test)]
 mod generate_tests;
@@ -26,6 +34,7 @@ pub mod model;
 mod model_tests;
 pub mod read;
 mod read_cx;
+mod read_find;
 mod read_part;
 #[cfg(test)]
 mod tests;
