@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package commands.c.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "commands/c/v1/commands.proto";
+import "commands/c/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DeviceProto";
+option java_package = "com.example.commands.c.v1";
+
+// Form C. One method for each command. The type of every input and every reply is the
+// type of its method. The device and the client have nothing to match by hand.
+//
+// An unknown command: the proto cannot say it. The method is not in the Link table,
+// and Link answers with its own error. Inside a batch a step with no member set
+// gets OUTCOME_UNKNOWN_COMMAND.
+// What the device knows: GetCapabilities. Link also trades the method table at connect.
+// Several commands: ExecuteBatch. It repeats the commands as a oneof, which is form B.
+// Without it the client sends one request after another.
+// A slow command: the device replies OUTCOME_ACCEPTED at once and works on. There is
+// no stream. Restart is done this way. After the restart the client connects again
+// and reads GetInfo. A slow self-test would need a command to ask for its state.
+service Device {
+  // Reads what the device is.
+  rpc GetInfo(GetInfoRequest) returns (Info) {
+    option (google.api.http) = {get: "/v1/{name=info}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // Reads the level of a pin.
+  rpc ReadPin(ReadPinRequest) returns (ReadPinResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:readPin"
+      body: "*"
+    };
+  }
+
+  // Drives a pin to a level.
+  rpc WritePin(WritePinRequest) returns (WritePinResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:writePin"
+      body: "*"
+    };
+  }
+
+  // Restarts the device after a delay. The reply comes at once.
+  rpc Restart(RestartRequest) returns (RestartResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:restart"
+      body: "*"
+    };
+  }
+
+  // Reads what commands the device knows.
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (Capabilities) {
+    option (google.api.http) = {get: "/v1/{name=capabilities}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // Runs up to four commands and returns one result for each.
+  rpc ExecuteBatch(ExecuteBatchRequest) returns (ExecuteBatchResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:executeBatch"
+      body: "*"
+    };
+  }
+}
+
+// The input of ExecuteBatch. The device runs the steps in order.
+message ExecuteBatchRequest {
+  // The steps, at most four.
+  repeated BatchStep steps = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 4];
+}
+
+// One step of a batch. It is a command without ExecuteBatch.
+message BatchStep {
+  oneof command {
+    // Reads the info.
+    GetInfoRequest get_info = 1 [(google.api.field_behavior) = OPTIONAL];
+    // Reads a pin.
+    ReadPinRequest read_pin = 2 [(google.api.field_behavior) = OPTIONAL];
+    // Drives a pin.
+    WritePinRequest write_pin = 3 [(google.api.field_behavior) = OPTIONAL];
+    // Restarts the device.
+    RestartRequest restart = 4 [(google.api.field_behavior) = OPTIONAL];
+    // Asks what the device knows.
+    GetCapabilitiesRequest get_capabilities = 5 [(google.api.field_behavior) = OPTIONAL];
+  }
+}
+
+// The result of ExecuteBatch. It has one result for each step, in the same order.
+message ExecuteBatchResponse {
+  // The results, as many as the steps.
+  repeated BatchResult results = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated.max_items = 4];
+}
+
+// The result of one step.
+message BatchResult {
+  // How the step ended.
+  Outcome outcome = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The result of the step. The member that is set names the command.
+  oneof reply {
+    // The info.
+    Info get_info = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The level of the pin.
+    ReadPinResponse read_pin = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Nothing to report.
+    WritePinResponse write_pin = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Nothing to report.
+    RestartResponse restart = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // What the device knows.
+    Capabilities get_capabilities = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+}

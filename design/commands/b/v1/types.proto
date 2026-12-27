@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package commands.b.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "TypesProto";
+option java_package = "com.example.commands.b.v1";
+
+// The input of GetInfo. It has no fields.
+message GetInfoArgs {}
+
+// The input of ListCommands. It has no fields.
+message ListCommandsArgs {}
+
+// The input of ReadPin.
+message ReadPinArgs {
+  // The number of the pin.
+  int32 pin = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 48}];
+}
+
+// The input of WritePin.
+message WritePinArgs {
+  // The number of the pin.
+  int32 pin = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 48}];
+
+  // The level to drive.
+  Level level = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The input of Restart.
+message RestartArgs {
+  // How long to wait before the restart, at most 60 seconds. It is a Duration,
+  // so 250 ms is nanos 250000000.
+  google.protobuf.Duration delay = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).duration = {lte: {seconds: 60}}];
+}
+
+// The result of GetInfo.
+message GetInfoReply {
+  // The model of the device, at most 32 bytes of text.
+  string model = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 32];
+
+  // The firmware version, at most 16 bytes of text.
+  string firmware_version = 2 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 16];
+
+  // Why the device started last.
+  ResetReason reset_reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The result of ReadPin.
+message ReadPinReply {
+  // The level of the pin now.
+  Level level = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The result of WritePin. It has no fields.
+message WritePinReply {}
+
+// The result of Restart. It has no fields. The restart comes after the delay.
+message RestartReply {}
+
+// The result of ListCommands.
+message ListCommandsReply {
+  // The field numbers of ExecuteCommandRequest that the device handles, from 1 to 15.
+  repeated int32 known = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated = {max_items: 8, items: {int32: {gte: 1, lte: 15}}}];
+}
+
+// How a command ended.
+enum Outcome {
+  // Not set.
+  OUTCOME_UNSPECIFIED = 0;
+  // The command is done. The reply holds the result.
+  OUTCOME_OK = 1;
+  // The command started and is not done. Restart answers this way.
+  OUTCOME_ACCEPTED = 2;
+  // The device does not know the command.
+  OUTCOME_UNKNOWN_COMMAND = 3;
+  // The device knows the command and the input is wrong.
+  OUTCOME_BAD_INPUT = 4;
+  // The command may not be used here, for example a batch inside a batch.
+  OUTCOME_NOT_ALLOWED = 5;
+  // The device tried and failed, for example the pin cannot be used.
+  OUTCOME_FAILED = 6;
+}
+
+// What a pin reads or is driven to.
+enum Level {
+  // Not set.
+  LEVEL_UNSPECIFIED = 0;
+  // The pin is low.
+  LEVEL_LOW = 1;
+  // The pin is high.
+  LEVEL_HIGH = 2;
+}
+
+// Why the device started.
+enum ResetReason {
+  // Not known.
+  RESET_REASON_UNSPECIFIED = 0;
+  // Power was applied.
+  RESET_REASON_POWER_ON = 1;
+  // The firmware asked for it, for example with Restart.
+  RESET_REASON_SOFTWARE = 2;
+  // The watchdog fired.
+  RESET_REASON_WATCHDOG = 3;
+  // The supply voltage fell too low.
+  RESET_REASON_BROWN_OUT = 4;
+  // The firmware stopped on a fault.
+  RESET_REASON_PANIC = 5;
+}

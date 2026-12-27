@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package commands.c.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/duration.proto";
+import "commands/c/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "CommandsProto";
+option java_package = "com.example.commands.c.v1";
+
+// The input of GetInfo.
+message GetInfoRequest {
+  // The name of the info. It is "info".
+  string name = 1 [(google.api.field_behavior) = REQUIRED, (google.api.resource_reference) = {type: "device.example.com/Info"}, (buf.validate.field).string.max_bytes = 16];
+}
+
+// What the device is. It is a singleton: the device has one, so it has no id.
+message Info {
+  option (google.api.resource) = {
+    type: "device.example.com/Info"
+    pattern: "info"
+    singular: "info"
+    plural: "infos"
+  };
+
+  // The name of the info. It is "info".
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER, (buf.validate.field).string.max_bytes = 16];
+
+  // The model of the device, at most 32 bytes of text.
+  string model = 2 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 32];
+
+  // The firmware version, at most 16 bytes of text.
+  string firmware_version = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 16];
+
+  // Why the device started last.
+  ResetReason reset_reason = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The input of ReadPin.
+message ReadPinRequest {
+  // The number of the pin.
+  int32 pin = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 48}];
+}
+
+// The result of ReadPin.
+message ReadPinResponse {
+  // The level of the pin now.
+  Level level = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The input of WritePin.
+message WritePinRequest {
+  // The number of the pin.
+  int32 pin = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 48}];
+
+  // The level to drive.
+  Level level = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The result of WritePin. It has no fields.
+message WritePinResponse {}
+
+// The input of Restart.
+message RestartRequest {
+  // How long to wait before the restart, at most 60 seconds. It is a Duration,
+  // so 250 ms is nanos 250000000.
+  google.protobuf.Duration delay = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).duration = {lte: {seconds: 60}}];
+}
+
+// The result of Restart. It has no fields. It comes at once, and the restart comes
+// after the delay.
+message RestartResponse {}
+
+// The input of GetCapabilities.
+message GetCapabilitiesRequest {
+  // The name of the capabilities. It is "capabilities".
+  string name = 1 [(google.api.field_behavior) = REQUIRED, (google.api.resource_reference) = {type: "device.example.com/Capabilities"}, (buf.validate.field).string.max_bytes = 16];
+}
+
+// What the device does. It is a singleton.
+message Capabilities {
+  option (google.api.resource) = {
+    type: "device.example.com/Capabilities"
+    pattern: "capabilities"
+    singular: "capabilities"
+    plural: "capabilities"
+  };
+
+  // The name of the capabilities. It is "capabilities".
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER, (buf.validate.field).string.max_bytes = 16];
+
+  // The commands that the device knows.
+  repeated Command known = 2 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated.max_items = 8];
+}

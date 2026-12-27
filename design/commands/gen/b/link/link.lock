@@ -1,0 +1,10 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: commands.b.v1.Device.ExecuteCommand
+    input: commands.b.v1.ExecuteCommandRequest
+    output: commands.b.v1.ExecuteCommandResponse
+    hash: 9ae5ee9c
+    digest: bd3d531c

@@ -1,0 +1,4 @@
+# HAND-WRITTEN (not generated): nanopb sizes for the strings of blink.proto. nanopb does not read buf.validate, so the 8-byte bound is repeated here (+1 for the NUL).
+blink.v1.Led.name               max_size:9
+blink.v1.GetLedRequest.name     max_size:9
+blink.v1.SwitchLedRequest.name  max_size:9

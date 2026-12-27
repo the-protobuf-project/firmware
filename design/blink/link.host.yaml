@@ -1,0 +1,9 @@
+# Link rules for the host side of Blink, written by hand. Same table as link.yaml; other names, so that device and host can be in one program (generator.md 12.13).
+version: v1
+max_message: 64
+services:
+  - match: "blink.v1.Blink"
+    cpp_namespace: blink::v1::host_link
+    file_stem: blink/v1/blink_host
+table:
+  name: blink_host

@@ -1,0 +1,5 @@
+# Link rules for Blink, written by hand (Link's own key set; see link/docs/generator.md 2.4).
+version: v1
+max_message: 64
+table:
+  name: blink

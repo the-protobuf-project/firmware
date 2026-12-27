@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package commands.a.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/api/annotations.proto";
+import "commands/a/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DeviceProto";
+option java_package = "com.example.commands.a.v1";
+
+// Form A. One method runs every command. The request holds a command enum and the
+// body as bytes. The reply holds the same. The proto does not tie a body to a command.
+// The comments say which message each body is. Nothing checks it.
+//
+// An unknown command: the device replies OUTCOME_UNKNOWN_COMMAND and echoes the number.
+// What the device knows: command LIST_COMMANDS, reply body ListCommandsReply.
+// Several commands: command BATCH, body BatchArgs, reply body BatchReply.
+// A slow command: the device replies OUTCOME_ACCEPTED at once and works on. There is
+// no stream. Restart is done this way. After the restart the client connects again
+// and reads GetInfo. A slow self-test would need a command to ask for its state.
+service Device {
+  // Runs one command and returns its result. The reply always comes at once.
+  rpc ExecuteCommand(ExecuteCommandRequest) returns (ExecuteCommandResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:executeCommand"
+      body: "*"
+    };
+  }
+}
+
+// One command and its body.
+message ExecuteCommandRequest {
+  // The command. A number the device does not know is sent as it is.
+  Command command = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The encoded message of the command. It is empty for GET_INFO and LIST_COMMANDS.
+  // READ_PIN: ReadPinArgs. WRITE_PIN: WritePinArgs. RESTART: RestartArgs.
+  // BATCH: BatchArgs. Up to 288 bytes fit a batch of four steps.
+  bytes body = 2 [(google.api.field_behavior) = OPTIONAL, (buf.validate.field).bytes.max_len = 288];
+}
+
+// The result of one command.
+message ExecuteCommandResponse {
+  // The command that this reply answers.
+  Command command = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // How the command ended.
+  Outcome outcome = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The encoded reply of the command. It is empty unless the outcome is OK.
+  // GET_INFO: GetInfoReply. READ_PIN: ReadPinReply. LIST_COMMANDS: ListCommandsReply.
+  // BATCH: BatchReply. WRITE_PIN and RESTART have no reply body.
+  bytes body = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).bytes.max_len = 288];
+}

@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package commands.b.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/api/annotations.proto";
+import "commands/b/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DeviceProto";
+option java_package = "com.example.commands.b.v1";
+
+// Form B. One method runs every command. The request holds a oneof with one typed
+// message per command. The reply holds the same, so every body has a type.
+//
+// An unknown command: a request with no member set. A device skips a field it does
+// not know. It replies OUTCOME_UNKNOWN_COMMAND and cannot say which number came.
+// What the device knows: ListCommandsArgs. The reply lists field numbers.
+// Several commands: BatchArgs holds the steps. A step is the same oneof without
+// batch, so a batch cannot hold a batch. BatchReply holds one result for each.
+// A slow command: the device replies OUTCOME_ACCEPTED at once and works on. There is
+// no stream. Restart is done this way. After the restart the client connects again
+// and reads GetInfo. A slow self-test would need a command to ask for its state.
+service Device {
+  // Runs one command and returns its result. The reply always comes at once.
+  rpc ExecuteCommand(ExecuteCommandRequest) returns (ExecuteCommandResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:executeCommand"
+      body: "*"
+    };
+  }
+}
+
+// One command. Exactly one member is set.
+message ExecuteCommandRequest {
+  oneof command {
+    // Reads the info.
+    GetInfoArgs get_info = 1 [(google.api.field_behavior) = OPTIONAL];
+    // Reads a pin.
+    ReadPinArgs read_pin = 2 [(google.api.field_behavior) = OPTIONAL];
+    // Drives a pin.
+    WritePinArgs write_pin = 3 [(google.api.field_behavior) = OPTIONAL];
+    // Restarts the device.
+    RestartArgs restart = 4 [(google.api.field_behavior) = OPTIONAL];
+    // Asks what the device knows.
+    ListCommandsArgs list_commands = 5 [(google.api.field_behavior) = OPTIONAL];
+    // Runs several commands.
+    BatchArgs batch = 6 [(google.api.field_behavior) = OPTIONAL];
+  }
+}
+
+// The result of one command.
+message ExecuteCommandResponse {
+  // How the command ended.
+  Outcome outcome = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The result. The member that is set names the command that this reply answers.
+  // It is not set unless the outcome is OK. For ACCEPTED it is set and empty.
+  oneof reply {
+    // The info.
+    GetInfoReply get_info = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The level of the pin.
+    ReadPinReply read_pin = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Nothing to report.
+    WritePinReply write_pin = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Nothing to report.
+    RestartReply restart = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // What the device knows.
+    ListCommandsReply list_commands = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The results of a batch.
+    BatchReply batch = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+}
+
+// The input of a batch. The device runs the steps in order.
+message BatchArgs {
+  // The steps, at most four.
+  repeated BatchStep steps = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 4];
+}
+
+// One step of a batch. It is a command without batch.
+message BatchStep {
+  oneof command {
+    // Reads the info.
+    GetInfoArgs get_info = 1 [(google.api.field_behavior) = OPTIONAL];
+    // Reads a pin.
+    ReadPinArgs read_pin = 2 [(google.api.field_behavior) = OPTIONAL];
+    // Drives a pin.
+    WritePinArgs write_pin = 3 [(google.api.field_behavior) = OPTIONAL];
+    // Restarts the device.
+    RestartArgs restart = 4 [(google.api.field_behavior) = OPTIONAL];
+    // Asks what the device knows.
+    ListCommandsArgs list_commands = 5 [(google.api.field_behavior) = OPTIONAL];
+  }
+}
+
+// The result of a batch. It has one result for each step, in the same order.
+message BatchReply {
+  // The results, as many as the steps.
+  repeated BatchResult results = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated.max_items = 4];
+}
+
+// The result of one step.
+message BatchResult {
+  // How the step ended.
+  Outcome outcome = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The result of the step, as in ExecuteCommandResponse.
+  oneof reply {
+    // The info.
+    GetInfoReply get_info = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The level of the pin.
+    ReadPinReply read_pin = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Nothing to report.
+    WritePinReply write_pin = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Nothing to report.
+    RestartReply restart = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // What the device knows.
+    ListCommandsReply list_commands = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+}

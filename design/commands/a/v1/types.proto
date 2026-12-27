@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package commands.a.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "TypesProto";
+option java_package = "com.example.commands.a.v1";
+
+// The result of GetInfo.
+message GetInfoReply {
+  // The model of the device, at most 32 bytes of text.
+  string model = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 32];
+
+  // The firmware version, at most 16 bytes of text.
+  string firmware_version = 2 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 16];
+
+  // Why the device started last.
+  ResetReason reset_reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The input of ReadPin.
+message ReadPinArgs {
+  // The number of the pin.
+  int32 pin = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 48}];
+}
+
+// The result of ReadPin.
+message ReadPinReply {
+  // The level of the pin now.
+  Level level = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The input of WritePin.
+message WritePinArgs {
+  // The number of the pin.
+  int32 pin = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).int32 = {gte: 0, lte: 48}];
+
+  // The level to drive.
+  Level level = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The input of Restart.
+message RestartArgs {
+  // How long to wait before the restart, at most 60 seconds. It is a Duration,
+  // so 250 ms is nanos 250000000.
+  google.protobuf.Duration delay = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).duration = {lte: {seconds: 60}}];
+}
+
+// The result of LIST_COMMANDS.
+message ListCommandsReply {
+  // The commands that the device knows, including LIST_COMMANDS and BATCH.
+  repeated Command known = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated.max_items = 8];
+}
+
+// The input of BATCH. The device runs the steps in order.
+message BatchArgs {
+  // The steps, at most four.
+  repeated BatchStep steps = 1 [(google.api.field_behavior) = REQUIRED, (buf.validate.field).repeated.max_items = 4];
+}
+
+// One step of a batch. BATCH is not allowed here, so there is no nesting.
+message BatchStep {
+  // The command of the step.
+  Command command = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The body of the step, as in ExecuteCommandRequest.
+  bytes body = 2 [(google.api.field_behavior) = OPTIONAL, (buf.validate.field).bytes.max_len = 64];
+}
+
+// The result of BATCH. It has one result for each step, in the same order.
+message BatchReply {
+  // The results, as many as the steps.
+  repeated BatchResult results = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated.max_items = 4];
+}
+
+// The result of one step.
+message BatchResult {
+  // The command of the step.
+  Command command = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // How the step ended.
+  Outcome outcome = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The body of the step, as in ExecuteCommandResponse.
+  bytes body = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).bytes.max_len = 64];
+}
+
+// The commands of the device.
+enum Command {
+  // Not set.
+  COMMAND_UNSPECIFIED = 0;
+  // Reads the model, the firmware version and the reset reason.
+  COMMAND_GET_INFO = 1;
+  // Reads the level of a pin.
+  COMMAND_READ_PIN = 2;
+  // Drives a pin to a level.
+  COMMAND_WRITE_PIN = 3;
+  // Restarts the device after a delay.
+  COMMAND_RESTART = 4;
+  // Lists the commands that the device knows.
+  COMMAND_LIST_COMMANDS = 5;
+  // Runs up to four commands in one request.
+  COMMAND_BATCH = 6;
+}
+
+// How a command ended.
+enum Outcome {
+  // Not set.
+  OUTCOME_UNSPECIFIED = 0;
+  // The command is done. The reply holds the result.
+  OUTCOME_OK = 1;
+  // The command started and is not done. Restart answers this way.
+  OUTCOME_ACCEPTED = 2;
+  // The device does not know the command.
+  OUTCOME_UNKNOWN_COMMAND = 3;
+  // The device knows the command and the input is wrong.
+  OUTCOME_BAD_INPUT = 4;
+  // The command may not be used here, for example a batch inside a batch.
+  OUTCOME_NOT_ALLOWED = 5;
+  // The device tried and failed, for example the pin cannot be used.
+  OUTCOME_FAILED = 6;
+}
+
+// What a pin reads or is driven to.
+enum Level {
+  // Not set.
+  LEVEL_UNSPECIFIED = 0;
+  // The pin is low.
+  LEVEL_LOW = 1;
+  // The pin is high.
+  LEVEL_HIGH = 2;
+}
+
+// Why the device started.
+enum ResetReason {
+  // Not known.
+  RESET_REASON_UNSPECIFIED = 0;
+  // Power was applied.
+  RESET_REASON_POWER_ON = 1;
+  // The firmware asked for it, for example with Restart.
+  RESET_REASON_SOFTWARE = 2;
+  // The watchdog fired.
+  RESET_REASON_WATCHDOG = 3;
+  // The supply voltage fell too low.
+  RESET_REASON_BROWN_OUT = 4;
+  // The firmware stopped on a fault.
+  RESET_REASON_PANIC = 5;
+}

@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package commands.c.v1;
+
+
+option java_multiple_files = true;
+option java_outer_classname = "TypesProto";
+option java_package = "com.example.commands.c.v1";
+
+// The commands of the device, one for each method of the service.
+enum Command {
+  // Not set.
+  COMMAND_UNSPECIFIED = 0;
+  // The method GetInfo.
+  COMMAND_GET_INFO = 1;
+  // The method ReadPin.
+  COMMAND_READ_PIN = 2;
+  // The method WritePin.
+  COMMAND_WRITE_PIN = 3;
+  // The method Restart.
+  COMMAND_RESTART = 4;
+  // The method GetCapabilities.
+  COMMAND_GET_CAPABILITIES = 5;
+  // The method ExecuteBatch.
+  COMMAND_EXECUTE_BATCH = 6;
+}
+
+// How a command ended.
+enum Outcome {
+  // Not set.
+  OUTCOME_UNSPECIFIED = 0;
+  // The command is done. The reply holds the result.
+  OUTCOME_OK = 1;
+  // The command started and is not done. Restart answers this way.
+  OUTCOME_ACCEPTED = 2;
+  // The device does not know the command.
+  OUTCOME_UNKNOWN_COMMAND = 3;
+  // The device knows the command and the input is wrong.
+  OUTCOME_BAD_INPUT = 4;
+  // The command may not be used here, for example a batch inside a batch.
+  OUTCOME_NOT_ALLOWED = 5;
+  // The device tried and failed, for example the pin cannot be used.
+  OUTCOME_FAILED = 6;
+}
+
+// What a pin reads or is driven to.
+enum Level {
+  // Not set.
+  LEVEL_UNSPECIFIED = 0;
+  // The pin is low.
+  LEVEL_LOW = 1;
+  // The pin is high.
+  LEVEL_HIGH = 2;
+}
+
+// Why the device started.
+enum ResetReason {
+  // Not known.
+  RESET_REASON_UNSPECIFIED = 0;
+  // Power was applied.
+  RESET_REASON_POWER_ON = 1;
+  // The firmware asked for it, for example with Restart.
+  RESET_REASON_SOFTWARE = 2;
+  // The watchdog fired.
+  RESET_REASON_WATCHDOG = 3;
+  // The supply voltage fell too low.
+  RESET_REASON_BROWN_OUT = 4;
+  // The firmware stopped on a fault.
+  RESET_REASON_PANIC = 5;
+}

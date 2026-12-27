@@ -1,0 +1,45 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: commands.c.v1.Device.ExecuteBatch
+    input: commands.c.v1.ExecuteBatchRequest
+    output: commands.c.v1.ExecuteBatchResponse
+    hash: 652a3c2c
+    digest: 3b5188d7
+  - id: 33
+    kind: call
+    name: commands.c.v1.Device.GetCapabilities
+    input: commands.c.v1.GetCapabilitiesRequest
+    output: commands.c.v1.Capabilities
+    hash: 4ffc49a9
+    digest: a0f8b446
+  - id: 34
+    kind: call
+    name: commands.c.v1.Device.GetInfo
+    input: commands.c.v1.GetInfoRequest
+    output: commands.c.v1.Info
+    hash: a65aa6b1
+    digest: 278b2fb6
+  - id: 35
+    kind: call
+    name: commands.c.v1.Device.ReadPin
+    input: commands.c.v1.ReadPinRequest
+    output: commands.c.v1.ReadPinResponse
+    hash: 0c209299
+    digest: 1f2008cf
+  - id: 36
+    kind: call
+    name: commands.c.v1.Device.Restart
+    input: commands.c.v1.RestartRequest
+    output: commands.c.v1.RestartResponse
+    hash: 6ed960ca
+    digest: bbb3330f
+  - id: 37
+    kind: call
+    name: commands.c.v1.Device.WritePin
+    input: commands.c.v1.WritePinRequest
+    output: commands.c.v1.WritePinResponse
+    hash: 7976eced
+    digest: 01ebb586

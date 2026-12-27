@@ -1,0 +1,13 @@
+# Blink, as the owner writes it. The generator reads this and the proto; the owner writes only app/app.hpp.
+firmware: v1
+name: blink
+proto: proto/blink/v1/blink.proto
+build:
+  board: esp32s3        # the name of Link's board folder
+  framework: esp-idf
+  transports: [serial]
+wiring:
+  led:
+    part: output
+    pin: 2              # ASSUMED: any free output pin; check it against the real board
+    safe: off           # the level the runner gives the pin at start

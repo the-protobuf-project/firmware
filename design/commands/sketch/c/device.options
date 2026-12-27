@@ -1,0 +1,12 @@
+# nanopb bounds for form C. Strings: max_length is bytes without the terminator.
+commands.c.v1.GetInfoRequest.name max_length:16
+commands.c.v1.Info.name max_length:16
+commands.c.v1.Info.model max_length:32
+commands.c.v1.Info.firmware_version max_length:16
+commands.c.v1.GetCapabilitiesRequest.name max_length:16
+commands.c.v1.Capabilities.name max_length:16
+commands.c.v1.Capabilities.known max_count:8
+commands.c.v1.ExecuteBatchRequest.steps max_count:4
+commands.c.v1.ExecuteBatchResponse.results max_count:4
+commands.c.v1.BatchStep anonymous_oneof:true
+commands.c.v1.BatchResult anonymous_oneof:true
