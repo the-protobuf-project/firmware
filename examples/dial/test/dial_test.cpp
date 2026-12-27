@@ -26,6 +26,23 @@ TEST(Dial, ShinesWithTheDefaultsOfTheYamlAndThenWithWhatAHostWrites) {
   EXPECT_EQ(sim::pwm_permille(kLamp), 295u);
 }
 
+TEST(Dial, ADeviceThatLostItsOwnerNeverShinesWithTheOldSettings) {
+  auto r = New();
+  EXPECT_EQ(r->Number(setting::brightness, 1000), kOk);
+  EXPECT_EQ(r->Write(setting::pairing_code, tpp_firmware_v1_SettingValue_bytes_value_tag, [](auto& v) { v.bytes_value.size = 4; }), kOk);
+  ASSERT_TRUE(sim::store_damage(tpp::fw::kKeyOwner, 2));
+  r.reset();
+  sim::power_loss();
+  EXPECT_TRUE(sim::set_input(dial::kWiring[1].pin, 1));
+  Rig later;
+  EXPECT_EQ(later.runner.life(), tpp::fw::Life::Unclaimed);
+  EXPECT_EQ(sim::pwm_permille(kLamp), 0u);  // started() did not run
+  EXPECT_EQ(later.app.settings.number(setting::brightness), 300);
+  EXPECT_EQ(later.Do(tpp_firmware_v1_ExecuteCommandRequest_claim_tag).reply.claim.status, google_rpc_Code_OK);
+  EXPECT_EQ(sim::pwm_permille(kLamp), 295u);  // the defaults
+  EXPECT_EQ(later.app.settings.value(setting::pairing_code).size, 0);
+}
+
 TEST(Dial, HasTheRangesOfTheProto) {
   auto r = New();
   for (const std::int32_t bad : {-1, 1001}) EXPECT_EQ(r->Number(setting::brightness, bad), google_rpc_Code_OUT_OF_RANGE);

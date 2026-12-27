@@ -92,8 +92,8 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   `started()`. A field of another type, a rule the
   device cannot check (`cel`, `required`, `ignore`, a rule of another type, any rule of a bool, `buf.validate.message`), a name with an upper-case letter or of a C macro, a missing or wrong default, and more than 63 settings or 234 bytes are errors. With `claim:` the hold time of the button is a
   setting too, also in a project with no `Settings`. 
-  If the owner's class has `bool settings_allowed(const NAME::Settings& next) const`, it is asked before a write or a reset is kept, and a "no" refuses the
-  change; `NAME::Settings` is a generated struct with every setting by name. This is for C++ only: `language: c` has no such function.
+  If the owner's class has `bool settings_allowed(const NAME::Settings& next) const`, it is asked before a write is kept, and a "no" refuses the
+  change. It must allow the defaults, because a reset is not asked about, and two settings that depend on each other must be written in an order that it allows; `NAME::Settings` is a generated struct with every setting by name. This is for C++ only: `language: c` has no such function.
   A `settings:` block without `device_service: true` is refused with its line. A message `Settings` in the proto without the service is no error, because
   the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
 

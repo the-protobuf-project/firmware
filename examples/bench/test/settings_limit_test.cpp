@@ -81,6 +81,74 @@ TEST(SettingLimit, TheApplicationMayRefuseAChange) {
   EXPECT_STREQ(k->rig().host.answer.value.reply.setting_write.text, "the device refuses it");
   EXPECT_EQ(k->read(kInterval).value.value.signed_value, 30);
   k->settings.allow_by([](void*, const tpp::fw::NextSettings& next) { return next.number(kInterval) != 30; }, nullptr);  // not even the defaults
-  EXPECT_EQ(k->reset(), google_rpc_Code_FAILED_PRECONDITION);
-  EXPECT_TRUE(sim::store_has(tpp::fw::kKeySettings));
+  EXPECT_EQ(k->reset(), kOk);  // a reset always works
+  EXPECT_FALSE(sim::store_has(tpp::fw::kKeySettings));
+}
+
+TEST(SettingLimit, ABatchPaysForEachOfItsWrites) {
+  auto k = OpenKept();
+  int kept = 0;
+  int refused = 0;
+  for (int i = 0; i < 6; ++i) {  // 24 writes in 6 commands
+    Request batch = Command(tpp_firmware_v1_ExecuteCommandRequest_batch_tag);
+    batch.command.batch.steps_count = 4;
+    for (int s = 0; s < 4; ++s) {
+      batch.command.batch.steps[s].which_command = tpp_firmware_v1_BatchStep_setting_write_tag;
+      batch.command.batch.steps[s].command.setting_write = WriteSetting(kInterval, Signed(100 + 4 * i + s)).command.setting_write;
+    }
+    const std::uint32_t steps = sim::store_steps();
+    const auto reply = k->rig().Do(batch).reply.batch;
+    ASSERT_EQ(reply.results_count, 4u);
+    for (int s = 0; s < 4; ++s) {
+      const int status = static_cast<int>(reply.results[s].reply.setting_write.status);
+      EXPECT_EQ(status, 4 * i + s < 16 ? kOk : kTooOften) << i << s;
+      (status == kOk ? kept : refused) += 1;
+    }
+    EXPECT_EQ(sim::store_steps() > steps, i < 4) << i;
+  }
+  EXPECT_EQ(kept, 16);
+  EXPECT_EQ(refused, 8);
+  EXPECT_EQ(k->read(kInterval).value.value.signed_value, 115);  // the last one that was paid
+}
+
+TEST(SettingLimit, ACrashHandsOutNothingAlsoInSafe) {
+  auto k = OpenKept();
+  const auto wait = [&k] { return k->rig().runner.run_due(k->rig().now) - k->rig().now; };
+  EXPECT_GT(wait(), 3'600'000u);  // nothing to do
+  EXPECT_EQ(k->write(kInterval, Signed(60)), kOk);
+  k->rig().RunFor(100);
+  EXPECT_LE(wait(), 10'000u);  // an idle device wakes to note its running time, for a crash that nobody announces
+  EXPECT_EQ(k->reset(), kOk);
+  EXPECT_EQ(Spend(*k), 14);
+  for (int i = 0; i < 4; ++i) {
+    k->rig().RunFor(100);
+    sim::crash();  // a panic: nobody announces it, and the program ends where it stands
+    sim::warm_restart();
+    k.reset();
+    sim::set_input(kButtonPin, 1);
+    k = std::make_unique<Kept>(tpp::fw::Reach::Cable, false);
+    ASSERT_EQ(k->rig().runner.boot_info().reason, TPP_HW_RESET_CRASH);
+    ASSERT_EQ(k->rig().runner.life(), i < 2 ? tpp::fw::Life::Running : tpp::fw::Life::Safe) << i;
+    EXPECT_EQ(Spend(*k), 0) << i;
+  }
+  k->rig().RunFor(60'000);
+  EXPECT_EQ(Spend(*k), 1);
+}
+
+TEST(SettingLimit, ADeviceThatRestartsMoreOftenThanOnceAMinuteGetsItsWritesBack) {
+  auto k = OpenKept();
+  EXPECT_EQ(Spend(*k), 16);
+  int got = 0;
+  for (int i = 0; i < 12; ++i) {  // 12 runs of 50 s are 10 minutes; a run that ends without notice loses at most 10 s of its time
+    k->rig().RunFor(50'000);
+    if (i % 2 != 0) sim::crash();
+    sim::warm_restart();
+    k.reset();
+    sim::set_input(kButtonPin, 1);
+    k = std::make_unique<Kept>(tpp::fw::Reach::Cable, false);
+    got += Spend(*k);
+    if (k->rig().runner.life() == tpp::fw::Life::Safe) break;
+  }
+  EXPECT_GE(got, 3);
+  EXPECT_LE(got, 10);
 }
