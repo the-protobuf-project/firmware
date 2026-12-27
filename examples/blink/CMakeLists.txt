@@ -73,6 +73,12 @@ target_include_directories(blink_test PRIVATE test gen/test "${TPP_RUNTIME_CPP}"
 target_link_libraries(blink_test PRIVATE blink_app tpp::firmware_hw_sim tpp_link_memory ${blink_gtest} Threads::Threads blink_warnings)
 add_test(NAME blink_test COMMAND blink_test)
 
+# The same App with the claim on: the base of the plugin's test case "claim" in front of gen/firmware (Blink itself has no claim).
+add_executable(blink_claim_test test/claim_test.cpp test/host.cpp)
+target_include_directories(blink_claim_test BEFORE PRIVATE ../../plugin/testdata/claim/golden/gen/firmware test gen/test "${TPP_RUNTIME_CPP}")
+target_link_libraries(blink_claim_test PRIVATE blink_app tpp::firmware_hw_sim tpp_link_memory ${blink_gtest} Threads::Threads blink_warnings)
+add_test(NAME blink_claim_test COMMAND blink_claim_test)
+
 # The program of the computer: blink_ctl PORT get|on|off (a stand-in for the later fwctl), and the end-to-end test: the real device and the real blink_ctl on a
 # pair of pseudo-terminals that pty_wire joins (test/e2e.sh). Not on a platform without pseudo-terminals.
 add_executable(blink_ctl host/blink_ctl.cpp)
