@@ -49,6 +49,15 @@ if(BLINK_GRPCURL)
   add_test(NAME blink_gateway_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e.sh" $<TARGET_FILE:blink_gateway> $<TARGET_FILE:blink_device>
            $<TARGET_FILE:blink_device_udp> $<TARGET_FILE:pty_wire> "${BLINK_GRPCURL}")
   set_tests_properties(blink_gateway_e2e PROPERTIES TIMEOUT 120)
+  # The same gateway with a table that has a removed method (../test/retired): it must still open the link.
+  add_library(blink_device_link_retired STATIC device_link.cpp)
+  target_include_directories(blink_device_link_retired PRIVATE ../test/retired ../gen/test PUBLIC .)
+  target_link_libraries(blink_device_link_retired PRIVATE blink_app tpp_link_serial tpp_link_udp Threads::Threads blink_warnings)
+  add_executable(blink_gateway_retired gateway.cpp)
+  target_link_libraries(blink_gateway_retired PRIVATE blink_device_link_retired blink_grpc blink_warnings)
+  add_test(NAME blink_gateway_retired_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e.sh" $<TARGET_FILE:blink_gateway_retired> $<TARGET_FILE:blink_device>
+           $<TARGET_FILE:blink_device_udp> $<TARGET_FILE:pty_wire> "${BLINK_GRPCURL}")
+  set_tests_properties(blink_gateway_retired_e2e PROPERTIES TIMEOUT 120 RUN_SERIAL ON)
 else()
   message(STATUS "blink: no grpcurl, so the test of the gateway is not added")
 endif()

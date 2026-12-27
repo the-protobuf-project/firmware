@@ -24,7 +24,7 @@ constexpr std::uint64_t kAnswerWaitMs = 6000;   ///< A little more than Link's o
 
 /// The sizes of the link: the same for both transports. A serial line needs .stream; UDP does not use it.
 constexpr tpp::link::Limits kLimits{.max_packet = 244, .mtu = 244, .channels = blink_host_table::kChannelsNeeded, .max_message = 64, .rx_slots = 1,
-                                    .tx_slots = 1, .max_calls = 2, .handlers = 0, .stream = true, .stream_window = 0};
+                                    .tx_slots = 1, .max_calls = 2, .handlers = blink_host_table::kRetired.size(), .stream = true, .stream_window = 0};
 
 /// Milliseconds on a clock that only goes forward.
 std::uint64_t Now() { return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count()); }
