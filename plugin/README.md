@@ -66,6 +66,10 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 - With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
   for a computer) and `NAME.app_main.cpp` (the entry for ESP-IDF).
+- With `language: c` in `firmware.yaml` (the default is `cpp`), two more:
+  `NAME.app.h` (C11: the parts and the table of handlers that the owner's C file
+  fills) and `app.hpp` (the App that calls that table). The code is in
+  `src/emit_c.rs`; a part with no C interface is an error.
 
 **Comes next:** the settings glue, the board's pin table (refused and
 strapping pins, wake pins), the build files of each framework, and the
