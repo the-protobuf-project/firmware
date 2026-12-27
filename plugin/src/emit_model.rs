@@ -59,6 +59,8 @@ pub struct Proj {
     pub named: BTreeSet<String>,
     /// The largest payload of the whole link (the contract's max_message).
     pub max_message: u32,
+    /// True when link.lock has removed ids: Link takes one handler entry for each.
+    pub retired: bool,
     /// The parts.
     pub parts: Vec<PartDecl>,
     /// The language of the owner's code.
@@ -183,6 +185,7 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         singletons,
         named,
         max_message,
+        retired: contract.replace(' ', "").contains("\"removed\":true"),
         parts: parts(w),
         device: w.device_service,
         language: w.language,

@@ -100,8 +100,8 @@ fn add_handler(t: &mut String, service: &str) -> Result<(), String> {
     let handlers = format!(".handlers = link::{service}::kHandlersNeeded");
     swap(
         t,
-        &format!("{handlers},"),
-        &format!("{handlers} + tpp::fw::kClaimHandlers,"),
+        &handlers,
+        &format!("{handlers} + tpp::fw::kClaimHandlers"),
     )?;
     let bound = "    return st ? this->bind_runner(conn, runner) : st;\n";
     swap(
