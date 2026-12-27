@@ -69,11 +69,16 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
             "lower-case letters, digits and _, not starting with a digit",
         ));
     }
-    let proto = cx.word(
-        req("proto", "Write the path of the project's proto file.")?,
-        "proto",
-        &[],
-    )?;
+    let device_service =
+        find(map, "device_service").map_or(Ok(false), |n| cx.flag(n, "device_service"))?;
+    let proto = match find(map, "proto") {
+        None if device_service => "", // only the standard service
+        _ => cx.word(
+            req("proto", "Write the path of the project's proto file.")?,
+            "proto",
+            &[],
+        )?,
+    };
     let language = match find(map, "language") {
         Some(n) if cx.word(n, "language", &["c", "cpp"])? == "c" => Language::C,
         _ => Language::Cpp,
@@ -144,5 +149,6 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         settings,
         switches,
         find: crate::read_find::read(&cx, map)?,
+        device_service,
     })
 }

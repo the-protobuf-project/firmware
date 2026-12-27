@@ -40,6 +40,6 @@ fn another_value_is_refused_with_what_to_write() {
 
 #[test]
 fn a_base_of_another_shape_is_an_error_and_not_a_base_without_the_claim() {
-    let e = add("no base".into(), "S", "key").expect_err("refused");
+    let e = add("no base".into(), &crate::emit_model::Proj::default(), "key").expect_err("refused");
     assert!(e.contains("exactly once"), "{e}");
 }

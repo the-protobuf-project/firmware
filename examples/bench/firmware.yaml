@@ -1,0 +1,16 @@
+# Bench, a device with no service of its own: it answers the standard device service (tpp.firmware.v1.Device), so a computer can use the free pins of the board.
+firmware: v1
+name: bench
+device_service: true    # the one line that turns the standard service on
+pins: open              # development only: commands may use every pin that is free. Without this line every pin command is refused
+build:
+  board: esp32s3        # the name of the board folder; its pins.yaml says which pins the board needs for itself
+  framework: esp-idf
+  transports: [serial]  # Link on the board's UART0 (GPIO 43 and 44)
+wiring:
+  led:
+    part: led           # one wired part, to show that commands cannot reach its pin
+    kind: gpio
+    pin: 2              # TEST PIN, not a real board: change it to your LED's pin
+    active: high
+    safe: "off"

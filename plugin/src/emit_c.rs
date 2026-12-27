@@ -137,13 +137,18 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
 pub fn app_hpp(p: &Proj, head: &str) -> String {
     let (n, ns, b) = (&p.name, &p.ns, base(p));
     let g = format!("{}_C_APP_HPP_", n.to_uppercase());
+    let (reach, pass) = if p.device {
+        (crate::emit_device::reach_param(p), ", reach")
+    } else {
+        (String::new(), "")
+    };
     let fill: Vec<String> = p
         .parts
         .iter()
         .map(|x| format!("    c_.parts.{0} = tpp::fw::CHandle(parts.{0});\n", x.name))
         .collect();
     let mut o = format!(
-        "{head}\n\n// The App of a project in C: it gives each call to the owner's table {n}_app_handlers ({n}.app.h). All behaviour is in {n}.app.hpp and the library,\n// as for a project in C++.\n#ifndef {g}\n#define {g}\n\n#include \"{n}.app.h\"\n#include \"{n}.app.hpp\"\n#include \"tpp/firmware/app_c.hpp\"\n\n/// The application: the base of {n} over the owner's C functions.\nstruct App : {ns}::{b}<App> {{\n  /// Makes the C handles on the parts.\n  App() {{\n{}  }}\n  App(const App&) = delete;             ///< Not copyable: the C handles point into it.\n  App& operator=(const App&) = delete;  ///< Not assignable.\n\n  /// Gives the C side the runner, then serves the methods.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner) {{\n    c_.runner = tpp::fw::CHandle(runner);\n    return {b}::bind(conn, runner);\n  }}\n",
+        "{head}\n\n// The App of a project in C: it gives each call to the owner's table {n}_app_handlers ({n}.app.h). All behaviour is in {n}.app.hpp and the library,\n// as for a project in C++.\n#ifndef {g}\n#define {g}\n\n#include \"{n}.app.h\"\n#include \"{n}.app.hpp\"\n#include \"tpp/firmware/app_c.hpp\"\n\n/// The application: the base of {n} over the owner's C functions.\nstruct App : {ns}::{b}<App> {{\n  /// Makes the C handles on the parts.\n  App() {{\n{}  }}\n  App(const App&) = delete;             ///< Not copyable: the C handles point into it.\n  App& operator=(const App&) = delete;  ///< Not assignable.\n\n  /// Gives the C side the runner, then serves the methods.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner{reach}) {{\n    c_.runner = tpp::fw::CHandle(runner);\n    return {b}::bind(conn, runner{pass});\n  }}\n",
         fill.concat()
     );
     for m in &p.methods {

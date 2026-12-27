@@ -5,6 +5,7 @@
 //! line waits, outputs safe, until a host sends the command claim; holding the
 //! button PART gives the claim up.
 
+use crate::emit_model::Proj;
 use crate::error::Error;
 use crate::model::{At, Part, Role};
 use crate::read_cx::{Cx, find};
@@ -43,9 +44,43 @@ fn swap(text: &mut String, from: &str, to: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Adds the claim to the text of NAME.app.hpp. service is the project's service, button the member of Parts.
-pub fn add(mut text: String, service: &str, button: &str) -> Result<String, String> {
+/// Adds the claim to the text of NAME.app.hpp; button is the member of Parts. A device with the
+/// standard service answers the command claim there; any other gets the handler of that one command.
+pub fn add(mut text: String, p: &Proj, button: &str) -> Result<String, String> {
     let t = &mut text;
+    if p.device {
+        swap(
+            t,
+            "#include \"tpp/firmware.hpp\"\n",
+            "#include \"tpp/firmware.hpp\"\n#include \"tpp/firmware/claim.hpp\"\n",
+        )?;
+    } else {
+        add_handler(t, &p.service)?;
+    }
+    let parts = "  Parts parts;  ///< The parts, for the owner's methods.\n";
+    swap(
+        t,
+        parts,
+        &format!(
+            "{parts}  tpp::fw::Store store;  ///< Values that survive a restart.\n  tpp::fw::Claim claim{{store, parts.{button}}};  ///< The claim: a flag and no protection. Holding the part \"{button}\" gives it up.\n"
+        ),
+    )?;
+    let wired = "    return st;\n  }\n";
+    let served = if p.device {
+        "    device.claim_by(claim);\n"
+    } else {
+        ""
+    };
+    swap(
+        t,
+        wired,
+        &format!("    runner.claim_by(claim);\n{served}{wired}"),
+    )?;
+    Ok(text)
+}
+
+/// Adds the handler of the command claim, for a device without the standard service.
+fn add_handler(t: &mut String, service: &str) -> Result<(), String> {
     swap(
         t,
         "#include <cstring>\n",
@@ -68,21 +103,10 @@ pub fn add(mut text: String, service: &str, button: &str) -> Result<String, Stri
         &format!("{handlers},"),
         &format!("{handlers} + tpp::fw::kClaimHandlers,"),
     )?;
-    let parts = "  Parts parts;  ///< The parts, for the owner's methods.\n";
-    swap(
-        t,
-        parts,
-        &format!(
-            "{parts}  tpp::fw::Store store;  ///< Values that survive a restart.\n  tpp::fw::Claim claim{{store, parts.{button}}};  ///< The claim: a flag and no protection. Holding the part \"{button}\" gives it up.\n"
-        ),
-    )?;
-    let wired = "    return st;\n  }\n";
-    swap(t, wired, &format!("    runner.claim_by(claim);\n{wired}"))?;
     let bound = "    return st ? this->bind_runner(conn, runner) : st;\n";
     swap(
         t,
         bound,
         &format!("    if (st) st = tpp::fw::ServeClaim(conn, claim, runner);\n{bound}"),
-    )?;
-    Ok(text)
+    )
 }

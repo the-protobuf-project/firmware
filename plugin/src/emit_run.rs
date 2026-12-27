@@ -1,12 +1,21 @@
 //! Runs the generator: every file of the project from the wiring and the graph.
 
 use crate::generate::{Params, load, params, read_file, wiring_hpp};
-use crate::model::Language;
-use crate::{emit, emit_c, emit_entry, emit_model};
+use crate::model::{Language, Wiring};
+use crate::{emit, emit_c, emit_device, emit_entry, emit_model, pin_table};
 use kiln_abi::header::{self, Info};
 use kiln_abi::irv1;
 use kiln_abi::plugin::{Gen, GenResult};
 use std::collections::BTreeMap;
+
+/// What the header names as the source: the proto, or firmware.yaml when the project has no proto.
+fn source(w: &Wiring) -> String {
+    if w.proto.is_empty() {
+        "firmware.yaml".into()
+    } else {
+        w.proto.clone()
+    }
+}
 
 /// Returns every file of the project: the wiring table, and, when the parameter
 /// contract= is given, the application base, the codec header and both entries.
@@ -18,7 +27,7 @@ pub fn render_all(
     let w = load(&p)?;
     let info = Info {
         plugin_version: crate::VERSION.into(),
-        source: w.proto.clone(),
+        source: source(&w),
         ..Info::default()
     };
     let head = header::render("//", &info);
@@ -32,21 +41,37 @@ pub fn render_all(
     }
     if let (Some(c), Some(f)) = (&p.contract, file) {
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
-        let proj = emit_model::project(f, &contract, &w)?;
-        files.push((format!("{stem}.codec.hpp"), emit::codec(&proj, &head)));
-        let mut app = emit::app(&proj, &head);
+        let proj = if w.proto.is_empty() {
+            emit_model::bare(&contract, &w)?
+        } else {
+            emit_model::project(f, &contract, &w)?
+        };
+        if w.proto.is_empty() && w.language == Language::C {
+            return Err("language: c needs a proto file with your own service (proto:); a device with only the standard service has no code to write.".into());
+        }
+        let mut app = if w.proto.is_empty() {
+            emit_device::bare_app(&proj, &head)
+        } else {
+            files.push((format!("{stem}.codec.hpp"), emit::codec(&proj, &head)));
+            emit::app(&proj, &head)
+        };
         if let Some(c) = &w.claim {
-            app = crate::claim::add(app, &proj.service, &emit_model::ident(&c.value))?;
+            app = crate::claim::add(app, &proj, &emit_model::ident(&c.value))?;
         }
         files.push((format!("{stem}.app.hpp"), app));
-        files.push((
-            format!("{stem}.main.cpp"),
-            emit_entry::main_cpp(&proj, &head),
-        ));
-        files.push((
-            format!("{stem}.app_main.cpp"),
-            emit_entry::app_main_cpp(&proj, &head),
-        ));
+        let mut main = emit_entry::main_cpp(&proj, &head);
+        let mut app_main = emit_entry::app_main_cpp(&proj, &head);
+        if w.device_service {
+            let table = pin_table::load(p.runtime.as_deref(), &w.build.board.value)?;
+            files.push((
+                format!("{stem}.device.hpp"),
+                emit_device::device_hpp(&w, &table, &head),
+            ));
+            main = emit_device::entry(&main);
+            app_main = emit_device::entry(&app_main);
+        }
+        files.push((format!("{stem}.main.cpp"), main));
+        files.push((format!("{stem}.app_main.cpp"), app_main));
         if w.language == Language::C {
             files.push((format!("{stem}.app.h"), emit_c::app_h(&proj, &head)?));
             files.push(("gen/firmware/app.hpp".into(), emit_c::app_hpp(&proj, &head)));

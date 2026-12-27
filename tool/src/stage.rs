@@ -7,6 +7,7 @@
 use crate::find::Tools;
 use crate::fsx::{self, R, io};
 use crate::run::run;
+use crate::standard::DEVICE_PROTO;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -27,8 +28,10 @@ pub struct Job<'a> {
     pub release: bool,
     /// The project's name (firmware.yaml).
     pub name: &'a str,
-    /// The project's proto file relative to the project (firmware.yaml, `proto:`).
+    /// The project's proto file relative to the project (firmware.yaml, `proto:`); empty when it has none.
     pub proto: &'a str,
+    /// True when the device answers the standard service (firmware.yaml, `device_service:`).
+    pub device_service: bool,
 }
 
 impl Job<'_> {
@@ -50,7 +53,11 @@ impl Job<'_> {
         let s = |p: PathBuf| p.display().to_string();
         let gen_protos = s(self.stage.join("gen/protos"));
         Ok([
-            "proto".into(),
+            if self.bare() {
+                gen_protos.clone()
+            } else {
+                "proto".into()
+            },
             gen_protos,
             s(self.t("inc-google")?),
             s(self.t("inc-buf")?),
@@ -87,8 +94,8 @@ impl Job<'_> {
         Ok(all.iter().map(|p| p.display().to_string()).collect())
     }
 
-    /// Step 4: nanopb's generator, for the project's proto only.
-    fn nanopb(&self) -> R<()> {
+    /// Step 4: nanopb's generator, for the project's proto and, with the device service, the standard ones.
+    fn nanopb(&self, std: &[String]) -> R<()> {
         let nano = self.t("nanopb-dir")?;
         let wrapper = self.stage.join("protoc-gen-nanopb");
         let text = WRAPPER
@@ -122,7 +129,7 @@ impl Job<'_> {
         let said = self.protoc(
             "nanopb's generator",
             vec![plugin, opt],
-            &[self.proto_rel()?],
+            &self.messages(std)?,
         )?;
         // nanopb talks about buf/validate's own messages, which are excluded.
         said.lines()
@@ -137,7 +144,7 @@ impl Job<'_> {
             "--plugin=protoc-gen-firmware={}",
             self.t("protoc-gen-firmware")?.display()
         );
-        let contract = self.stage.join("gen/link/link.link.json");
+        let contract = self.contract();
         let mut opt = format!("wiring=firmware.yaml,contract={}", contract.display());
         if let Some(r) = self.tools.get("runtime") {
             opt.push_str(&format!(",runtime={}", r.display()));
@@ -150,15 +157,18 @@ impl Job<'_> {
             format!("--firmware_out={}", self.stage.display()),
             format!("--firmware_opt={opt}"),
         ];
-        self.protoc("protoc-gen-firmware", extra, &[self.proto_rel()?])
-            .map(drop)
+        let mut files = self.own()?;
+        if self.bare() {
+            files.push(DEVICE_PROTO.to_owned()); // the plugin needs a file to run on
+        }
+        self.protoc("protoc-gen-firmware", extra, &files).map(drop)
     }
 
     /// Runs every step into the staging folder.
     pub fn all(&self) -> R<()> {
         let std = self.unpack()?;
         self.link(&std)?;
-        self.nanopb()?;
+        self.nanopb(&std)?;
         self.firmware()
     }
 }

@@ -136,7 +136,7 @@ pub struct Wiring {
     pub file: String,
     /// The project name; the namespace of the generated files.
     pub name: String,
-    /// The proto file of the project.
+    /// The proto file of the project; empty for a project that has only the standard device service.
     pub proto: String,
     /// The language of the owner's code.
     pub language: Language,
@@ -152,4 +152,6 @@ pub struct Wiring {
     pub switches: Switches,
     /// The find: block, when the file has one.
     pub find: Option<Find>,
+    /// device_service: true when the device answers the standard service (tpp.firmware.v1.Device).
+    pub device_service: bool,
 }

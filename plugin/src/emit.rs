@@ -1,6 +1,7 @@
 //! The application base (NAME.app.hpp) and the codec header (NAME.codec.hpp),
 //! written from a [`Proj`]. The entries are in emit_entry.rs.
 
+use crate::emit_device;
 use crate::emit_model::{Method, Proj};
 use crate::model::Language;
 use std::fmt::Write;
@@ -71,18 +72,10 @@ fn serve(p: &Proj, m: &Method) -> String {
     )
 }
 
-/// Returns NAME.app.hpp: the limits, the storage, the parts, the base class with wire() and bind().
-pub fn app(p: &Proj, head: &str) -> String {
-    let (g, ns, name, svc, cap) = (guard(p, "APP"), &p.ns, &p.name, &p.service, base(p));
-    let mut o = format!(
-        "{head}\n\n#ifndef {g}\n#define {g}\n\n#include <cstring>\n#include <span>\n#include <string_view>\n\n#include \"{name}.codec.hpp\"\n#include \"{name}.wiring.hpp\"\n#include \"tpp/firmware.hpp\"\n\nnamespace {ns} {{\n\n"
-    );
-    let n = p.methods.len();
-    let _ = write!(
-        o,
-        "/// The sizes of the link of the device, from the numbers Link generated for the service {svc}. The link is a serial line: a byte stream.\ninline constexpr tpp::link::Limits kLimits{{.max_packet = {m}, .mtu = {m}, .channels = {name}_table::kChannelsNeeded, .max_message = link::{svc}::kMaxMessage,\n                                           .rx_slots = 1, .tx_slots = 1, .max_calls = {n}, .handlers = link::{svc}::kHandlersNeeded, .stream = true,\n                                           .stream_window = 0, .parked = {n}}};\nstatic_assert(link::{svc}::Fits(kLimits), \"the limits must fit the service\");\n\n",
-        m = p.max_message
-    );
+/// Returns the storage, the configuration of the link and the start of the struct of the parts.
+pub(crate) fn shared(p: &Proj) -> String {
+    let name = &p.name;
+    let mut o = String::new();
     let _ = write!(
         o,
         "/// The memory of the link of the device: no heap.\nusing Store = tpp::link::Storage<kLimits>;\n\n/// What Link needs to know about this side: the names, the schema digest and the protobuf codec of the payloads.\ninline tpp::link::Config LinkConfig() {{\n  return tpp::link::Config{{.names = {name}_table::kNames, .schema_digest = {name}_table::kSchemaDigest, .codecs = {{tpp::link::Codec::Protobuf}}}};\n}}\n\n/// The parts of {name}, as the wiring file wires them.\nstruct Parts {{\n"
@@ -94,21 +87,69 @@ pub fn app(p: &Proj, head: &str) -> String {
             x.ty, x.name, x.row, x.args, x.name
         );
     }
-    let _ = write!(
-        o,
-        "}};\n\n/// The base of the owner's App.\ntemplate <class App>\nclass {cap} : public tpp::fw::AppBase<App> {{\n public:\n  Parts parts;  ///< The parts, for the owner's methods.\n\n  /// Gives the runner the wiring table and the parts. Needs no link. Ok, or why not.\n  tpp::link::Status wire(tpp::fw::Runner& runner) {{\n    tpp::link::Status st = runner.wire(std::span<const tpp::fw::Wire>{{::{name}::kWiring, ::{name}::kWiringCount}});\n"
+    o
+}
+
+/// Returns the member function wire().
+pub(crate) fn wire(p: &Proj) -> String {
+    let name = &p.name;
+    let mut o = format!(
+        "  /// Gives the runner the wiring table and the parts. Needs no link. Ok, or why not.\n  tpp::link::Status wire(tpp::fw::Runner& runner) {{\n    tpp::link::Status st = runner.wire(std::span<const tpp::fw::Wire>{{::{name}::kWiring, ::{name}::kWiringCount}});\n"
     );
     for x in &p.parts {
         let _ = writeln!(o, "    if (st) st = runner.add(parts.{});", x.name);
     }
+    o.push_str("    return st;\n  }\n");
+    o
+}
+
+/// Returns NAME.app.hpp: the limits, the storage, the parts, the base class with wire() and bind().
+pub fn app(p: &Proj, head: &str) -> String {
+    let (g, ns, name, svc, cap) = (guard(p, "APP"), &p.ns, &p.name, &p.service, base(p));
+    let device = if p.device {
+        format!("#include \"{name}.device.hpp\"\n")
+    } else {
+        String::new()
+    };
+    let mut o = format!(
+        "{head}\n\n#ifndef {g}\n#define {g}\n\n#include <cstring>\n#include <span>\n#include <string_view>\n\n#include \"{name}.codec.hpp\"\n{device}#include \"{name}.wiring.hpp\"\n#include \"tpp/firmware.hpp\"\n\nnamespace {ns} {{\n\n"
+    );
+    let n = p.methods.len();
+    let sizes = format!(
+        "/// The sizes of the link of the device, from the numbers Link generated for the service {svc}. The link is a serial line: a byte stream.\ninline constexpr tpp::link::Limits kLimits{{.max_packet = {m}, .mtu = {m}, .channels = {name}_table::kChannelsNeeded, .max_message = link::{svc}::kMaxMessage,\n                                           .rx_slots = 1, .tx_slots = 1, .max_calls = {n}, .handlers = link::{svc}::kHandlersNeeded, .stream = true,\n                                           .stream_window = 0, .parked = {n}}};\nstatic_assert(link::{svc}::Fits(kLimits), \"the limits must fit the service\");\n\n",
+        m = p.max_message
+    );
+    o.push_str(&if p.device {
+        emit_device::limits(p)
+    } else {
+        sizes
+    });
+    o.push_str(&shared(p));
     let _ = write!(
         o,
-        "    return st;\n  }}\n\n  /// Serves each method the App has, over conn. A method that App lacks is answered \"not implemented\" by Link. Ok, or why not.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner) {{\n    const link::{svc} service = link::{svc}::Use(conn, link::{svc}::Codecs{{}});\n    tpp::link::Status st = service.status();\n    App* app = static_cast<App*>(this);\n"
+        "}};\n\n/// The base of the owner's App.\ntemplate <class App>\nclass {cap} : public tpp::fw::AppBase<App> {{\n public:\n  Parts parts;  ///< The parts, for the owner's methods.\n"
+    );
+    if p.device {
+        o.push_str(&emit_device::members(p));
+    }
+    o.push('\n');
+    o.push_str(&wire(p));
+    let reach = if p.device {
+        emit_device::reach_param(p)
+    } else {
+        String::new()
+    };
+    let _ = write!(
+        o,
+        "\n  /// Serves each method the App has, over conn. A method that App lacks is answered \"not implemented\" by Link. Ok, or why not.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner{reach}) {{\n    const link::{svc} service = link::{svc}::Use(conn, link::{svc}::Codecs{{}});\n    tpp::link::Status st = service.status();\n    App* app = static_cast<App*>(this);\n"
     );
     for m in &p.methods {
         o.push_str(&serve(p, m));
     }
     o.push_str(&crate::emit_parts::watches(p));
+    if p.device {
+        o.push_str("    if (st) st = this->device.bind(conn, runner, reach);\n");
+    }
     o.push_str("    return st ? this->bind_runner(conn, runner) : st;\n  }\n");
     let singles: Vec<_> = p
         .singletons

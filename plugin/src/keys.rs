@@ -20,6 +20,7 @@ pub const TOP: &[&str] = &[
     "dev_identity",
     "pins",
     "find",
+    "device_service",
 ];
 /// Keys of the find: block.
 pub const FIND: &[&str] = &["name", "apple", "android", "fast_pair"];

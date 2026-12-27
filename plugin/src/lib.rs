@@ -17,6 +17,9 @@ pub mod emit;
 pub mod emit_c;
 #[cfg(test)]
 mod emit_c_tests;
+pub mod emit_device;
+#[cfg(test)]
+mod emit_device_tests;
 pub mod emit_entry;
 pub mod emit_model;
 pub mod emit_parts;
@@ -41,7 +44,10 @@ pub mod model;
 #[cfg(test)]
 mod model_tests;
 #[cfg(test)]
+mod parts_limit_tests;
+#[cfg(test)]
 mod parts_tests;
+pub mod pin_table;
 pub mod read;
 mod read_cx;
 mod read_find;
