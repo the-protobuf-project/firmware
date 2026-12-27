@@ -52,16 +52,15 @@ fn part<'a>(p: &'a Part, used: &mut BTreeMap<u32, &'a str>, out: &mut Vec<Error>
             got: "low".into(),
         });
     }
-    if let Some(hz) = p
-        .pwm_hz
-        .as_ref()
-        .filter(|h| h.value > crate::emit_parts::MAX_PWM_HZ)
-    {
+    if let Some(hz) = p.pwm_hz.as_ref().filter(|h| {
+        !(crate::emit_parts::MIN_PWM_HZ..=crate::emit_parts::MAX_PWM_HZ).contains(&h.value)
+    }) {
         out.push(Error::BadValue {
             at: hz.at.clone(),
             path: format!("{path}.pwm_hz"),
             want: format!(
-                "a frequency from 1 to {} Hz, the most the chip's PWM accepts",
+                "a frequency from {} to {} Hz, the range of the chip's PWM",
+                crate::emit_parts::MIN_PWM_HZ,
                 crate::emit_parts::MAX_PWM_HZ
             ),
             got: hz.value.to_string(),
