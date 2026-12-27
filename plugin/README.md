@@ -9,9 +9,10 @@ $ kiln --emit=firmware=gen
 $ protoc --firmware_out=gen api.proto
 ```
 
-It reads kiln's API graph and facts. kiln sends them with the request. Under
-`protoc` and `buf` the plugin runs kiln to get them, so kiln must be
-installed there, or `KILN` must name it.
+Today it reads `firmware.yaml`, checks the wiring and writes the wiring table; it does not need kiln's API graph yet. kiln sends the request. The plugin
+reads the graph only when a later half needs it; the rest of the pipeline
+(`protoc` and `buf` users, too) runs kiln for that, so kiln must be installed
+there, or `KILN` must name it.
 
 ### Under protoc and buf
 
@@ -29,17 +30,68 @@ does not run kiln again. The cache holds at most 256 MiB; the entries used
 longest ago go first. `KILN_PLUGIN_CACHE=off` turns it off, and
 `KILN_PLUGIN_CACHE=DIR` keeps it in DIR.
 
+## What it does
+
+`protoc-gen-firmware` is the generator of the firmware layer. It reads the
+project's `firmware.yaml`, checks the wiring, and writes files under
+`gen/firmware/`.
+
+**Real now** (written, tested on this computer, not run on a board):
+
+- The parameters `wiring=PATH` (firmware.yaml), `contract=PATH` (Link's
+  contract JSON), `runtime=PATH` (the runtime-cpp checkout) and
+  `release=true`. A file that is missing or unreadable is an error that names
+  the parameter and the path. `contract=` is only checked for being readable
+  today: the half that writes the application base will read it.
+- A strict reader for the subset of YAML that `firmware.yaml` uses (maps by
+  indentation, scalars, quoted strings, flow lists, comments). Tabs, anchors,
+  tags, block scalars, block lists, flow maps and several documents are
+  errors with line and column.
+- The wiring checks, each with the file, the line and the key: an unknown key
+  (with the nearest known one), a pin that is missing or `unknown`, a pin used
+  twice, an output with no `safe`, `needs_link` without `max_hold_ms` or
+  `external_pull`, an `external_pull` that is not the safe level, a board that
+  `runtime=` has no folder for, and a development switch (`dev_open_radio`,
+  `dev_identity`, `pins: open`, the memory transport) with `release=true`.
+- `gen/firmware/NAME.wiring.hpp`: a constexpr table of the wired pins (part,
+  pin, role, active level, safe level, `needs_link`) in namespace `NAME`.
+  It includes `<tpp/firmware/wiring.hpp>`, where the device library defines
+  the row type.
+
+**Comes next:** the application base (`NAME.app.hpp`), the codec lines
+(`NAME.codec.hpp`), the settings glue, the board's pin table (refused and
+strapping pins, wake pins), the build files of each framework, and the
+`max_hold_ms` column of the wiring table.
+
+```console
+$ kiln --emit=firmware=out -C firmware.wiring=firmware.yaml proto
+$ protoc --firmware_out=out --firmware_opt=wiring=firmware.yaml -I proto proto/blink/v1/blink.proto
+```
+
+The paths are relative to where the tool runs. kiln joins the values of one
+plugin with commas, so give each parameter as its own `-C`. With `buf`, write
+`opt: wiring=firmware.yaml` in `buf.gen.yaml`.
+
 ## Layout
 
 ```text
-src/main.rs        the entry point and the header of the generated files
-src/generate.rs    the generator: what each file says
-src/tests.rs       runs each case of testdata as kiln would
-testdata/NAME/     a case: proto/ the protos, params the parameter, golden/ the output
+src/main.rs         the entry point and the header of the generated files
+src/generate.rs     the parameters, the loading and the wiring table
+src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
+src/model.rs        the typed wiring: build, parts, settings, switches
+src/read*.rs        firmware.yaml into the model, with the shape errors
+src/check.rs        the build checks of safety-and-faults.md, part 9
+src/error*.rs       the one error type and its words
+src/keys.rs         the known keys and the nearest-key help
+src/tests.rs        runs each case of testdata as kiln would
+src/*_tests.rs      unit tests: the reader, the shape, the checks, the parameters
+testdata/NAME/      a case: proto/ the protos, params the parameter, golden/ the output
 ```
 
-The case `library` has a file in proto2, one in proto3, one in edition 2023
-and one in edition 2024. Commit `Cargo.lock`, as for any program.
+The case `blink` is the proto of the Blink example with a `firmware.yaml` that
+has a test pin. A case that must fail cannot be a case of the test runner (it
+compares output and treats an error as a failure), so the failing wirings are
+Rust unit tests. Commit `Cargo.lock`, as for any program.
 
 ## Testing
 

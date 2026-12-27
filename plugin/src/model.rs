@@ -1,0 +1,120 @@
+//! The wiring model: firmware.yaml as typed structs. read.rs fills them and
+//! checks the shape (keys, kinds of value); check.rs holds the rules about the
+//! wiring.
+
+use crate::error::Loc;
+
+/// A value and the place it was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct At<T> {
+    /// The value.
+    pub value: T,
+    /// Where the file says it.
+    pub at: Loc,
+}
+
+/// What a part is for: how the pin is used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    /// The pin is driven by the device (part: output).
+    Output,
+    /// The pin is read (part: input).
+    Input,
+    /// A sensor that gives measures (part: distance).
+    Sensor,
+}
+
+/// A pin level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// Low.
+    Low,
+    /// High.
+    High,
+}
+
+/// A pin as the file writes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pin {
+    /// The pin is not known yet (the word "unknown").
+    Unknown,
+    /// A GPIO number.
+    Number(u32),
+}
+
+/// One wired part.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// The name, the key under wiring:.
+    pub name: String,
+    /// The line of the name.
+    pub at: Loc,
+    /// The part type as written: output, input or distance.
+    pub part_type: String,
+    /// What the part does with its pin.
+    pub role: Role,
+    /// The kind of chip, for a part that has one (may be "unknown").
+    pub kind: Option<At<String>>,
+    /// The pin, if the file has the key.
+    pub pin: Option<At<Pin>>,
+    /// The level that switches the load on (default high).
+    pub active: Level,
+    /// The safe value, true for on, if the file has the key.
+    pub safe: Option<At<bool>>,
+    /// The pull resistor on the board, if the file says: up or down.
+    pub external_pull: Option<At<Level>>,
+    /// True when the output needs the link to stay on.
+    pub needs_link: At<bool>,
+    /// The longest hold time of a write, in ms.
+    pub max_hold_ms: Option<At<u32>>,
+}
+
+/// The build: block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Build {
+    /// The board, the name of the board folder.
+    pub board: At<String>,
+    /// The framework, such as esp-idf.
+    pub framework: At<String>,
+    /// The transports: serial, bluetooth, memory, udp.
+    pub transports: Vec<At<String>>,
+}
+
+/// The default of one setting.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Setting {
+    /// The setting's name.
+    pub name: String,
+    /// The default value.
+    pub default: At<i64>,
+}
+
+/// The development switches. They are off in a release build.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Switches {
+    /// dev_open_radio: anyone in range may write settings.
+    pub dev_open_radio: At<bool>,
+    /// dev_identity: the chip's own id, no keys.
+    pub dev_identity: At<bool>,
+    /// pins: open, true when any pin the board allows can be reached.
+    pub pins_open: At<bool>,
+}
+
+/// firmware.yaml, read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wiring {
+    /// The file, as named by the parameter.
+    pub file: String,
+    /// The project name; the namespace of the generated files.
+    pub name: String,
+    /// The proto file of the project.
+    pub proto: String,
+    /// The build block.
+    pub build: Build,
+    /// The wired parts, in the order of the file.
+    pub parts: Vec<Part>,
+    /// The defaults of the settings, in the order of the file.
+    pub settings: Vec<Setting>,
+    /// The development switches.
+    pub switches: Switches,
+}

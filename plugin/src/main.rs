@@ -9,9 +9,29 @@
 //! Under kiln the API graph and the facts come with the request. Under protoc
 //! and buf the plugin runs kiln to get them, so kiln must be installed.
 
+mod check;
+#[cfg(test)]
+mod check_tests;
+mod error;
+mod error_text;
 mod generate;
 #[cfg(test)]
+mod generate_tests;
+mod keys;
+mod model;
+#[cfg(test)]
+mod model_tests;
+mod read;
+mod read_cx;
+mod read_part;
+#[cfg(test)]
 mod tests;
+mod yaml;
+mod yaml_lex;
+mod yaml_list;
+mod yaml_scalar;
+#[cfg(test)]
+mod yaml_tests;
 
 use kiln_abi::header;
 use kiln_abi::plugin::Options;
