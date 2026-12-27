@@ -17,6 +17,7 @@ pub const TOP: &[&str] = &[
     "dev_open_radio",
     "dev_identity",
     "pins",
+    "device_service",
 ];
 /// Keys of the build: block.
 pub const BUILD: &[&str] = &["board", "framework", "transports"];

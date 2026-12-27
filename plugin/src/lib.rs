@@ -10,6 +10,9 @@ pub mod check;
 #[cfg(test)]
 mod check_tests;
 pub mod emit;
+pub mod emit_device;
+#[cfg(test)]
+mod emit_device_tests;
 pub mod emit_entry;
 pub mod emit_model;
 pub mod emit_run;
@@ -24,6 +27,7 @@ pub mod keys;
 pub mod model;
 #[cfg(test)]
 mod model_tests;
+pub mod pin_table;
 pub mod read;
 mod read_cx;
 mod read_part;

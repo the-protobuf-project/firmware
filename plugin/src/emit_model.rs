@@ -27,6 +27,7 @@ pub struct PartDecl {
 }
 
 /// The project, as the generated files see it.
+#[derive(Default)]
 pub struct Proj {
     /// The project name (firmware.yaml): the namespace of the wiring and the file stem.
     pub name: String,
@@ -54,6 +55,8 @@ pub struct Proj {
     pub max_message: u32,
     /// The parts.
     pub parts: Vec<PartDecl>,
+    /// True when the device answers the standard service (device_service: true).
+    pub device: bool,
 }
 
 /// The last segment of a dotted name.
@@ -69,6 +72,43 @@ fn number(text: &str, key: &str) -> Option<u32> {
         .next()?
         .parse()
         .ok()
+}
+
+/// The parts that the app base holds, one for each row of kWiring.
+fn parts(w: &Wiring) -> Vec<PartDecl> {
+    let ident = |s: &str| s.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+    let rows = w
+        .parts
+        .iter()
+        .filter(|p| matches!(p.pin.as_ref().map(|p| &p.value), Some(Pin::Number(_))));
+    rows.enumerate()
+        .filter_map(|(row, p)| {
+            let ws = p.kind.as_ref().is_some_and(|k| k.value == "ws2812");
+            let ty = match p.role {
+                Role::Output if ws => "tpp::fw::RgbLed",
+                Role::Output => "tpp::fw::Led",
+                Role::Input => "tpp::fw::Button",
+                Role::Sensor => return None,
+            };
+            Some(PartDecl {
+                ty,
+                name: ident(&p.name),
+                row,
+            })
+        })
+        .collect()
+}
+
+/// Builds a project that has no service of its own: only the standard device service.
+pub fn bare(contract: &str, w: &Wiring) -> Result<Proj, String> {
+    Ok(Proj {
+        name: w.name.clone(),
+        ns: w.name.clone(),
+        max_message: number(contract, "max_message").ok_or("the contract has no max_message")?,
+        parts: parts(w),
+        device: true,
+        ..Proj::default()
+    })
 }
 
 /// Builds the project from the graph of its file, the contract text and the wiring.
@@ -111,28 +151,6 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         }
     }
     let max_message = number(contract, "max_message").ok_or("the contract has no max_message")?;
-    let ident = |s: &str| s.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
-    let rows = w
-        .parts
-        .iter()
-        .filter(|p| matches!(p.pin.as_ref().map(|p| &p.value), Some(Pin::Number(_))));
-    let parts = rows
-        .enumerate()
-        .filter_map(|(row, p)| {
-            let ws = p.kind.as_ref().is_some_and(|k| k.value == "ws2812");
-            let ty = match p.role {
-                Role::Output if ws => "tpp::fw::RgbLed",
-                Role::Output => "tpp::fw::Led",
-                Role::Input => "tpp::fw::Button",
-                Role::Sensor => return None,
-            };
-            Some(PartDecl {
-                ty,
-                name: ident(&p.name),
-                row,
-            })
-        })
-        .collect();
     Ok(Proj {
         name: w.name.clone(),
         source: f.node.name.clone(),
@@ -146,6 +164,7 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         singletons,
         named,
         max_message,
-        parts,
+        parts: parts(w),
+        device: w.device_service,
     })
 }

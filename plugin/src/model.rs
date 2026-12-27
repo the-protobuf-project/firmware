@@ -107,7 +107,7 @@ pub struct Wiring {
     pub file: String,
     /// The project name; the namespace of the generated files.
     pub name: String,
-    /// The proto file of the project.
+    /// The proto file of the project; empty for a project that has only the standard device service.
     pub proto: String,
     /// The build block.
     pub build: Build,
@@ -117,4 +117,6 @@ pub struct Wiring {
     pub settings: Vec<Setting>,
     /// The development switches.
     pub switches: Switches,
+    /// device_service: true when the device answers the standard service (tpp.firmware.v1.Device).
+    pub device_service: bool,
 }

@@ -69,11 +69,16 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
             "lower-case letters, digits and _, not starting with a digit",
         ));
     }
-    let proto = cx.word(
-        req("proto", "Write the path of the project's proto file.")?,
-        "proto",
-        &[],
-    )?;
+    let device_service =
+        find(map, "device_service").map_or(Ok(false), |n| cx.flag(n, "device_service"))?;
+    let proto = match find(map, "proto") {
+        None if device_service => "", // only the standard service
+        _ => cx.word(
+            req("proto", "Write the path of the project's proto file.")?,
+            "proto",
+            &[],
+        )?,
+    };
     let at = map
         .iter()
         .find(|e| e.key == "build")
@@ -136,5 +141,6 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         parts,
         settings,
         switches,
+        device_service,
     })
 }
