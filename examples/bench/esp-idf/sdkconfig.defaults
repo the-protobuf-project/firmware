@@ -1,0 +1,10 @@
+# Bench on the ESP32-S3: the settings of this build that differ from ESP-IDF's defaults.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# The stack of ESP-IDF's main task, in which the runner runs. ESTIMATED, not measured on a board: Blink's 6144 and room for a command and its answer (under 1 KB together).
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Link's serial line is UART0 ("uart0", GPIO 43 and 44); the console and the log go to the chip's USB Serial/JTAG, so they never share a UART.
+CONFIG_TPP_LINK_UART0=y
+CONFIG_TPP_LINK_UART1=n
+CONFIG_ESP_CONSOLE_UART_DEFAULT=n
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
