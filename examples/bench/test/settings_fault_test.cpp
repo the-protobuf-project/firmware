@@ -36,30 +36,27 @@ int Lines(Kept& k) {
 }
 }  // namespace
 
-TEST(SettingFault, AStoreThatDiesAfterAWriteIsToldAFewTimesAndSoIsTheChange) {
-  for (const bool batch : {false, true}) {
-    auto k = OpenKept();
-    Request q = WriteSetting(kInterval, Signed(60));
-    if (batch) {
-      const auto step = q.command.setting_write;
-      q = Command(tpp_firmware_v1_ExecuteCommandRequest_batch_tag);
-      q.command.batch.steps_count = 1;
-      q.command.batch.steps[0].which_command = tpp_firmware_v1_BatchStep_setting_write_tag;
-      q.command.batch.steps[0].command.setting_write = step;
-    }
-    k->settings.on_change([](std::int32_t) { sim::store_refuse(TPP_LINK_E_IO); });  // the flash dies when the value is in it
-    k->rig().host.nevents = 0;
-    (void)k->rig().Do(q);
-    EXPECT_EQ(k->write(kBeep, Flag(true)), google_rpc_Code_INTERNAL);
-    int changes = k->rig().host.count(kChange);
-    changes += Watch(*k, 10'000).changes;
-    EXPECT_GE(changes, 1) << batch;
-    EXPECT_LE(k->device.store.failures(), 4u) << batch;
-    EXPECT_LE(Lines(*k), 2) << batch;
-    const Seen later = Watch(*k, 200'000);
-    EXPECT_LE(later.faults, 1) << batch;
-    EXPECT_EQ(later.changes, 0) << batch;
-  }
+TEST(SettingFault, AStoreThatDiesWhileAChangeWaitsIsToldAFewTimesAndTheChangeGetsOut) {
+  auto k = OpenKept();
+  Request q = Command(tpp_firmware_v1_ExecuteCommandRequest_batch_tag);
+  q.command.batch.steps_count = 2;
+  for (int i = 0; i < 2; ++i) q.command.batch.steps[i].which_command = tpp_firmware_v1_BatchStep_setting_write_tag;
+  q.command.batch.steps[0].command.setting_write = WriteSetting(kInterval, Signed(60)).command.setting_write;
+  q.command.batch.steps[1].command.setting_write = WriteSetting(kBeep, Flag(true)).command.setting_write;
+  k->settings.on_change([](std::int32_t) { sim::store_refuse(TPP_LINK_E_IO); });  // the flash dies when the first value is in it
+  k->rig().host.nevents = 0;
+  const auto batch = k->rig().Do(q).reply.batch;
+  ASSERT_EQ(batch.results[0].reply.setting_write.status, google_rpc_Code_OK);
+  ASSERT_EQ(batch.results[1].reply.setting_write.status, google_rpc_Code_INTERNAL);
+  k->rig().RunFor(200);
+  EXPECT_EQ(k->rig().host.count(kChange), 1);
+  EXPECT_EQ(k->rig().host.last(kChange).event.setting_changed.value.value.signed_value, 60);  // what the flash has
+  EXPECT_EQ(k->rig().host.count(kFault), 1);
+  const Seen later = Watch(*k, 200'000);
+  EXPECT_LE(later.faults, 1);
+  EXPECT_EQ(later.changes, 0);
+  EXPECT_LE(k->device.store.failures(), 4u);
+  EXPECT_LE(Lines(*k), 2);
 }
 
 TEST(SettingFault, AHostThatKeepsAskingADeadStoreDoesNotFillTheLog) {
