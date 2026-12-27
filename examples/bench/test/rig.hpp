@@ -17,6 +17,8 @@ namespace sim = tpp::fw::sim;
 inline constexpr std::int32_t kLedPin = static_cast<std::int32_t>(::bench::kWiring[0].pin);  ///< The pin of the part "led".
 inline constexpr std::int32_t kFreePin = 4;                                                  ///< A pin of the board that nothing uses.
 
+inline constexpr std::uint32_t kFrame = static_cast<std::uint32_t>(tpp::link::tx_bytes(::bench::kLimits));  ///< The largest frame: a packet of 244 with its check value, framed.
+
 /// An empty command of this member (a tag of ExecuteCommandRequest).
 inline Request Command(pb_size_t tag) {
   Request q = tpp_firmware_v1_ExecuteCommandRequest_init_zero;
@@ -63,7 +65,7 @@ inline Request Restart(std::int64_t delay_ms = -1) {
 
 /// The device and the host on one wire. The wire states a byte stream (ORDERED only), as a serial line does.
 struct Rig {
-  tpp::link::memory::Wire<244> wire{TPP_LINK_T_ORDERED};  ///< The wire.
+  tpp::link::memory::Wire<kFrame> wire{TPP_LINK_T_ORDERED};  ///< The wire.
   bench::Store store;                                      ///< The memory of the device's link.
   tpp::fw::Runner runner;                                  ///< The runner of the device.
   App app;                                                 ///< The application: the real, empty one.

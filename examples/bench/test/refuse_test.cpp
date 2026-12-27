@@ -65,7 +65,7 @@ TEST(Radio, ABatchWithOneWritingStepIsRefusedWhole) {
 TEST(Radio, TheDevelopmentSwitchLiftsTheRule) {
   sim::reset();
   tpp::fw::Runner runner;
-  tpp::link::memory::Wire<244> wire{TPP_LINK_T_ORDERED};
+  tpp::link::memory::Wire<kFrame> wire{TPP_LINK_T_ORDERED};
   bench::Store store;
   Host host;
   tpp::fw::DeviceInfo info = bench::Info({});
