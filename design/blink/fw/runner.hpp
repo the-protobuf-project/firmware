@@ -1,60 +1,29 @@
 // runner.hpp: the runner owns the one wait of the program and calls the application. It keeps no clock: run_due(now) takes the time, and only run() reads it.
 // Fixed arrays, no heap. The application sets alarms (a time it asked to be called at) and parts register to be started; the runner pumps Link's Connection.
+// Deep sleep (R20): save_retained writes the alarm table and the application's "kept" bytes into a RetainedBlock; start_from puts them back before started() runs.
 #ifndef TPP_FW_RUNNER_HPP_
 #define TPP_FW_RUNNER_HPP_
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <new>
-#include <type_traits>
+#include <cstring>
 
+#include "fw/alarms.hpp"
+#include "fw/hook.hpp"
 #include "fw/parts.hpp"
+#include "fw/retained.hpp"
 #include "link/drivers/conn/conn.hpp"
 #include "link/platforms/os/os.h"
 #include "tpp/link.hpp"
 
 namespace tpp::fw {
 
-/// A small callable kept in place, no heap: trivially copyable and at most three pointers big, like Link's own handlers. Called with one Arg.
-template <class Arg>
-class Hook {
- public:
-  /// An empty hook; calling it does nothing.
-  constexpr Hook() = default;
-  /// Keeps a copy of f, a callable taking Arg (a lambda that captures this, for example).
-  template <class F>
-    requires(!std::is_same_v<F, Hook>)
-  Hook(const F& f) : fn_([](const void* s, Arg a) { (*static_cast<const F*>(s))(a); }) {
-    static_assert(sizeof(F) <= sizeof store_ && std::is_trivially_copyable_v<F>, "a hook is at most three pointers and trivially copyable");
-    ::new (static_cast<void*>(store_)) F(f);
-  }
-  /// True when a callable is kept.
-  explicit operator bool() const { return fn_ != nullptr; }
-  /// Calls it; does nothing when empty.
-  void operator()(Arg a) const {
-    if (fn_ != nullptr) fn_(store_, a);
-  }
-
- private:
-  void (*fn_)(const void*, Arg) = nullptr;                   ///< How to call the kept callable.
-  alignas(void*) unsigned char store_[3 * sizeof(void*)]{};  ///< The kept callable.
-};
-
-/// What an interrupt or another task hands to the application: what happened and one number.
-struct Record {
-  std::uint32_t what = 0;   ///< What happened; the application's own numbers.
-  std::uint32_t value = 0;  ///< One number that goes with it.
-};
-
-/// A handle on an alarm: its slot and a count that makes an old handle useless. 0 is no alarm.
-using AlarmId = std::uint32_t;
-
 /// The runner: parts to start, alarms, posted records and the Connection to pump. Not copyable; one per program.
 class Runner {
  public:
   static constexpr std::size_t kMaxParts = 4;    ///< Parts that can be added.
-  static constexpr std::size_t kMaxAlarms = 4;   ///< Alarms that can be set at once.
+  static constexpr std::size_t kMaxAlarms = AlarmTable::kMax;  ///< Alarms that can be set at once.
   static constexpr std::size_t kMaxPosted = 8;   ///< Records that can wait; the ring keeps one slot free.
 
   /// Makes the signal that run() sleeps on.
@@ -73,30 +42,39 @@ class Runner {
   /// Sets what run_due calls for each posted record.
   void on_record(Hook<const Record&> h) { record_ = h; }
   /// Starts every part (its safe level) and then calls the start hook, before the first message. The first failure of a part, or Ok.
-  link::Status start(std::uint64_t now) {
-    now_ = now;
-    int32_t first = 0;
-    for (std::size_t i = 0; i < nparts_; ++i) {
-      const int32_t rc = parts_[i]->start();
-      if (first == 0) first = rc;
-    }
-    start_(now);
-    return link::Status::from_c(first);
+  link::Status start(std::uint64_t now) { return begin(now, nullptr); }
+  /// The same after a deep sleep: when b is valid (written by save_retained, no byte changed, the same size of "kept"), "kept" is put back and an alarm armed in the start
+  /// hook takes the due time of the row with its order number. When it is not valid the start is clean, as at power on; restored() says which.
+  link::Status start_from(const RetainedBlock& b, std::uint64_t now) { return begin(now, &b); }
+  /// Says where the application's "kept" struct is (at most kKeptMax bytes); call before start. InvalidArgument for a size of 0 or too big.
+  link::Status keep(void* where, std::size_t size) {
+    if (where == nullptr || size == 0 || size > kKeptMax) return link::Status::InvalidArgument;
+    kept_ = where;
+    kept_size_ = size;
+    return link::Status();
   }
+  /// Writes the retained block before a deep sleep: the rows of the alarms, the bytes of "kept", the check value.
+  void save_retained(RetainedBlock& out) const {
+    std::memset(&out, 0, sizeof out);
+    out.magic = kMagic;
+    alarms_.save(out);
+    out.kept_size = static_cast<std::uint32_t>(kept_size_);
+    if (kept_size_ != 0) std::memcpy(out.kept, kept_, kept_size_);
+    out.check = retained_check(out);
+  }
+  /// True when the last start put a retained block back; false at power on and after a block that failed its check.
+  bool restored() const { return restored_; }
+  /// The due time of the alarm that comes first (UINT64_MAX: none): when a deep sleep should wake the chip.
+  std::uint64_t next_alarm() const { return alarms_.next(); }
 
   /// Asks to be called once at time when (the runner's milliseconds). WouldBlock when kMaxAlarms are set.
   template <class F>
-  link::Result<AlarmId> once(std::uint64_t when, const F& f) { return set(when, 0, f); }
+  link::Result<AlarmId> once(std::uint64_t when, const F& f) { return alarms_.set(when, 0, f); }
   /// Asks to be called every period milliseconds, the first time period after now(). InvalidArgument for 0.
   template <class F>
-  link::Result<AlarmId> every(std::uint64_t period, const F& f) { return period == 0 ? link::Result<AlarmId>(link::Status::InvalidArgument) : set(now_ + period, period, f); }
+  link::Result<AlarmId> every(std::uint64_t period, const F& f) { return period == 0 ? link::Result<AlarmId>(link::Status::InvalidArgument) : alarms_.set(now_ + period, period, f); }
   /// Cancels an alarm; NotFound when it is gone already (an alarm of kind once is gone after it ran).
-  link::Status cancel(AlarmId id) {
-    Alarm& a = alarms_[id % kMaxAlarms];
-    if (id == 0 || !a.used || a.id != id) return link::Status::NotFound;
-    a.used = false;
-    return link::Status();
-  }
+  link::Status cancel(AlarmId id) { return alarms_.cancel(id); }
   /// The time of the last run_due or start; what every() counts from.
   std::uint64_t now() const { return now_; }
 
@@ -117,15 +95,10 @@ class Runner {
     now_ = now;
     rounds_.fetch_add(1, std::memory_order_relaxed);
     for (Record r; take(r);) record_(r);
-    for (Alarm& a : alarms_) {
-      if (!a.used || a.when > now) continue;
-      const Hook<std::uint64_t> fn = a.fn;
-      if (a.period == 0) a.used = false;
-      else a.when += a.period * (1 + (now - a.when) / a.period);  // a missed alarm is not run twice to catch up
-      fn(now);
-    }
+    alarms_.run(now);
     std::uint64_t next = conn_.pump(now);
-    for (const Alarm& a : alarms_) next = a.used && a.when < next ? a.when : next;
+    alarms_.end_step();
+    next = next < alarms_.next() ? next : alarms_.next();
     return head_.load(std::memory_order_acquire) != tail_.load(std::memory_order_relaxed) ? now : next;
   }
   /// The only place that reads the clock and sleeps: run_due(tpp_os_now_ms()), then one wait until the time it gives, until stop(). The wait is Link's own when the transport has one, else the signal of post.
@@ -147,23 +120,21 @@ class Runner {
   std::uint64_t rounds() const { return rounds_.load(std::memory_order_relaxed); }
 
  private:
-  /// One alarm.
-  struct Alarm {
-    bool used = false;               ///< Set.
-    std::uint64_t when = 0, period = 0;  ///< Next time, and 0 for once.
-    AlarmId id = 0;                  ///< The handle of this use of the slot.
-    Hook<std::uint64_t> fn;          ///< What to call.
-  };
-  /// Takes a free slot; the handle is the count of uses times kMaxAlarms plus the slot, so it is never 0.
-  link::Result<AlarmId> set(std::uint64_t when, std::uint64_t period, Hook<std::uint64_t> fn) {
-    for (std::size_t i = 0; i < kMaxAlarms; ++i) {
-      Alarm& a = alarms_[i];
-      if (a.used) continue;
-      uses_ += 1;
-      a = Alarm{true, when, period, static_cast<AlarmId>(uses_ * kMaxAlarms + i), fn};
-      return a.id;
+  /// Starts the parts and the start hook; b is the retained block to start from, or null for a clean start.
+  link::Status begin(std::uint64_t now, const RetainedBlock* b) {
+    now_ = now;
+    restored_ = b != nullptr && retained_valid(*b) && b->kept_size == kept_size_;
+    if (restored_ && kept_size_ != 0) std::memcpy(kept_, b->kept, kept_size_);
+    if (!restored_ && kept_size_ != 0) std::memset(kept_, 0, kept_size_);
+    int32_t first = 0;
+    for (std::size_t i = 0; i < nparts_; ++i) {
+      const int32_t rc = parts_[i]->start();
+      if (first == 0) first = rc;
     }
-    return link::Status::WouldBlock;
+    alarms_.begin_boot(restored_ ? b : nullptr);
+    start_(now);
+    alarms_.end_boot();
+    return link::Status::from_c(first);
   }
   /// Takes the oldest posted record.
   bool take(Record& r) {
@@ -175,8 +146,10 @@ class Runner {
   }
   Part* parts_[kMaxParts]{};                ///< The parts to start.
   std::size_t nparts_ = 0;                  ///< How many.
-  Alarm alarms_[kMaxAlarms];                ///< The alarms.
-  std::uint32_t uses_ = 0;                  ///< Alarms set so far.
+  AlarmTable alarms_;                       ///< The alarms.
+  void* kept_ = nullptr;                    ///< The application's "kept" struct, if it has one.
+  std::size_t kept_size_ = 0;               ///< Its size in bytes.
+  bool restored_ = false;                   ///< The last start put a retained block back.
   Record ring_[kMaxPosted];                 ///< The posted records.
   std::atomic<std::uint32_t> head_{0}, tail_{0};  ///< Where post writes and where run_due reads.
   std::atomic<std::uint64_t> rounds_{0};    ///< Rounds done.

@@ -240,7 +240,7 @@ The numbers 20 to 23 are `reserved` in `ExecuteCommandRequest` and in `ExecuteCo
 
 - **The table of every older product would diverge.** All services of one application share one table and one lock. A new standard service is appended at the end of each product's lock, at a different position in each product. A tool with the new row then differs from every product that added it at another place, and a diverged table disables every id [checked: D part 6, "The rule that decides"; lk:docs/spec.md:789, 795; measured: R8, the standard rows after the product's rows have other hashes]. A new method in an existing standard service does the same.
 - **A member of a oneof costs no row** and no names digest (7.1). So a tool with two rows works with every device for ever, and the general commands can still grow.
-- **The measured cost of many methods is real.** In CM, form C (a method for each command) was 15% larger in code on the Cortex-M33 than form B (9,824 B against 8,544 B), and its dispatch was 2.7 times larger (2,207 B against 806 B) [checked: D part 6, "The measured table"].
+- **The measured cost of many methods is real.** In CM, form C (a method for each command) was 14% larger in code on the Cortex-M33 than form B (9,824 B against 8,644 B), and its dispatch was 2.5 times larger (2,207 B against 880 B) [checked: D part 6, "The measured table": the B column after the fix of step 3; the table of step 2 had 8,544 B and 806 B].
 - **What it costs us:** kiln sees two methods, and the member names are not checked by the rules for methods (7.4). The check of a member is the size build (7.3) and review.
 
 ### Open
@@ -250,7 +250,7 @@ The numbers 20 to 23 are `reserved` in `ExecuteCommandRequest` and in `ExecuteCo
 3. **The device id in `describe` (decided).** `DescribeReply` has no device id today, and a tool cannot tell two sensors apart. The decision: `describe` shows the device id, and `DescribeReply` gets the field (8, b2). The proto is changed in `proto/`, not by this file.
 4. **`BatchStep` and `BatchResult` do not reserve 20 to 23.** A later member could take them. Proposal: add `reserved 20 to 23;` to both.
 5. **`pin_setup`, `pin_watch` and `log_level` (decided).** They count as writing: over a radio they are refused, with the rest, unless `dev_open_radio` is on (13.3).
-6. **Part 5's sketch is out of step with the real protos.** Its interval is `interval_ms` with a floor of 100 ms and a heartbeat of 60 s [checked: D part 5, "The parking sensor"]. The proto has `measure_interval_s` (1 to 3600) and `heartbeat_s` (10 to 86400) [checked: PK parking/v1/parking.proto:135-168]; the unit is forced by 7.4. The values of a battery product are those of the parking part (parking.md): 30 s, 900 s, 600 mm, 900 mm, 3 (8.4). The sketch of part 5 is an outline that is thrown away.
+6. **The parking defaults (decided) and the comment of `parking.proto`.** The outline of step 2 had stand-in values (`interval_ms`, a floor of 100 ms, a heartbeat of 60 s); part 5 now describes the sketch on the real protos (parking.md) with `measure_interval_s` (1 to 3600) and `heartbeat_s` (10 to 86400) [checked: PK parking/v1/parking.proto:135-168]; the unit is forced by 7.4. The sketch takes its defaults from the comments of `parking.proto`, which say 2 s for the interval. The values of a battery product are those of 8.4: 30 s, 900 s, 600 mm, 900 mm, 3. The comment of the proto must change to match (the parking proto is not edited here).
 
 ---
 

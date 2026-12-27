@@ -1,0 +1,43 @@
+# The parking sensor, as the owner writes it: one device, one bay, two levels (upper and lower).
+# The generator reads this and the proto; the owner writes app/parking.hpp. Nothing reads this file today: no generator and no fw exist.
+# NOTHING OF THIS HAS RUN ON A BOARD. "PROPOSAL" marks a key that no part of the design defines yet; docs/design/parking.md, section 3, lists them.
+firmware: v1                  # no fw: line yet: fw writes it (docs/design/folders-build-flash.md, D)
+name: parking
+proto: proto/parking/v1/parking.proto
+build:
+  board: esp32s3              # the name of Link's board folder. The exact board (module or dev board) is NOT KNOWN
+  framework: esp-idf
+  transports: [bluetooth]     # Link's Bluetooth transport; no cable in the product. A bench cable is a second build (not in this file)
+wiring:
+  upper:                      # the sensor of the upper level
+    part: distance            # PROPOSAL: the part type "a part that gives distances" (class tpp::fw::Distance in the sketch)
+    kind: unknown             # PROPOSAL: the sensor is OPEN. Set it to the chip's part when it is chosen. fw check refuses "unknown"
+    pin: unknown              # NOT KNOWN: the board is not known. A kind that sits on a bus or needs two pins will define more keys
+  lower:                      # the sensor of the lower level
+    part: distance            # PROPOSAL
+    kind: unknown             # PROPOSAL
+    pin: unknown              # NOT KNOWN
+  # No output is wired, so no safe level, no needs_link and no hold time. No pin watch is wired, so only the clock wakes the device.
+  # A load switch for the sensors (the estimate of power.md has one) is the business of the part of the chosen kind, not a row here.
+settings:                     # the defaults of the Settings message (R10); fw check tests them against the ranges of the proto
+  measure_interval_s: 30      # range 1 to 3600
+  heartbeat_s: 900            # range 10 to 86400
+  occupied_below_mm: 600      # range 50 to 4000
+  free_above_mm: 900          # range 100 to 4000; settings_allowed() keeps it above occupied_below_mm
+  confirm_count: 3            # range 1 to 10. No range includes 0, so no field is "optional"
+                              # No calibration block: the product has no calibration message
+power:                        # PROPOSAL for the place of these keys: power.md names the values, folders-build-flash.md leaves the place open
+  deepest: deep               # the highest depth the build may use: none | light | deep. "none" is for bring-up
+  deep_sleep_min_ms: 27000    # [estimate: power.md, S3 on ESP-IDF] a build value for each chip; a measurement replaces it
+  bound_ms: 0                 # 0 = a real wake from Link (LINK-NEEDS 1). 50 is the development bound and is never for this product
+beacon:                       # PROPOSAL: the whole block. Link's own advertising carries no bay state (LINK-NEEDS 4)
+  when: on_change             # OWNER'S CHOICE, not settled (R5): every_wake = 299 days, on_change = 445 days of battery [estimate: power.md]
+  bursts: 3                   # [estimate: power.md]
+  interval_ms: 20             # between two bursts [estimate: power.md]
+  format: 1                   # byte 0 of the payload; the layout is in parking.md, section 7
+link:                         # PROPOSAL: the place of these two values
+  idle_close_s: 30            # a session with no accepted call for this long is closed by the device (R9) [assumed]
+  session_grace_ms: 200       # how long the device keeps a session open after its report, so the host can write a setting [assumed]
+dev_open_radio: false         # development switch, off. On: anyone in range can write settings. A release build refuses it
+dev_identity: false           # development switch, off. On: the chip's own unique id, no keys, calibration defaults
+pins: wired                   # development value would be "open". A release build refuses "open"

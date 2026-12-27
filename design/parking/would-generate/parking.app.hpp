@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include <optional>
+#include <type_traits>
 
 #include "codecs.hpp"
 #include "commands.hpp"
@@ -69,6 +70,13 @@ class ParkingApp : public tpp::fw::AppBase<App> {
       commands::Execute(*app, request, response);
       return Answer(reply, tpp::link::Rpc::Ok, response);
     });
+    // R20 a: an application with a member "kept" has it saved before a deep sleep and put back before started(). One without it (Blink) is not touched.
+    if constexpr (requires(App& a) { a.kept; }) {
+      using Kept = std::remove_cvref_t<decltype(std::declval<App&>().kept)>;
+      static_assert(std::is_trivially_copyable_v<Kept>, "kept must be trivially copyable: it is saved as bytes (R20 a)");
+      static_assert(sizeof(Kept) <= tpp::fw::kKeptMax, "kept must be at most 128 bytes (R20 a)");
+      if (st) st = runner.keep(&app->kept, sizeof(Kept));
+    }
     if (st) st = runner.add(parts.upper);
     if (st) st = runner.add(parts.lower);
     return st ? this->bind_runner(conn, runner) : st;

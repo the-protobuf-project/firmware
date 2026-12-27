@@ -12,17 +12,26 @@
 struct App : parking::v1::ParkingApp<App> {
   static constexpr std::uint32_t kFailLimit = 10;  ///< Failed readings in a row after which a level is Unknown (a decision of the design, not a setting).
 
-  /// The device started: both levels are Unknown until enough readings agree. The two alarms begin.
+  /// What must survive a deep sleep (R20): all zero at power on. Everything else of the App is lost at a wake. Plain data: it is saved as bytes.
+  struct Kept {
+    tpp::fw::Decider upper, lower;  ///< The two levels.
+    std::int32_t sequence = 0;      ///< The number of the last report.
+    bool began = false;             ///< The levels have been made (not at a wake).
+    bool start_sent = false;        ///< The start report went out.
+  };
+  Kept kept;
+
+  /// The device started, at power on or at a wake: the two alarms are armed, always the same two in the same order (a wake gives them their due times back).
+  /// Only at power on are both levels Unknown from now.
   void started() {
-    upper_ = tpp::fw::Decider(runner().now());
-    lower_ = tpp::fw::Decider(runner().now());
+    if (!kept.began) kept = Kept{tpp::fw::Decider(runner().now()), tpp::fw::Decider(runner().now()), 0, true, false};
     arm_measure();
     arm_heartbeat();
   }
 
-  /// The link opened: the start report goes out, once. If it cannot go now, the next time the link opens it goes.
+  /// The link opened: the start report goes out, once, never again after a wake. If it cannot go now, the next time the link opens it goes.
   void link_up() {
-    if (!start_sent_) start_sent_ = report(parking::v1::kReasonStart).ok();
+    if (!kept.start_sent) kept.start_sent = report(parking::v1::kReasonStart).ok();
   }
 
   /// A setting was written and stored: both alarms follow the new values.
@@ -45,8 +54,8 @@ struct App : parking::v1::ParkingApp<App> {
   /// One failed reading changes nothing; kFailLimit in a row make the level Unknown, which is a change.
   void measure(std::uint64_t now) {
     const tpp::fw::Thresholds limits = thresholds();
-    const bool upper_changed = upper_.feed(parts.upper.read_mm(), limits, now);
-    const bool lower_changed = lower_.feed(parts.lower.read_mm(), limits, now);
+    const bool upper_changed = kept.upper.feed(parts.upper.read_mm(), limits, now);
+    const bool lower_changed = kept.lower.feed(parts.lower.read_mm(), limits, now);
     if (upper_changed || lower_changed) report(parking::v1::kReasonChange);
   }
 
@@ -64,8 +73,8 @@ struct App : parking::v1::ParkingApp<App> {
     request.has_bay = true;
     fill(request.bay, runner().now());
     request.reason = reason;
-    sequence_ = (sequence_ == INT32_MAX) ? 1 : sequence_ + 1;
-    request.sequence = sequence_;
+    kept.sequence = (kept.sequence == INT32_MAX) ? 1 : kept.sequence + 1;
+    request.sequence = kept.sequence;
     arm_heartbeat();
     return ReportBay(request);
   }
@@ -90,8 +99,8 @@ struct App : parking::v1::ParkingApp<App> {
     std::memcpy(bay.name, parking::v1::kBayName, sizeof parking::v1::kBayName);
     bay.has_upper = true;
     bay.has_lower = true;
-    fill(bay.upper, upper_, now);
-    fill(bay.lower, lower_, now);
+    fill(bay.upper, kept.upper, now);
+    fill(bay.lower, kept.lower, now);
   }
 
   /// Writes one level, as of time now.
@@ -115,10 +124,6 @@ struct App : parking::v1::ParkingApp<App> {
     return parking::v1::kStateUnknown;
   }
 
-  tpp::fw::Decider upper_;                 ///< The upper level.
-  tpp::fw::Decider lower_;                 ///< The lower level.
   tpp::fw::AlarmId measure_alarm_ = 0;     ///< The measuring alarm.
   tpp::fw::AlarmId heartbeat_alarm_ = 0;   ///< The heartbeat alarm.
-  std::int32_t sequence_ = 0;              ///< The number of the last report.
-  bool start_sent_ = false;                ///< The start report went out.
 };
