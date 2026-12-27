@@ -47,6 +47,13 @@ TEST(LostLink, ALinkThatTheProgramClosesItselfPutsThePinsSafeToo) {
   EXPECT_EQ(sim::level(kFreePin), 1);
   r->RunFor(2000);
   EXPECT_EQ(sim::level(kFreePin), 0);
+  EXPECT_EQ(r->runner.life(), Life::LinkLost);
+  r.reset();
+  sim::warm_restart();
+  Rig after;
+  ASSERT_TRUE(after.Start());
+  ASSERT_TRUE(after.RunOpen());
+  EXPECT_EQ(after.Do(Command(tpp_firmware_v1_ExecuteCommandRequest_health_tag)).reply.health.link_losses, 1);  // counted once
 }
 
 TEST(Restart, AnswersFirstThenPutsPinsSafeAndRestarts) {
@@ -94,6 +101,18 @@ TEST(Restart, InTheMiddleOfACommandTheHostHearsUnavailableAndThePinIsSafe) {
   for (int i = 0; i < 60000 && !r->host.answer.done; ++i) r->host.pump(++r->now);
   ASSERT_TRUE(r->host.answer.done);
   EXPECT_NE(r->host.answer.status, tpp::link::Rpc::Ok);
+}
+
+TEST(Restart, ACrashOnAChipWhosePadsKeepDrivingLeavesNoCommandedPinOn) {
+  auto r = OpenAndDrive();
+  sim::pads_survive(true);
+  sim::crash();
+  sim::warm_restart();
+  EXPECT_EQ(sim::level(kFreePin), 1);  // the pad goes on, and the new program has not set it up
+  r->device.close();
+  Rig after;
+  ASSERT_TRUE(after.Start());  // Boot is enough: no session, no command
+  EXPECT_EQ(sim::level(kFreePin), 0);
 }
 
 TEST(Safe, TheDeviceStillDescribesItselfAndRestartsButTouchesNoPin) {

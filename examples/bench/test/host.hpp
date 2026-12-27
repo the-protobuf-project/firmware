@@ -19,7 +19,7 @@ using Event = tpp::firmware::v1::PublishEventRequest;        ///< One event.
 /// Bytes that a test chooses, sent as a command: what a newer host would send.
 struct Raw {
   std::uint8_t size = 0;    ///< How many bytes of data are sent.
-  std::uint8_t data[32]{};  ///< The bytes.
+  std::uint8_t data[240]{};  ///< The bytes, up to the largest message of the table.
 };
 
 /// The sizes of the host's link: the same table and channels.

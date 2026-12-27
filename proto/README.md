@@ -56,7 +56,8 @@ Events: `pin_changed`, `log_line`, `started`, `fault`, `setting_changed`.
 
 ## The claim
 
-A device that nobody has claimed answers only `claim`; a claimed one answers it with ALREADY_EXISTS. A device whose program does not use the claim
+A device that nobody has claimed answers only `claim`, and every other command with FAILED_PRECONDITION; a claimed one answers it with ALREADY_EXISTS.
+In the safe mode after crashes this is the same: the claim is taken, and the device stays in the safe mode. A device whose program does not use the claim
 answers UNIMPLEMENTED. `claim` cannot be a batch step. **The claim is a flag and no protection: it has no secret.** Whoever reaches the link first can
 claim the device, and the device does not check afterwards who calls.
 

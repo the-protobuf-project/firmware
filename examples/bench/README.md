@@ -38,4 +38,5 @@ For the board, `fw build --project .` makes the ESP-IDF image; the pin of the LE
 ## The tests
 
 `test/` has a real host on the other end of the wire: every command (`read_test`, `pin_test`, `batch_test`), what is refused (`refuse_test`: pins, the radio rule, unknown and broken
-commands), the events (`event_test`), and a lost link, a restart, a restart in the middle of a command and Safe (`life_test`).
+commands), the events (`event_test`, and `drop_test` for a full queue), a lost link, a restart, a crash that leaves a pin driven and Safe (`life_test`), the claim (`claim_test`,
+`claim_safe_test`), and the largest request (`size_test`).
