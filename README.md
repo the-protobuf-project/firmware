@@ -2,9 +2,11 @@
 
 **What runs on the device: board, framework, parts and your application, on top of Link and Buffers.**
 
-> **Status: design stage. There is no firmware to flash yet.** This repository holds
-> the design, the protos and small sketches that prove the design on a computer.
-> Nothing here has run on a board. The build starts when the design is agreed.
+> **Status: the first build is in progress. The Blink image for the ESP32-S3 compiles
+> and links; it has not been flashed.** This repository holds the design, the protos,
+> the generator and the tool, one complete project (`examples/blink`) and small
+> sketches. **Nothing has run on a board:** nothing was flashed, and the LED pin of the
+> owner's board is not known (the build refuses `pin: unknown`).
 
 Firmware is the third embedded layer. It uses the two below it, and neither knows about it.
 
@@ -37,8 +39,8 @@ struct App : blink::v1::BlinkApp<App> {
 
 ## Where to start
 
-1. [`design/blink/app/app.hpp`](design/blink/app/app.hpp): the application above, as it is in the sketch.
-2. [`examples/blink`](examples/blink): its proto and its `firmware.yaml`.
+1. [`examples/blink/app/app.hpp`](examples/blink/app/app.hpp): the application above, in the real project.
+2. [`examples/blink`](examples/blink): its proto, its `firmware.yaml`, its tests and its commands ([README](examples/blink/README.md)).
 3. [`docs/design.md`](docs/design.md): every decision in one table, with links to the details.
 4. [`docs/design/parking.md`](docs/design/parking.md): a battery parking sensor, all the way through.
 
@@ -48,7 +50,9 @@ struct App : blink::v1::BlinkApp<App> {
 | --- | --- | --- |
 | [`docs/`](docs) | The design. [`docs/design.md`](docs/design.md) is the index. | Yes |
 | [`proto/`](proto) | The standard device service: information, commands, pins, settings, health and log. | Yes |
-| [`examples/`](examples) | What a user's project contains. Today: protos and `firmware.yaml` only. | Yes |
+| [`examples/`](examples) | What a user's project contains. `blink` is complete: app, `firmware.yaml`, proto, `gen/`, a computer build with tests and an ESP-IDF entry. `parking` is protos and `firmware.yaml` only. | Yes |
+| [`plugin/`](plugin) | `protoc-gen-firmware`, in Rust, on kiln's plugin template: reads `firmware.yaml`, checks the wiring, writes the wiring table. The application base comes next. | Yes |
+| [`tool/`](tool) | The command `fw`, in Rust: generate, check, build, flash (with a dry run) and watch. `flash` has only met fake vendor programs. | Yes |
 | [`design/`](design) | Sketches that run on a computer. About half of the files are generated. | No, thrown away after the build starts |
 | [`LINK-NEEDS.md`](LINK-NEEDS.md) | What firmware needs from Link. | Until Link has it |
 
@@ -58,9 +62,10 @@ The shared code that runs is not kept here. It goes in the runtime repositories,
 
 | Code | Repository | Exists today? |
 | --- | --- | --- |
-| Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | No |
+| Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | On a local branch (`feat/firmware`), not pushed. 93 tests ran on a computer |
 | Clients for the other end | `runtime-kotlin`, `runtime-go`, `runtime-rs`, folder `firmware/` | No |
-| Generator, command-line tool `fw`, project template | here: `plugin/`, `tool/`, `template/` | No |
+| Generator and command-line tool `fw` | here: `plugin/`, `tool/` | Yes, in part (see the table above) |
+| Project template | here: `template/` | No |
 | Your application and the code generated for it | your own project | |
 
 [Folders, build and flash](docs/design/folders-build-flash.md) and
@@ -77,6 +82,8 @@ cmake -S design/blink -B /tmp/fw-blink -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NAN
 cmake --build /tmp/fw-blink
 ctest --test-dir /tmp/fw-blink --output-on-failure
 ```
+
+The real project, `examples/blink`, has its own commands: see [`examples/blink/README.md`](examples/blink/README.md).
 
 `design/parking` and `design/prefix` build the same way, and `ctest` runs one test program for each sketch. `parking` reuses `fw/` and `hw/` of `design/blink`, so keep that folder beside it. An editor shows missing includes until
 CMake has been run, because the include paths come from the two checkouts.

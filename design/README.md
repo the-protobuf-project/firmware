@@ -2,7 +2,7 @@
 
 Small programs that prove the design can be written as shown. They run on a computer with a
 simulated chip, never on a board. **They are not the firmware** and are thrown away after the
-build starts. The real code goes where [What is generated](../docs/design/generated.md) says.
+build starts. The real code goes where [What is generated](../docs/design/generated.md) says; the real Blink is [`examples/blink`](../examples/blink).
 
 | Folder | What it proves |
 | --- | --- |
