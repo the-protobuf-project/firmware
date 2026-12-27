@@ -8,8 +8,10 @@ pub const TOP: &[&str] = &[
     "firmware",
     "name",
     "proto",
+    "language",
     "build",
     "wiring",
+    "claim",
     "settings",
     "power",
     "beacon",
@@ -17,7 +19,11 @@ pub const TOP: &[&str] = &[
     "dev_open_radio",
     "dev_identity",
     "pins",
+    "find",
+    "device_service",
 ];
+/// Keys of the find: block.
+pub const FIND: &[&str] = &["name", "apple", "android", "fast_pair"];
 /// Keys of the build: block.
 pub const BUILD: &[&str] = &["board", "framework", "transports"];
 /// Keys of one part under wiring:.
@@ -30,6 +36,9 @@ pub const PART: &[&str] = &[
     "external_pull",
     "needs_link",
     "max_hold_ms",
+    "pull",
+    "debounce_ms",
+    "pwm_hz",
 ];
 /// Keys of the power: block.
 pub const POWER: &[&str] = &["deepest", "deep_sleep_min_ms", "bound_ms"];

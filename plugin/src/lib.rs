@@ -7,25 +7,62 @@
 //! and buf the plugin runs kiln to get them, so kiln must be installed.
 
 pub mod check;
+mod check_pins;
 #[cfg(test)]
 mod check_tests;
+pub mod claim;
+#[cfg(test)]
+mod claim_tests;
 pub mod emit;
+pub mod emit_c;
+#[cfg(test)]
+mod emit_c_tests;
+pub mod emit_device;
+#[cfg(test)]
+mod emit_device_tests;
 pub mod emit_entry;
+#[cfg(test)]
+mod emit_entry_tests;
 pub mod emit_model;
+pub mod emit_parts;
 pub mod emit_run;
 #[cfg(test)]
 mod emit_tests;
 pub mod error;
 pub mod error_text;
+#[cfg(test)]
+mod find_block_tests;
+#[cfg(test)]
+mod find_build_tests;
+pub mod find_out;
+pub mod find_plan;
+#[cfg(test)]
+mod find_tests;
 pub mod generate;
 #[cfg(test)]
 mod generate_tests;
 pub mod keys;
+mod limits;
+#[cfg(test)]
+mod limits_tests;
+mod lock_check;
+#[cfg(test)]
+mod lock_check_tests;
 pub mod model;
 #[cfg(test)]
 mod model_tests;
+pub mod names;
+#[cfg(test)]
+mod names_tests;
+mod names_words;
+#[cfg(test)]
+mod parts_limit_tests;
+#[cfg(test)]
+mod parts_tests;
+pub mod pin_table;
 pub mod read;
 mod read_cx;
+mod read_find;
 mod read_part;
 #[cfg(test)]
 mod tests;

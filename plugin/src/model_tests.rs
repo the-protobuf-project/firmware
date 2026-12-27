@@ -67,7 +67,7 @@ fn lists_the_keys_when_none_is_near() {
 fn asks_for_a_missing_key() {
     assert_eq!(
         fails("    part: output\n", ""),
-        "f.yaml:9: wiring.led.part is not set. Write the part type: led, output, button, input or distance."
+        "f.yaml:9: wiring.led.part is not set. Write the part type: led, output, dimmer, button, input, analog or distance."
     );
     assert!(fails("name: blink\n", "").starts_with("f.yaml:1: name is not set."));
 }
@@ -89,7 +89,9 @@ fn refuses_a_bad_value() {
         fails("transports: [serial]", "transports: serial")
             .contains("must be a list such as [serial]")
     );
-    assert!(fails("name: blink", "name: Blink").contains("name must be lower-case letters"));
+    assert!(
+        fails("name: blink", "name: Blink").contains("name must be a name of lower-case letters")
+    );
     assert!(
         fails(
             "  led:\n    part: output\n    pin: 2\n    safe: off\n",

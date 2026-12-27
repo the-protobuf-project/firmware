@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+import "google/rpc/code.proto";
+import "tpp/firmware/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "InfoProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The input of describe. It has no fields.
+message DescribeCommand {}
+
+// The result of describe.
+message DescribeReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The board, at most 24 bytes, for example "esp32-s3-devkit".
+  string board = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 24];
+
+  // The chip, at most 16 bytes, for example "esp32s3".
+  string chip = 4 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 16];
+
+  // The framework of the build, at most 16 bytes, for example "esp-idf".
+  string framework = 5 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 16];
+
+  // The build, at most 24 bytes: the name of one board with one framework, for example "esp32s3-espidf".
+  string build = 6 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 24];
+
+  // The version of the firmware, at most 16 bytes.
+  string firmware_version = 7 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).string.max_bytes = 16];
+
+  // Why the device started last.
+  ResetReason reset_reason = 8 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).enum.defined_only = true];
+
+  // The life state of the device now.
+  LifeState life_state = 9 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).enum.defined_only = true];
+
+  // How long the device has run since it started, at most 10 years.
+  google.protobuf.Duration uptime = 10 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 315360000}}
+  ];
+
+  // The identity of this device, at most 16 bytes. It is set once for each device. It is empty
+  // when the device has no identity.
+  bytes device_id = 11 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).bytes.max_len = 16
+  ];
+}
+
+// The commands that a device handles. One flag for each member of the command oneof,
+// with the same number as the member. A flag is true when the device handles that command.
+// A flag that a device does not know is false. A flag is a bool, so the size of this
+// message is the same in Link and in nanopb.
+message SupportedCommands {
+  // True when the device handles describe.
+  bool describe = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles supported.
+  bool supported = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles pin_setup.
+  bool pin_setup = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles pin_write.
+  bool pin_write = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles pin_read.
+  bool pin_read = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles pin_watch.
+  bool pin_watch = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles analog_read.
+  bool analog_read = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles pwm_write.
+  bool pwm_write = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles setting_list.
+  bool setting_list = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles setting_read.
+  bool setting_read = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles setting_write.
+  bool setting_write = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles settings_reset.
+  bool settings_reset = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles health.
+  bool health = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles log_read.
+  bool log_read = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles log_level.
+  bool log_level = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles restart.
+  bool restart = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles batch.
+  bool batch = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles claim.
+  bool claim = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The input of supported. It has no fields.
+message SupportedCommand {}
+
+// The result of supported.
+message SupportedReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // What the device handles.
+  SupportedCommands commands = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The answer to a command that the device does not know. The status is UNIMPLEMENTED
+// and the text says so. A device that is older than the host sends it for a member that
+// it has never heard of, because it cannot tell which member came.
+message UnknownReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}

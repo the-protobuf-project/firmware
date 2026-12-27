@@ -41,6 +41,10 @@ options. It writes nothing until every step has worked:
 6. `protoc-gen-firmware` with `wiring=`, `contract=` and `runtime=`: the
    wiring table `gen/firmware/NAME.wiring.hpp`.
 
+A project with `device_service: true` also gets nanopb's structs for the standard protos. If it has no
+`proto:`, it needs no `link.yaml` and no `link.lock` either: the standard ones (`TPP_FW_PROTO`) are used, with
+the table named after the project, and `--update-lock` changes nothing (`examples/bench`).
+
 All of it is made in a scratch folder. Then `gen/` is replaced by the result,
 so a failed run leaves `gen/` as it was. The output is byte for byte that of
 the old script for `gen/link`, `gen/test`, `gen/nanopb` and `gen/protos`, plus

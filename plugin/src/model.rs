@@ -67,6 +67,12 @@ pub struct Part {
     pub needs_link: At<bool>,
     /// The longest hold time of a write, in ms.
     pub max_hold_ms: Option<At<u32>>,
+    /// The pull resistor inside the chip for a button: up, down or none.
+    pub pull: Option<At<String>>,
+    /// The settling time of a button, in ms.
+    pub debounce_ms: Option<At<u32>>,
+    /// The PWM frequency of a dimmer, in Hz.
+    pub pwm_hz: Option<At<u32>>,
 }
 
 /// The build: block.
@@ -100,6 +106,29 @@ pub struct Switches {
     pub pins_open: At<bool>,
 }
 
+/// The find: block: how phones find the board.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Find {
+    /// The name phones see.
+    pub name: At<String>,
+    /// True (the default) when the files for the iPhone app are written.
+    pub apple: bool,
+    /// True (the default) when the file for the Android app is written.
+    pub android: bool,
+    /// The file with the Fast Pair model id, relative to firmware.yaml.
+    pub fast_pair: Option<At<String>>,
+}
+
+/// The language of the owner's code (language:).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Language {
+    /// C++, the default (cpp).
+    #[default]
+    Cpp,
+    /// C11 (c).
+    C,
+}
+
 /// firmware.yaml, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wiring {
@@ -107,14 +136,22 @@ pub struct Wiring {
     pub file: String,
     /// The project name; the namespace of the generated files.
     pub name: String,
-    /// The proto file of the project.
+    /// The proto file of the project; empty for a project that has only the standard device service.
     pub proto: String,
+    /// The language of the owner's code.
+    pub language: Language,
     /// The build block.
     pub build: Build,
     /// The wired parts, in the order of the file.
     pub parts: Vec<Part>,
+    /// The button that gives up the claim, when the claim is on (claim:).
+    pub claim: Option<At<String>>,
     /// The defaults of the settings, in the order of the file.
     pub settings: Vec<Setting>,
     /// The development switches.
     pub switches: Switches,
+    /// The find: block, when the file has one.
+    pub find: Option<Find>,
+    /// device_service: true when the device answers the standard service (tpp.firmware.v1.Device).
+    pub device_service: bool,
 }

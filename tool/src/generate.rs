@@ -91,14 +91,16 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
     let scratch = scratch(env)?;
     let stage = scratch.0.join("stage");
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
+    let update_lock = a.update_lock && !wiring.proto.is_empty(); // without a proto the lock is the standard one
     let job = Job {
         project: &project,
         stage: &stage,
         tools: &tools,
-        update_lock: a.update_lock,
+        update_lock,
         release: a.release,
         name: &wiring.name,
         proto: &wiring.proto,
+        device_service: wiring.device_service,
     };
     if let Err(e) = job.all() {
         // In --check, a lock that Link's plugin refuses is a lock that is not current.
@@ -138,7 +140,7 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
     )?;
     fsx::copy_tree(&made, &have)?;
     let lock = stage.join("link.lock.out");
-    if a.update_lock {
+    if update_lock {
         io(
             "write",
             &project.join("link.lock"),

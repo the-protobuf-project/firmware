@@ -66,9 +66,25 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 - With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
   for a computer) and `NAME.app_main.cpp` (the entry for ESP-IDF).
+- With `language: c` in `firmware.yaml` (the default is `cpp`), two more:
+  `NAME.app.h` (C11: the parts and the table of handlers that the owner's C file
+  fills) and `app.hpp` (the App that calls that table). The code is in
+  `src/emit_c.rs`; a part with no C interface is an error.
 
-**Comes next:** the settings glue, the board's pin table (refused and
-strapping pins, wake pins), the build files of each framework, and the
+- The claim, off by default: the line `claim: BUTTON` at the top of
+  `firmware.yaml` names a wired button. A new device then waits, outputs safe,
+  until a host sends the command `claim`; holding the button gives the claim up.
+  Without the line the output is unchanged. **The claim is a flag and no
+  protection: it has no secret.**
+
+- `device_service: true` in `firmware.yaml` (default false): the application base also holds the standard
+  device service. One more file, `NAME.device.hpp`, has the description of the device, whether its transports are
+  a radio, and the pin table of the board as two sets, read from `firmware/boards/BOARD/pins.yaml` of `runtime=`
+  (required then). With this key `proto:` may be left out: the project has the standard service only
+  (`examples/bench`), and no `NAME.codec.hpp`.
+
+**Comes next:** the settings glue, the build check of the wired pins against the board's pin table (refused and
+strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the
 `max_hold_ms` column of the wiring table.
 
 ```console
@@ -88,6 +104,8 @@ src/generate.rs     the parameters, the loading and the wiring table
 src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
 src/model.rs        the typed wiring: build, parts, settings, switches
 src/read*.rs        firmware.yaml into the model, with the shape errors
+src/pin_table.rs    the pin table of a board, for the device service
+src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
 src/check.rs        the build checks of safety-and-faults.md, part 9
 src/error*.rs       the one error type and its words
 src/keys.rs         the known keys and the nearest-key help

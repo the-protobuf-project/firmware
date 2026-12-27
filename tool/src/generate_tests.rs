@@ -85,7 +85,9 @@ fn generate_matches_the_committed_gen_and_check_sees_staleness() {
         return;
     }
     let t = temp("generate");
-    let p = project(&t.0, Some(2));
+    let p = project(&t.0, None);
+    // The committed gen/ is made from this wiring file, not from firmware.yaml, whose pin is not known.
+    fs::copy(p.join("firmware.test-pin.yaml"), p.join("firmware.yaml")).expect("wiring");
     fs::remove_dir_all(p.join("gen")).expect("remove the copy's gen");
     let scratch = t.0.join("scratch");
     let scratch = scratch.to_str().expect("utf8").to_owned();
@@ -98,10 +100,7 @@ fn generate_matches_the_committed_gen_and_check_sees_staleness() {
     };
     assert_eq!(run(&args("generate", &p, &[]), None, &env), Ok(0));
     let stale = diff(&p.join("gen"), &blink().join("gen"), "gen/").expect("compared");
-    assert_eq!(
-        stale,
-        ["gen/firmware/blink.wiring.hpp: missing (fw generate writes it)"]
-    );
+    assert!(stale.is_empty(), "{stale:?}");
     assert!(
         files(&p.join("gen"))
             .expect("listed")

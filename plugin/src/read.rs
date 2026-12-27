@@ -3,10 +3,20 @@
 
 use crate::error::Error;
 use crate::keys;
-use crate::model::{At, Build, Setting, Switches, Wiring};
+use crate::model::{At, Build, Language, Setting, Switches, Wiring};
+use crate::names::{self, Kind};
 use crate::read_cx::{Cx, find, plain_block};
 use crate::read_part::part;
 use crate::yaml::{self, Node, Value};
+
+/// Reads a word that becomes a folder name or a text in the generated files, by the one rule of names.rs.
+fn word_name(cx: &Cx, n: &Node, path: &str) -> Result<String, Error> {
+    let w = cx.word(n, path, &[])?;
+    match names::check(Kind::Word, &cx.loc(n.pos), path, w) {
+        Some(e) => Err(e),
+        None => Ok(w.to_owned()),
+    }
+}
 
 /// Reads the build: block.
 fn build(cx: &Cx, at: yaml::Pos, n: &Node) -> Result<Build, Error> {
@@ -37,8 +47,8 @@ fn build(cx: &Cx, at: yaml::Pos, n: &Node) -> Result<Build, Error> {
             .map(|w| cx.at(w.to_owned(), i))
     });
     Ok(Build {
-        board: cx.at(cx.word(board, "build.board", &[])?.to_owned(), board),
-        framework: cx.at(cx.word(fw, "build.framework", &[])?.to_owned(), fw),
+        board: cx.at(word_name(cx, board, "build.board")?, board),
+        framework: cx.at(word_name(cx, fw, "build.framework")?, fw),
         transports: transports.collect::<Result<_, _>>()?,
     })
 }
@@ -58,22 +68,29 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         &[],
     )?;
     let n = req("name", "")?;
-    if !name
-        .chars()
-        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
-        || name.starts_with(|c: char| c.is_ascii_digit())
-    {
-        return Err(cx.bad(
-            n,
-            "name",
-            "lower-case letters, digits and _, not starting with a digit",
-        ));
+    if let Some(e) = names::check(Kind::Project, &cx.loc(n.pos), "name", name) {
+        return Err(e);
     }
-    let proto = cx.word(
-        req("proto", "Write the path of the project's proto file.")?,
-        "proto",
-        &[],
-    )?;
+    let device_service =
+        find(map, "device_service").map_or(Ok(false), |n| cx.flag(n, "device_service"))?;
+    let proto = match find(map, "proto") {
+        None if device_service => "", // only the standard service
+        _ => cx.word(
+            req("proto", "Write the path of the project's proto file.")?,
+            "proto",
+            &[],
+        )?,
+    };
+    if !proto.is_empty() {
+        let pn = req("proto", "")?;
+        if let Some(e) = names::path_error(&cx.loc(pn.pos), "proto", proto) {
+            return Err(e);
+        }
+    }
+    let language = match find(map, "language") {
+        Some(n) if cx.word(n, "language", &["c", "cpp"])? == "c" => Language::C,
+        _ => Language::Cpp,
+    };
     let at = map
         .iter()
         .find(|e| e.key == "build")
@@ -93,12 +110,22 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         )?,
         "wiring",
     )?;
-    let parts = wiring
+    let parts: Vec<_> = wiring
         .iter()
         .map(|e| part(&cx, e))
         .collect::<Result<_, _>>()?;
+    crate::names::same_identifier(&parts)?;
+    let claim = crate::claim::read(&cx, map, &parts)?;
     let mut settings = Vec::new();
     for e in find(map, "settings").map_or(Ok(&[][..]), |n| cx.map(n, "settings"))? {
+        if let Some(err) = names::check(
+            Kind::Setting,
+            &cx.loc(e.pos),
+            &format!("settings.{}", e.key),
+            &e.key,
+        ) {
+            return Err(err);
+        }
         let v = cx.number(&e.node, &format!("settings.{}", e.key), "a whole number")?;
         settings.push(Setting {
             name: e.key.clone(),
@@ -132,9 +159,13 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         file: file.into(),
         name: name.into(),
         proto: proto.into(),
+        language,
         build,
         parts,
+        claim,
         settings,
         switches,
+        find: crate::read_find::read(&cx, map)?,
+        device_service,
     })
 }

@@ -72,4 +72,4 @@ when the port cannot be opened, nothing answers, or the call fails.
 ## Not there yet
 
 - A board: no run on one; the LED pin is `unknown`.
-- The standard `Device` service is not served: Link answers its ids as Unimplemented.
+- The standard `Device` service is not served: Link answers its ids as Unimplemented. `device_service: true` in `firmware.yaml` turns it on ([`../bench`](../bench)); it is off here to keep the image small.

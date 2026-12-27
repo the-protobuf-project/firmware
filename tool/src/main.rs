@@ -9,6 +9,8 @@ mod args_tests;
 mod backup;
 #[cfg(test)]
 mod banned_tests;
+#[cfg(test)]
+mod bench_tests;
 mod build;
 mod build_host;
 mod build_idf;
@@ -54,6 +56,7 @@ mod run;
 mod specs;
 mod specs_build;
 mod stage;
+mod standard;
 #[cfg(test)]
 mod testutil;
 mod watch;

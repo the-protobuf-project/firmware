@@ -27,10 +27,10 @@ pub fn services(proto: &str) -> Vec<String> {
 
 /// Returns the text of gen/test/link.host.yaml.
 /// link_yaml is the project's link.yaml, cut at its `table:` block; proto is
-/// the project's proto file; name is the project's name.
+/// the project's proto file, empty when it has none; name is the project's name.
 pub fn host_yaml(link_yaml: &str, proto: &str, name: &str) -> Result<String, String> {
     let svcs = services(proto);
-    if svcs.is_empty() {
+    if svcs.is_empty() && !proto.is_empty() {
         return Err(
             "fw: the project's proto declares no service, so there is nothing for the host side."
                 .into(),

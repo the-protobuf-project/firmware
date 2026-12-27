@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+import "google/rpc/code.proto";
+import "tpp/firmware/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "ControlProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The input of health. It has no fields.
+message HealthCommand {}
+
+// The result of health: the counters since the last power on, and the crash record.
+message HealthReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The crash record: why the device started last.
+  ResetReason reset_reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).enum.defined_only = true];
+
+  // The crash record: how many times the device started for each reason.
+  ResetCounts restarts = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // How many times the link was lost. A counter stops at 2147483647.
+  int32 link_losses = 5 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 2147483647}
+  ];
+
+  // How many posts were dropped because the queue was full.
+  int32 dropped_posts = 6 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 2147483647}
+  ];
+
+  // How many times the store failed to read or write.
+  int32 store_failures = 7 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 2147483647}
+  ];
+
+  // The names of the parts that are faulty, at most four, each at most 12 bytes.
+  repeated string faulty_parts = 8 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).repeated = {
+      max_items: 4
+      items: {string: {max_bytes: 12}}
+    }
+  ];
+
+  // The battery voltage in millivolts, 0 to 65535. Not set when the device cannot measure it.
+  optional int32 battery_millivolts = 9 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 65535}
+  ];
+}
+
+// The input of log_read. It reads lines of the log that are newer than a number.
+message LogReadCommand {
+  // The number of the last line that the host has. The lines that are read have a higher number. 0 starts at the oldest line that the device still has.
+  int32 last_sequence = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 2147483647}
+  ];
+
+  // The most lines to return, 1 to 3.
+  int32 max_lines = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 3}
+  ];
+}
+
+// The result of log_read.
+message LogReadReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The lines, oldest first, as many as asked for and no more than three.
+  repeated LogLine lines = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).repeated.max_items = 3
+  ];
+}
+
+// The input of log_level.
+message LogLevelCommand {
+  // The new level.
+  LogLevel level = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+}
+
+// The result of log_level.
+message LogLevelReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}
+
+// The input of restart. The device answers first and restarts after the delay.
+message RestartCommand {
+  // How long to wait before the restart, at most one minute. Not set means at once.
+  google.protobuf.Duration delay = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 60}}
+  ];
+}
+
+// The result of restart. The restart comes after this reply.
+message RestartReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}

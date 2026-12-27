@@ -1,0 +1,129 @@
+//! Tests of the button, analog and dimmer parts: reading, the generated code, and the pin-table checks.
+
+use crate::check::{Rules, check};
+use crate::emit::app;
+use crate::emit_model::project;
+use crate::read::read;
+use kiln_abi::irv1;
+
+/// The head of a wiring file.
+pub(crate) const HEAD: &str = "firmware: v1\nname: x\nproto: x.proto\nbuild:\n  board: esp32s3\n  framework: esp-idf\n  transports: [serial]\nwiring:\n";
+
+/// A pin table with the lists the checks read.
+pub(crate) const PINS: &str = "pin_table: v1\nboard: esp32s3\nadc:\n  adc1: [1, 2, 3]\n  adc2: [11, 12]\n  mark: checked\npwm:\n  pins: [4, 5, 6]\n  mark: assumed\n";
+
+/// A graph with one service and one method.
+pub(crate) fn graph() -> irv1::File {
+    let mut f = irv1::File {
+        package: "x.v1".into(),
+        ..Default::default()
+    };
+    f.node.name = "x/v1/x.proto".into();
+    let mut s = irv1::Service::default();
+    s.node.name = "x.v1.Svc".into();
+    let mut m = irv1::Method {
+        input: "x.v1.Req".into(),
+        output: "x.v1.Res".into(),
+        ..Default::default()
+    };
+    m.node.name = "x.v1.Svc.Get".into();
+    s.methods.push(m);
+    f.services.push(s);
+    for n in ["Req", "Res"] {
+        let mut m = irv1::Message::default();
+        m.node.name = format!("x.v1.{n}");
+        f.messages.push(m);
+    }
+    f
+}
+
+/// The application text for the parts, or the errors of the wiring.
+pub(crate) fn text(parts: &str) -> String {
+    let w = read("t.yaml", &format!("{HEAD}{parts}")).expect("reads");
+    app(
+        &project(&graph(), "{\"max_message\": 244}", &w).expect("project"),
+        "//",
+    )
+}
+
+/// Checks the parts against a pin table in a folder of its own.
+pub(crate) fn pins(parts: &str, name: &str) -> Vec<String> {
+    let root = std::env::temp_dir().join(format!("fw-parts-{}-{name}", std::process::id()));
+    let dir = root.join("firmware/boards/esp32s3");
+    std::fs::create_dir_all(&dir).expect("folder");
+    std::fs::write(dir.join("pins.yaml"), PINS).expect("table");
+    let w = read("t.yaml", &format!("{HEAD}{parts}")).expect("reads");
+    let rules = Rules {
+        release: false,
+        runtime: Some(root.clone()),
+    };
+    let out = check(&w, &rules).iter().map(ToString::to_string).collect();
+    let _ = std::fs::remove_dir_all(root);
+    out
+}
+
+#[test]
+fn a_button_gets_its_pull_and_debounce_and_is_watched() {
+    let t = text(
+        "  b:\n    part: button\n    pin: 7\n    active: low\n    pull: up\n    debounce_ms: 50\n",
+    );
+    assert!(
+        t.contains("tpp::fw::Button b{::x::kWiring[0], tpp::fw::Button::Pull::Up, 50}"),
+        "{t}"
+    );
+    assert!(
+        t.contains("runner.watch(parts.b, tpp::fw::Hook<bool>"),
+        "{t}"
+    );
+    assert!(
+        t.contains("a.b_pressed()") && t.contains("a.b_released()"),
+        "{t}"
+    );
+}
+
+#[test]
+fn a_button_without_a_pull_takes_the_one_that_fits_its_level() {
+    let t = text("  b:\n    part: button\n    pin: 7\n    active: low\n");
+    assert!(t.contains("Pull::Up, 30}"), "{t}");
+    let t = text("  b:\n    part: input\n    pin: 7\n");
+    assert!(t.contains("Pull::Down, 30}"), "{t}");
+}
+
+#[test]
+fn an_analog_part_and_a_dimmer_are_declared() {
+    let t = text(
+        "  pot:\n    part: analog\n    pin: 1\n  fan:\n    part: dimmer\n    pin: 4\n    safe: \"off\"\n    pwm_hz: 20000\n",
+    );
+    assert!(
+        t.contains("tpp::fw::AnalogSensor pot{::x::kWiring[0]}"),
+        "{t}"
+    );
+    assert!(
+        t.contains("tpp::fw::Dimmer fan{::x::kWiring[1], 20000}"),
+        "{t}"
+    );
+    assert!(!t.contains("runner.watch"), "{t}");
+}
+
+#[test]
+fn a_dimmer_has_a_safe_value_like_every_output() {
+    let w = read(
+        "t.yaml",
+        &format!("{HEAD}  fan:\n    part: dimmer\n    pin: 4\n"),
+    )
+    .expect("reads");
+    let e = check(&w, &Rules::default());
+    assert_eq!(e.len(), 1, "{e:?}");
+    assert!(e[0].to_string().contains("wiring.fan"), "{}", e[0]);
+}
+
+#[test]
+fn a_bad_pull_or_a_zero_time_is_refused() {
+    for bad in ["pull: sideways", "debounce_ms: 0", "pwm_hz: 0"] {
+        let r = read(
+            "t.yaml",
+            &format!("{HEAD}  b:\n    part: button\n    pin: 7\n    {bad}\n"),
+        );
+        assert!(r.is_err(), "{bad}");
+    }
+}

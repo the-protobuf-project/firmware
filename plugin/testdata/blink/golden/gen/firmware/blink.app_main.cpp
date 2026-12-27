@@ -18,8 +18,9 @@ extern "C" void app_main(void) {
   static blink::v1::Store store;  // the memory of the link
   static tpp::fw::Runner runner;
   static App app;
-  if (!app.wire(runner)) return;
-  (void)runner.boot(tpp_os_now_ms());  // a faulty part does not stop the device: it stays reachable to say so
+  const auto wired = app.wire(runner);
+  (void)runner.boot(tpp_os_now_ms());  // boot() runs even when wire() failed: every part that was added goes to its safe state; a faulty part does not stop the device
+  if (!wired) return;  // the outputs are at their safe levels
   auto conn = tpp::link::serial::Connect(store, "uart0", blink::v1::LinkConfig());
   if (!conn) return;
   if (!app.bind(conn.value(), runner)) return;

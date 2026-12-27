@@ -133,6 +133,21 @@ pub enum Error {
         /// The folders that were looked for.
         looked: Vec<String>,
     },
+    /// More of something than the device library holds.
+    Limit {
+        /// The line of the one that does not fit.
+        at: Loc,
+        /// Its key, such as "wiring.l8".
+        path: String,
+        /// What it is, such as "part" or "button".
+        what: &'static str,
+        /// How many the device holds.
+        limit: usize,
+        /// Which one it is, counted from 1.
+        n: usize,
+        /// Where the limit is written, and what to do.
+        why: &'static str,
+    },
     /// A development switch in a release build.
     DevInRelease {
         /// The line of the switch.

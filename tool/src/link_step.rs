@@ -28,6 +28,7 @@ impl Job<'_> {
     /// Steps 2 and 3: Link's plugin for the device, then for the host.
     pub(crate) fn link(&self, std: &[String]) -> R<()> {
         let (proj, stage) = (self.project, self.stage);
+        let rules = self.rules()?;
         let (mode, lock_in): (_, PathBuf) = if self.update_lock {
             let input = stage.join("link.lock.in");
             let from = if proj.join("link.lock").is_file() {
@@ -38,32 +39,28 @@ impl Job<'_> {
             io("copy to", &input, fs::copy(&from, &input))?;
             ("update", input)
         } else {
-            if !proj.join("link.lock").is_file() {
+            if !rules.lock.is_file() {
                 return Err(
                     "fw: there is no link.lock; run `fw generate --update-lock` once.".into(),
                 );
             }
-            ("check", PathBuf::from("link.lock"))
+            ("check", self.shown(&rules.lock))
         };
-        let yaml = io(
-            "read",
-            &proj.join("link.yaml"),
-            fs::read_to_string(proj.join("link.yaml")),
-        )?;
+        let yaml = rules.text;
         if !yaml.contains("tpp.firmware.v1.Device.PublishEvent") {
             return Err("fw: link.yaml lacks the rule of the standard service (see proto/link.yaml of the firmware repository).".into());
         }
-        let proto = self.proto_rel()?;
         let plugin = format!(
             "--plugin=protoc-gen-link={}",
             self.t("protoc-gen-link")?.display()
         );
-        let mut files = vec![proto];
+        let mut files = self.own()?;
         files.extend(std.iter().cloned());
         let out = stage.join("gen/link");
         io("make the folder", &out, fs::create_dir_all(&out))?;
         let opt = format!(
-            "target=cpp+nanopb+contract,config=link.yaml,lock={},lock_mode={mode},api=service,role=device",
+            "target=cpp+nanopb+contract,config={},lock={},lock_mode={mode},api=service,role=device",
+            rules.yaml.display(),
             lock_in.display()
         );
         self.protoc(
@@ -80,7 +77,7 @@ impl Job<'_> {
         if self.update_lock {
             io("copy to", &lock_out, fs::copy(&written, &lock_out))?;
         }
-        let project_lock = proj.join("link.lock");
+        let project_lock = rules.lock;
         self.settle_lock(
             &written,
             if self.update_lock {
@@ -91,11 +88,15 @@ impl Job<'_> {
         )?;
         let host_dir = stage.join("gen/test");
         io("make the folder", &host_dir, fs::create_dir_all(&host_dir))?;
-        let proto_text = io(
-            "read",
-            &proj.join(self.proto),
-            fs::read_to_string(proj.join(self.proto)),
-        )?;
+        let proto_text = if self.bare() {
+            String::new()
+        } else {
+            io(
+                "read",
+                &proj.join(self.proto),
+                fs::read_to_string(proj.join(self.proto)),
+            )?
+        };
         let host_yaml = host_dir.join("link.host.yaml");
         io(
             "write",
@@ -105,7 +106,7 @@ impl Job<'_> {
         let lock = if self.update_lock {
             lock_out.clone()
         } else {
-            PathBuf::from("link.lock")
+            self.shown(&project_lock)
         };
         let opt = format!(
             "target=cpp,config={},lock={},lock_mode=check,api=service,role=host",
