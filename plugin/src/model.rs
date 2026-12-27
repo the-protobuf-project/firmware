@@ -100,6 +100,16 @@ pub struct Switches {
     pub pins_open: At<bool>,
 }
 
+/// The language of the owner's code (language:).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Language {
+    /// C++, the default (cpp).
+    #[default]
+    Cpp,
+    /// C11 (c).
+    C,
+}
+
 /// firmware.yaml, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wiring {
@@ -109,6 +119,8 @@ pub struct Wiring {
     pub name: String,
     /// The proto file of the project.
     pub proto: String,
+    /// The language of the owner's code.
+    pub language: Language,
     /// The build block.
     pub build: Build,
     /// The wired parts, in the order of the file.

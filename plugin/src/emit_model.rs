@@ -2,7 +2,7 @@
 //! the project's proto file, from Link's contract and from the wiring. Nothing
 //! of one project is written here.
 
-use crate::model::{Pin, Role, Wiring};
+use crate::model::{Language, Pin, Role, Wiring};
 use kiln_abi::irv1;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,6 +54,8 @@ pub struct Proj {
     pub max_message: u32,
     /// The parts.
     pub parts: Vec<PartDecl>,
+    /// The language of the owner's code.
+    pub language: Language,
 }
 
 /// The last segment of a dotted name.
@@ -147,5 +149,6 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         named,
         max_message,
         parts,
+        language: w.language,
     })
 }

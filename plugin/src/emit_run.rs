@@ -1,7 +1,8 @@
 //! Runs the generator: every file of the project from the wiring and the graph.
 
 use crate::generate::{Params, load, params, read_file, wiring_hpp};
-use crate::{emit, emit_entry, emit_model};
+use crate::model::Language;
+use crate::{emit, emit_c, emit_entry, emit_model};
 use kiln_abi::header::{self, Info};
 use kiln_abi::irv1;
 use kiln_abi::plugin::{Gen, GenResult};
@@ -39,6 +40,10 @@ pub fn render_all(
             format!("{stem}.app_main.cpp"),
             emit_entry::app_main_cpp(&proj, &head),
         ));
+        if w.language == Language::C {
+            files.push((format!("{stem}.app.h"), emit_c::app_h(&proj, &head)?));
+            files.push(("gen/firmware/app.hpp".into(), emit_c::app_hpp(&proj, &head)));
+        }
     }
     Ok(files)
 }

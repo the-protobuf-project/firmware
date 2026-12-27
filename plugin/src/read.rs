@@ -3,7 +3,7 @@
 
 use crate::error::Error;
 use crate::keys;
-use crate::model::{At, Build, Setting, Switches, Wiring};
+use crate::model::{At, Build, Language, Setting, Switches, Wiring};
 use crate::read_cx::{Cx, find, plain_block};
 use crate::read_part::part;
 use crate::yaml::{self, Node, Value};
@@ -74,6 +74,10 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         "proto",
         &[],
     )?;
+    let language = match find(map, "language") {
+        Some(n) if cx.word(n, "language", &["c", "cpp"])? == "c" => Language::C,
+        _ => Language::Cpp,
+    };
     let at = map
         .iter()
         .find(|e| e.key == "build")
@@ -132,6 +136,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         file: file.into(),
         name: name.into(),
         proto: proto.into(),
+        language,
         build,
         parts,
         settings,

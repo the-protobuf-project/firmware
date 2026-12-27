@@ -2,6 +2,7 @@
 //! written from a [`Proj`]. The entries are in emit_entry.rs.
 
 use crate::emit_model::{Method, Proj};
+use crate::model::Language;
 use std::fmt::Write;
 
 /// The include guard of a file.
@@ -53,13 +54,19 @@ fn serve(p: &Proj, m: &Method) -> String {
     let (i, o, n) = (&m.input, &m.output, &m.name);
     let single = p.singletons.get(o);
     let fill = single.map_or(String::new(), |s| format!("          std::memcpy(l.name, \"{s}\", {});  // the name of the singleton, filled in for the owner\n", s.len() + 1));
+    // In C the owner's table says which methods there are, so the base asks the App (emit_c.rs).
+    let has = if p.language == Language::C {
+        format!(" && app->has_{n}()")
+    } else {
+        String::new()
+    };
     let call = if single.is_some() && p.named.contains(i) {
         format!("Is{o}(q.name) ? app->{n}(q, l) : tpp::link::Rpc::InvalidArgument")
     } else {
         format!("app->{n}(q, l)")
     };
     format!(
-        "    if constexpr (requires(App& a, const {i}& q, {o}& l) {{ a.{n}(q, l); }}) {{\n      if (st) st = service.{n}().Serve([app](const {i}& q, tpp::link::Reply<{o}> reply) -> tpp::link::Status {{\n        {o} out = {}_{o}_init_zero;\n        return app->answer(reply, out, [&]({o}& l) {{\n{fill}          return {call};\n        }});\n      }});\n    }}\n",
+        "    if constexpr (requires(App& a, const {i}& q, {o}& l) {{ a.{n}(q, l); }}) {{\n      if (st{has}) st = service.{n}().Serve([app](const {i}& q, tpp::link::Reply<{o}> reply) -> tpp::link::Status {{\n        {o} out = {}_{o}_init_zero;\n        return app->answer(reply, out, [&]({o}& l) {{\n{fill}          return {call};\n        }});\n      }});\n    }}\n",
         p.cprefix
     )
 }
