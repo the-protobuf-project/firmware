@@ -1,8 +1,8 @@
 # Named storage on the Pico
 
-**Status:** draft, step 3 (Depth). It closes the open point "Open (store on the Pico)" of part 2 in [design.md](../design.md). **Design only. Nothing was written, built or run, and nothing ran on a board.** "Compiled" is not "tested".
+**Status:** draft, step 3 (Depth). It closes the open point "Open (store on the Pico)" of part 2 in [shape.md](shape.md). The flash area was moved after the first draft (below): the lead found that the first place overlapped BTstack's flash bank. **Design only. Nothing was written, built or run, and nothing ran on a board.** "Compiled" is not "tested".
 
-**What was read.** The Pico SDK 2.3.1 on this computer (SDK = `src/rp2_common`, `src/rp2350`, `src/boards` of it) and FreeRTOS-Kernel V11.3.3 (FRK, its RP2350_ARM_NTZ port). Link as the snapshot runtime-cpp `ae96e81` (rt:) and link `60d1346` (lk:). Flash numbers come from a search summary of a Winbond datasheet (see the table of times); no datasheet was opened. Marks are those of design.md.
+**What was read.** The Pico SDK 2.3.1 on this computer (SDK = `src/rp2_common`, `src/rp2350`, `src/boards` of it) and FreeRTOS-Kernel V11.3.3 (FRK, its RP2350_ARM_NTZ port). Link as the snapshot runtime-cpp `ae96e81` (rt:) and link `60d1346` (lk:). Flash numbers come from a search summary of a Winbond datasheet (see the table of times); no datasheet was opened. Marks are those of [design.md](../design.md) ("How to read the marks").
 
 ---
 
@@ -10,7 +10,7 @@
 
 **Decision.**
 
-1. **Where.** The last 16 kB of the flash: 4 sectors of 4096 bytes. On the Pico 2 W (4 MB) the store starts at flash offset `0x3FC000`.
+1. **Where.** 4 sectors of 4096 bytes (16 kB), placed **below** the Bluetooth stack's own flash bank. On the Pico 2 W (4 MB) the store is `0x3F9000` to `0x3FD000`: it ends where BTstack's bank begins. The flash map of the board (part 15, [folders-build-flash.md](folders-build-flash.md), B.3) names this area and refuses overlaps.
 2. **Format.** A log. One record is one 256-byte flash page, written by one `flash_range_program` run. A record has a CRC. The newest valid record of a key wins. A sector has a header page.
 3. **A put** writes one new page. Old data is never changed in place. A power cut leaves the old record or the new one, never a mix.
 4. **Room.** Up to 8 keys at a time, a value of at most 240 bytes. The sectors are used in turn, and the oldest is cleaned and erased when the open one is full.
@@ -35,8 +35,10 @@ So the store works with Link's example setting and one compile definition. The d
 |---|---|---|
 | sector, page | 4096 and 256 bytes | [checked: SDK hardware_flash/include/hardware/flash.h:45-47] |
 | flash size | 4 MB on the Pico 2 W | [checked: SDK src/boards/include/boards/pico2_w.h:77] |
-| store | 4 sectors, offset `PICO_FLASH_SIZE_BYTES - 16384` = `0x3FC000` | arithmetic |
-| the image and the update slots (part 12) | below it. A link-time check says that `__flash_binary_end` is below the store | [checked: SDK pico_standard_link/script_include/section_flash_end.incl:9 defines the symbol] |
+| store | 4 sectors, from `0x3F9000` to `0x3FD000`: the offset of BTstack's bank (`PICO_FLASH_SIZE_BYTES - 4096 - 8192` = `0x3FD000`) less 16384 | arithmetic |
+| BTstack's flash bank | two sectors, `0x3FD000` to `0x3FF000` by the SDK default on RP2350. The Pico build sets `PICO_FLASH_BANK_STORAGE_OFFSET` to the bank area of the flash map, so that the two are never one place. The SDK itself keeps the last sector (`0x3FF000` to `0x400000`) free for a workaround of the RP2350 erratum E10 | [checked: SDK pico_btstack/include/pico/btstack_flash_bank.h:18-29] |
+| the first draft's place | the last 16 kB of the flash. It overlapped the bank and the spare sector. **Removed.** No text of this design uses it any more | [checked: the same lines] |
+| the image and the update slots (part 12) | below it, from `0x2000` (part 15). A link-time check says that `__flash_binary_end` is below the store | [checked: SDK pico_standard_link/script_include/section_flash_end.incl:9 defines the symbol] |
 | reading | straight through the flash mapping, at the no-cache alias (`XIP_NOCACHE_NOALLOC_BASE` 0x14000000 + offset). No flash command is needed to read | [checked: SDK rp2350/hardware_regs/include/hardware/regs/addressmap.h:27] |
 | size check at Boot | read the JEDEC id with `flash_do_cmd` (command 9Fh) and compare the capacity byte with `PICO_FLASH_SIZE_BYTES`. A mismatch makes every store function answer UNSUPPORTED. | the SDK advises `flash_do_cmd` for start-up only, before the application runs [checked: hardware_flash/flash.h:137-144]. The capacity byte is log2 of the size in bytes [assumed: JEDEC convention, from memory] |
 
@@ -71,7 +73,7 @@ A sector is **blank** (a spare) when it is erased and has no header. A sector wi
 
 ### The operations
 
-All run on the runner task, never from an interrupt (part 2: the store functions are not interrupt-safe). Return codes are Link's [checked: design.md part 2, list of codes from rt:link/include/tpp/link/codes.h:33-62].
+All run on the runner task, never from an interrupt (part 2: the store functions are not interrupt-safe). Return codes are Link's [checked: shape.md part 2, list of codes from rt:link/include/tpp/link/codes.h:33-62].
 
 **Mount** (at Boot, with the watchdog armed): read the four headers. For each sector with a valid header, read its 15 pages, check the CRC of each page that is not free, and keep the newest record of each key in a RAM index (8 rows, about 100 bytes [estimate]). Erase every dirty sector. If there is no blank sector, run the clean-up (below) once. If there is no valid header at all, the device is new: erase the four sectors and open sector 0. Cost: reading 16 kB and about 60 CRCs [estimate: under 1 ms at 150 MHz]; erases only after a cut or on first use.
 
@@ -79,7 +81,7 @@ All run on the runner task, never from an interrupt (part 2: the store functions
 
 **Put(key, bytes, len):**
 
-1. `len` above 240: TOO_LARGE. A ninth key: TOO_LARGE (Link has no better code; see Open).
+1. `len` above 240: TOO_LARGE. A ninth key: TOO_LARGE (Link has no better code; a name for "store full" is asked of Link in LINK-NEEDS entry 5, and until then TOO_LARGE stays).
 2. When the new bytes equal the current value: return 0 and write nothing. This saves wear.
 3. When the open sector has no free page: **roll** (below).
 4. Build the 256-byte page in RAM (the page buffer is on the runner's stack, 256 bytes [estimate]). Program it with one `flash_safe_execute` run.
@@ -126,7 +128,7 @@ Flash endurance is at least 100,000 program-erase cycles for each sector [publis
 | a settings command repeated once a minute | 525,600 | 75,086 | 18,771 | about 5 |
 | the same, once in 10 seconds | 3,153,600 | 450,514 | 112,628 | **under 1 year** |
 
-[estimate: all rows are arithmetic on the numbers above.] So the store itself does not limit the rate and **the callers must**: the settings command of part 8 needs a limit of about one write a minute, and part 13 should count the flash among the things an attacker can wear out, because the link has no authentication today. A put of an unchanged value costs nothing (point 2 of Put above). A crash loop writes 3 records for each restart and ends in Safe after 3 crashes (part 4).
+[estimate: all rows are arithmetic on the numbers above.] So the store itself does not limit the rate and **the callers must**: the settings of part 8 are written at most once a minute [assumed; decided in part 8, 8.4]. Part 13 counts the flash among the things an attacker can wear out, because the link has no authentication today: that one-write-a-minute limit is the brake, and over a radio a settings write is refused anyway (part 13). A put of an unchanged value costs nothing (point 2 of Put above). A crash loop writes 3 records for each restart and ends in Safe after 3 crashes (part 4).
 
 ### What stops, and for how long
 
@@ -151,7 +153,7 @@ Effects while the processor is stopped:
 | a pin watch | an edge is latched and handled after the stall; two edges close together are not told apart | [assumed] |
 | the watchdog | fed before and after each run. A stall under 0.5 s never meets a limit of 8 s (part 11) | [decision] |
 
-**Open (Link's clock on the Pico).** The flavour for plain FreeRTOS reads the kernel's count; the one for ESP-IDF reads the hardware clock (`esp_timer`) [checked: flavour.h:23, 32-33]. The Pico has one too: `time_us_64`, from a hardware counter that runs while interrupts are off [checked: QH row 1, SDK hardware/timer.h:242; that it keeps running during a flash run: assumed]. Proposed for Link, small: the plain flavour takes `time_us_64` on the Pico. Without it, a store write makes Link's clock slow. A new need for Link, beside LN item 2.
+**Need for Link (the clock on the Pico, LINK-NEEDS entry 2).** The flavour for plain FreeRTOS reads the kernel's count; the one for ESP-IDF reads the hardware clock (`esp_timer`) [checked: flavour.h:23, 32-33]. The Pico has one too: `time_us_64`, from a hardware counter that runs while interrupts are off [checked: QH row 1, SDK hardware/timer.h:242; that it keeps running during a flash run: assumed]. Asked of Link, small: the plain flavour takes `time_us_64` on the Pico. Without it, a store write makes Link's clock slow (the count falls behind by the stall). **Meanwhile** the lateness is accepted: alarms and hold times are late by the stall (table above), and part 9 does not use a hold time under 1 s as a safety bound.
 
 ### Link's FreeRTOS setting
 
@@ -194,11 +196,16 @@ The hw implementation for a computer (`hw/sim`) gets a flash model: program ANDs
 
 **Also rejected, inside this design:** two CPUs for FreeRTOS (above). It changes Link's example setting, creates a task for each flash run, and keeps the second CPU awake on a battery device [estimate], for no gain in stall time.
 
+**Decided since the first draft.**
+
+- **Part 8 fits.** Settings are one key, one message of at most 234 bytes (part 8, [protos-and-settings.md](protos-and-settings.md) 8.4). Identity is not in the store (part 8, 8.3). The keys of the crash count, the last crash and the other state of the device are listed in part 8, Open b10; the store has 8.
+- **Rate limit for callers.** Settings are written at most once a minute [assumed] (part 8, 8.4). Nothing else of ours writes often: a crash record is written at a crash only (part 11).
+- **A name for "store full".** Link has none: TOO_LARGE is used. Asked of Link in LINK-NEEDS entry 5, as a small item.
+- **Link's clock on the Pico.** LINK-NEEDS entry 2.
+
 **Open.**
 
 - The flash part on the Pico 2 W is a W25Q32RV; its datasheet was not read. Times, endurance and the JEDEC capacity byte come from a different part of the family [assumed].
-- **Part 8 must fit 8 keys of at most 240 bytes.** The proposal: settings in one key, as one message. If part 8 needs more, there are more sectors and a record of two pages. Not decided here.
-- **A code for "store full".** Link's codes have none. TOO_LARGE is used. A need for Link, minor (LN item 5 of the codes of design.md part 2).
-- Lost kernel counts and Link's clock (above). The radio's behaviour in a stall (above). The cache read-back with the no-cache alias, which is [decision], was not run.
+- Lost kernel counts [assumed] and Link's clock (above). The radio's behaviour in a stall (above). The cache read-back with the no-cache alias, which is [decision], was not run.
 - With `PICO_FLASH_ASSUME_CORE1_SAFE` the SDK does no check at all. The guards above are ours.
-- A rate limit for callers (part 8, part 13).
+- The store's place was worked out from the SDK's default for BTstack's bank. Whether a Pico 2 W build with the bank moved by `PICO_FLASH_BANK_STORAGE_OFFSET` keeps its bonds across an update of a slot was not tried. Nothing ran on a board.

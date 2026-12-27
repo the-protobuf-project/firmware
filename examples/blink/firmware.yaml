@@ -9,5 +9,5 @@ build:
 wiring:
   led:
     part: output
-    pin: 2              # ASSUMED: any free output pin; check it against the real board
+    pin: unknown        # NOT KNOWN: set it from the real board's schematic. The sketch's pin 2 is its simulated chip's
     safe: off           # the level the runner gives the pin at start

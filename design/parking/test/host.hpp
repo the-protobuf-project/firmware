@@ -56,7 +56,10 @@ class Host {
     conn_ = made.value();
     parking_.emplace(hp::Parking::Use(conn_, hp::Parking::Codecs{}));
     device_.emplace(hd::Device::Use(conn_, hd::Device::Codecs{}));
-    conn_->on_event([this](const tpp::link::Event& e) { opened = opened || e.code == tpp::link::Ev::Open; });
+    conn_->on_event([this](const tpp::link::Event& e) {
+      opened = opened || e.code == tpp::link::Ev::Open;
+      if (e.code == tpp::link::Ev::Open) ++opens;
+    });
     const tpp::link::Status sub = parking_->ReportBay().Subscribe([this](const parking::v1::ReportBayRequest& report) {
       if (report_count < kReports) reports[report_count] = report;
       ++report_count;
@@ -81,6 +84,10 @@ class Host {
     if (c) command_call_ = std::move(c.value());
     return c.status();
   }
+  /// Closes the session only: a CLOSE goes to the device when the link is pumped; the wire stays. The device then sees its session end (Ev::Lost).
+  tpp::link::Status end_session(std::uint64_t now) { return conn_->close(0, now); }
+  /// Starts a new handshake over the same wire after end_session; nonce is not 0 and not the last one.
+  tpp::link::Status begin_session(std::uint32_t nonce, std::uint64_t now) { return conn_->up(nonce, now); }
   /// Closes the link; the wire end goes with it.
   void close() { conn_.close(); }
 
@@ -89,6 +96,7 @@ class Host {
   std::array<parking::v1::ReportBayRequest, kReports> reports{};  ///< The reports, in the order they came.
   std::size_t report_count = 0;                               ///< How many came.
   bool opened = false;                                        ///< The session was opened (Ev::Open was seen).
+  std::uint32_t opens = 0;                                    ///< How many times a session opened.
 
  private:
   tpp::link::Storage<kHostLimits> store_;     ///< All the memory of the host's link.

@@ -2,7 +2,7 @@
 
 **Status:** draft, step 3 (Depth). Part 7 (the standard protos) and part 8 (configuration). Design only. Nothing is built, and nothing in this file has run on a board. "Compiled" is not "tested". "Ran on this computer" is not "ran on a board".
 
-**What was read.** [design.md](../design.md) parts 1 to 6 (part 6 in full). The real protos: `proto/` (README.md, link.yaml, link.lock, `tpp/firmware/v1/*.proto`) and `examples/parking/proto/`. `design/prefix/README.md` and `design/commands/README.md` (section "Sizes: Link's number and nanopb's"). [pico-store.md](pico-store.md). [updates-and-security.md](updates-and-security.md) parts 12 and 13. [safety-and-faults.md](safety-and-faults.md) (its rows on the store and on Safe). Link as two read-only snapshots: link at `60d1346` and runtime-cpp at `ae96e81`. Two vendor pages (ESP-IDF NVS, arduino-esp32 Preferences) were read through a summarising fetch tool, so a quote from them is the tool's reading.
+**What was read.** [shape.md](shape.md) parts 1 to 6 (part 6 in full); the index is [design.md](../design.md). The first draft was changed to agree with the lead's rulings of 27 December (settings defaults in `firmware.yaml`, `settings_allowed`, identity, the device id, the parking defaults, the refusals). The real protos: `proto/` (README.md, link.yaml, link.lock, `tpp/firmware/v1/*.proto`) and `examples/parking/proto/`. `design/prefix/README.md` and `design/commands/README.md` (section "Sizes: Link's number and nanopb's"). [pico-store.md](pico-store.md). [updates-and-security.md](updates-and-security.md) parts 12 and 13. [safety-and-faults.md](safety-and-faults.md) (its rows on the store and on Safe). Link as two read-only snapshots: link at `60d1346` and runtime-cpp at `ae96e81`. Two vendor pages (ESP-IDF NVS, arduino-esp32 Preferences) were read through a summarising fetch tool, so a quote from them is the tool's reading.
 
 **What was run for this file.** Every run was on this computer, in scratch copies; nothing in the repository was written. Marks of the form [measured: R4] point to this table. PLUGIN is `protoc-gen-link` built offline from link `60d1346`. NB is the nanopb 0.4.9.3 folder. INC stands for the include folders that hold `buf/validate`, `google/api` and `google/rpc`.
 
@@ -30,7 +30,7 @@ Short names (the others are those of design.md):
 
 | short | place |
 |---|---|
-| D | docs/design.md |
+| D | docs/design/shape.md (parts 1 to 6) |
 | PR | `proto/`: README.md, link.yaml, link.lock, `tpp/firmware/v1/*.proto` |
 | PK | `examples/parking/proto/` |
 | PFX, CM | `design/prefix/README.md` and `design/commands/README.md` |
@@ -89,7 +89,7 @@ A product also copies the lines of `proto/link.yaml` into its own `link.yaml`, b
 | what the application is told | `SchemasDiffer`, then `Open` with 2 | `SchemasDiffer`, then `Open` with 2 [checked: PFX test 1, which ran with a stand-in general proto of the same shape, not with these protos] |
 
 - **`SchemasDiffer` comes every time.** The schema digest covers all messages of the run, so a tool with fewer messages differs from every product, and a device with one more member differs from a tool built before it (R10). The application of the tool and of the device ignores `SchemasDiffer` for the standard service. Only `NamesDiffer` or an agreed count of 0 is a failure [checked: A1 `3].
-- The tool cannot see how many rows the device has. Link tells a side only the agreed count; the device sees its own longer table [checked: PFX "Findings"; A1 `3].
+- The tool cannot see how many rows the device has. Link tells a side only the agreed count; the device sees its own longer table [checked: PFX "Findings"; A1 `3]. Both points are asked of Link (LINK-NEEDS entry 3); meanwhile the tool ignores `SchemasDiffer` for the standard service.
 
 **What an old device does with a member it does not know.** The wire is fine: protobuf skips a field it does not know. nanopb decodes the request and sets no member: for the bytes of an empty member 18 the decode succeeded and `which_command` was 0, and for member 16 it was 16 [measured: R11]. The standard code of the runner (not written) then answers with the reply member `unknown` (30), status UNIMPLEMENTED, and the number is lost [checked: PR README.md:43-45; PR tpp/firmware/v1/info.proto, `UnknownReply`]. The host knows what it sent. A host avoids the question: it sends `supported` (member 2) first. Its reply has one flag for each command, with the number of the command, so a new member is a new flag [checked: PR tpp/firmware/v1/info.proto, `SupportedCommands`]. The other direction is the same: an old host that gets a reply or an event member it does not know sees no member set and ignores it.
 
@@ -103,10 +103,10 @@ Sizes are the largest encoded size of the member's own message (every field at i
 |---|---|---|---|---|---|---|
 | 1 | `describe` | board, chip, framework, build, firmware version, reset reason, life state, uptime | `DescribeReply` 152 | 0 | no | read: allowed |
 | 2 | `supported` | one flag for each command the device handles | `SupportedReply` 66 | 0 | no | read: allowed |
-| 3 | `pin_setup` | mode, safe level, PWM frequency of a pin | `PinSetupReply` 28 | 11 | yes | not named |
+| 3 | `pin_setup` | mode, safe level, PWM frequency of a pin | `PinSetupReply` 28 | 11 | yes | refused |
 | 4 | `pin_write` | drives an output pin, optional hold of at most 1 hour | `PinWriteReply` 28 | 15 | yes | refused |
 | 5 | `pin_read` | the level of a digital pin | `PinReadReply` 30 (adds `level`) | 2 | yes | read: allowed |
-| 6 | `pin_watch` | starts or stops `pin_changed` events for a pin | `PinWatchReply` 28 | 4 | yes | not named |
+| 6 | `pin_watch` | starts or stops `pin_changed` events for a pin | `PinWatchReply` 28 | 4 | yes | refused |
 | 7 | `analog_read` | millivolts of an analog input, 0 to 65535 | `AnalogReadReply` 32 | 2 | yes | read: allowed |
 | 8 | `pwm_write` | the ratio of a PWM output, 0 to 1000 per mille | `PwmWriteReply` 28 | 5 | yes | refused |
 | 9 | `setting_list` | four settings of a page, from the number after `last_number`; `next_number` 0 ends the list | `SettingListReply` 146 | 6 | no | read: allowed |
@@ -115,13 +115,13 @@ Sizes are the largest encoded size of the member's own message (every field at i
 | 12 | `settings_reset` | every setting to its default | `SettingsResetReply` 28 | 0 | yes | refused |
 | 13 | `health` | counters, crash record, faulty parts, battery | `HealthReply` 146 | 0 | no | read: allowed |
 | 14 | `log_read` | up to 3 log lines after a sequence number | `LogReadReply` 208 | 8 | no | read: allowed |
-| 15 | `log_level` | how much the device logs | `LogLevelReply` 28 | 2 | yes | not named |
+| 15 | `log_level` | how much the device logs | `LogLevelReply` 28 | 2 | yes | refused |
 | 16 | `restart` | restarts after at most 60 s; the reply comes first | `RestartReply` 28 | 10 | yes | refused |
 | 17 | `batch` | one to four steps; every step runs; a result for each | `BatchReply` 236 | 120 | not in itself | refused whole when a step writes |
 | 20 to 23 | reserved | update commands (7.7) | | | | refused (13.3) |
 | 30 | `unknown`, reply only | the device does not know the command, or does not allow it in a batch | `UnknownReply` 28 | | | |
 
-[checked: PR tpp/firmware/v1/device.proto:49-130, batch.proto:31-105; US 13.3; measured: R7 for every size.] "Not named" means 13.3 lists neither the member as a reader nor as a writer (Open 5).
+[checked: PR tpp/firmware/v1/device.proto:49-130, batch.proto:31-105; US 13.3; measured: R7 for every size.] `pin_setup`, `pin_watch` and `log_level` are refused over a radio because they count as writing (13.3).
 
 **Events** (`PublishEventRequest.event`, on the topic):
 
@@ -245,12 +245,12 @@ The numbers 20 to 23 are `reserved` in `ExecuteCommandRequest` and in `ExecuteCo
 
 ### Open
 
-1. **Numbers have no check.** `proto/README.md` line 66 says Link refuses a proto without a range for every number. It refuses a string, bytes or repeated without a bound; a number without a range is accepted, and counted wider [measured: R12]. Nothing else checks it. The README should say so, and the generator of part 5 (not written) should check it.
+1. **Numbers have no check.** `proto/README.md` line 66 says Link refuses a proto without a range for every number. It refuses a string, bytes or repeated without a bound; a number without a range is accepted, and counted wider [measured: R12]. Nothing else checks it. The README should say so, and the generator of part 14 (the plugin, written in the first build) checks it.
 2. **"Fits the 244 bytes of one Bluetooth packet" is not true for every message.** `proto/README.md` line 59 and `link.yaml` line 4 say so. A packet of 244 bytes holds a PUBLISH with 4 bytes of header, so 240 bytes of event fit. A REPLY has 6 bytes of header, so 238 bytes fit; a REQUEST with a deadline of 5000 ms has 8, so 236 [estimate: arithmetic on lk:docs/spec.md:1546-1566, with a unit of 244 bytes from the 247-byte packet of a Bluetooth LE link; not measured]. Only a batch of four `setting_read` at the limit reaches 239 or 240 in a reply; the next largest reply is 211 bytes with its wrapper. Link fragments a longer message, so nothing breaks; the second packet costs time. With Link's encryption a sealed packet adds 21 bytes, and at a unit of 244 the inner packet holds 223 [checked: lk:docs/spec.md:1570]. Whether `max_message` should be lower is for the owner.
-3. **The same fact in two places.** `DescribeReply` has no device id. A tool cannot tell two sensors apart by `describe` (part 8, Open b2).
+3. **The device id in `describe` (decided).** `DescribeReply` has no device id today, and a tool cannot tell two sensors apart. The decision: `describe` shows the device id, and `DescribeReply` gets the field (8, b2). The proto is changed in `proto/`, not by this file.
 4. **`BatchStep` and `BatchResult` do not reserve 20 to 23.** A later member could take them. Proposal: add `reserved 20 to 23;` to both.
-5. **13.3 does not name three members:** `pin_setup`, `pin_watch` and `log_level`. Proposal: refuse `pin_setup` over a radio (it changes what a pin does), allow `pin_watch` and `log_level` only with the switch. Part 13's owner decides.
-6. **Part 5's sketch is out of step with the real protos.** Its interval is `interval_ms` with a floor of 100 ms and a heartbeat of 60 s [checked: D part 5, "The parking sensor"]. The proto has `measure_interval_s` (1 to 3600) and `heartbeat_s` (10 to 86400) [checked: PK parking/v1/parking.proto:135-168]; the unit is forced by 7.4.
+5. **`pin_setup`, `pin_watch` and `log_level` (decided).** They count as writing: over a radio they are refused, with the rest, unless `dev_open_radio` is on (13.3).
+6. **Part 5's sketch is out of step with the real protos.** Its interval is `interval_ms` with a floor of 100 ms and a heartbeat of 60 s [checked: D part 5, "The parking sensor"]. The proto has `measure_interval_s` (1 to 3600) and `heartbeat_s` (10 to 86400) [checked: PK parking/v1/parking.proto:135-168]; the unit is forced by 7.4. The values of a battery product are those of the parking part (parking.md): 30 s, 900 s, 600 mm, 900 mm, 3 (8.4). The sketch of part 5 is an outline that is thrown away.
 
 ---
 
@@ -262,14 +262,14 @@ Three kinds of configuration, kept apart in three places, with three sets of rul
 
 1. **Fixed when building** (`firmware.yaml`: board, wiring, names, transports, safe values). It is in the image.
 2. **Set once per device** ("identity": device id, keys, calibration). It has its own storage area that neither an update nor a settings reset erases. It is written over a cable before the device is sealed and is read-only after. Keys never go over Link. A damaged identity puts the device in **Safe**, and the device says so. A damaged calibration gives **defaults and a fault flag**. Fuses are never burned, so identity is readable by anyone who holds the board.
-3. **Changed over Link** ("settings"): **one flat message `Settings`** in the product's proto, scalars only, each with a range. The general commands `setting_list`, `setting_read`, `setting_write` and `settings_reset` name a setting by its field number, so a tool that knows only the standard service can change any product's settings. Generated glue checks the range, stores the message (a version and a CRC around the encoded bytes) and calls the application's `settings_changed()`. A setting that is damaged, or out of range after an update, takes **its default**. Settings are **kept across an update** and **written only on change**.
+3. **Changed over Link** ("settings"): **one flat message `Settings`** in the product's proto, scalars only, each with a range. The general commands `setting_list`, `setting_read`, `setting_write` and `settings_reset` name a setting by its field number, so a tool that knows only the standard service can change any product's settings. Generated glue checks the range, asks the application's `settings_allowed(next)` when it has one, stores the message (a version and a CRC around the encoded bytes) and then calls the application's `settings_changed()`. A setting that is damaged, or out of range after an update, takes **its default**. Settings are **kept across an update** and **written only on change**.
 4. **Over a radio a settings write is refused** until Link has encryption, unless the development switch is on (13.3). For the parking sensor that means the interval is not changed over Bluetooth (8.4).
 
 ### 8.1 Three kinds in one table
 
 | | **1. Fixed when building** | **2. Identity** (once per device) | **3. Settings** (over Link) |
 |---|---|---|---|
-| **what is in it** | board, wiring (pins, part names), transports, safe values, build switches (`dev_open_radio`, `libraries`); the defaults of settings and of calibration [proposal, 8.2] | device id; keys; calibration | the message `Settings`: scalars, each with a range and a default. Parking: 5 fields |
+| **what is in it** | board, wiring (pins, part names), transports, safe values, build switches (`dev_open_radio`, `libraries`); the defaults of settings and of calibration (8.2) | device id; keys; calibration | the message `Settings`: scalars, each with a range and a default. Parking: 5 fields |
 | **where it is stored** | in the image: the app partitions on ESP-IDF and arduino-esp32, the image slot on the Pico. Never in the store | its own area, apart from the store and from the app slots. ESP-IDF: the NVS partition `ident`. Arduino: the same partition when the sketch's partition table has it. Pico: not designed | ESP-IDF and arduino-esp32: NVS, partition `nvs`, namespace `tpp`, one key. Pico: the Pico store, one key (pico-store.md) |
 | **who may change it, and how** | the owner, by editing `firmware.yaml` and building. It arrives by an update or by a cable. Nobody over Link | whoever holds a cable, before sealing, with a tool of ours (not written). After that no Link command and no firmware function writes it. Keys are never read or written over Link | any host over Link with `setting_write` by field number, if the transport allows (cable, memory: yes; radio: refused until Link has encryption, unless `dev_open_radio`). The application, through the glue |
 | **when it is damaged** | it cannot be damaged apart from the image. A damaged image fails the image check (part 12) and the boot loader goes back to the other slot | **identity** (id, keys): **Safe**, and the device says so. **Calibration**: defaults and a fault flag | the record fails its CRC or has an unknown version: every field takes its default. A field out of range, or of the wrong type: that field takes its default |
@@ -286,7 +286,7 @@ Three kinds of configuration, kept apart in three places, with three sets of rul
 - **An update replaces them** with the image. A new wiring needs a new image.
 - **A reset changes none.**
 
-**Proposal (Open b3): the defaults live here.** The comments of `parking.proto` give each default ("Default 2") for a person. A generator cannot read a comment. So `firmware.yaml` gets a block `settings:` (field name, default) and a block `calibration:`, and the build checks that every field has a default and that the default is in the range. The default is the value of a device that nobody has written to.
+**The defaults live here (decided).** The comments of `parking.proto` give each default for a person. A generator cannot read a comment. So `firmware.yaml` has a block `settings:` (field name, default) and a block `calibration:`. The build (`fw check`, part 15) checks that every field has a default and that the default is in the range of the proto. The comment of the proto repeats the default for people, and the build checks that the two agree where it can. The default is the value of a device that nobody has written to.
 
 ### 8.3 Identity
 
@@ -294,7 +294,7 @@ Three kinds of configuration, kept apart in three places, with three sets of rul
 
 **Why two records.** The answers to damage differ (below), and a bad calibration must not make the device id unreadable.
 
-**Read-only by construction.** Part 2's hw table has `tpp_hw_store_get`, `put` and `erase` [checked: D part 2, storage rows]. A store function can write, so identity does not live in the store. It gets **one** hw function, `tpp_hw_ident_get(key, buffer, *len)`, with no put and no erase [proposal: part 2's table does not have it; Open b6]. No code of the firmware can write identity, because no function exists for it.
+**Read-only by construction.** Part 2's hw table has `tpp_hw_store_get`, `put` and `erase` [checked: D part 2, storage rows]. A store function can write, so identity does not live in the store. It gets **one** hw function, `tpp_hw_ident_get(key, buffer, *len)`, with no put and no erase (decided; part 2's table gets this row). No code of the firmware can write identity, because no function exists for it.
 
 **Written over a cable, then sealed.** A tool of ours (not written) builds the image of the area from a file and writes it with the framework's flash tool: on ESP-IDF to the offset of the partition `ident`, on the Pico with picotool to its sector [assumed: the tool names for ESP-IDF were not read; picotool is on this computer]. A device is **sealed** when both records read back with a good CRC. A device is not sealed again by software.
 
@@ -309,9 +309,9 @@ Three kinds of configuration, kept apart in three places, with three sets of rul
 | nothing repairs it in the field | | A restart, an update and `settings_reset` do not write identity. After `safe_retry` the device tries Boot again and Check fails again. Only a cable repairs it |
 | **calibration damaged** | the same list, for the calibration record | the part runs with the **default** calibration of `firmware.yaml` (8.2), and a **fault flag** is raised: the part's name is in `health.faulty_parts` and one `fault` event of kind `STORE` names the part. The device goes on [proposal; the proto has no dedicated flag: Open b8] |
 
-**What is not read over Link today.** `DescribeReply` has no device id (Open b2). Calibration is read by a method of the product, if it wants one. Nothing here designs it.
+**The device id is shown by `describe`** (decided; the proto gets the field, b2). Calibration is read by a method of the product, if it wants one. Nothing here designs it.
 
-**A board for development has no identity.** Proposal (Open b7): a switch `dev_identity` in `firmware.yaml`, beside `dev_open_radio`. The device id is then the chip's own unique id, there are no keys, calibration takes its defaults, the build prints a warning and `describe` says so. Without it a bench board would stay in Safe.
+**A board for development has no identity.** The development switch `dev_identity` in `firmware.yaml` (beside `dev_open_radio`) is decided. The device id is then the chip's own unique id, there are no keys, calibration takes its defaults, the build prints a warning and `describe` says so. Without it a bench board would stay in Safe.
 
 ### 8.4 Settings
 
@@ -335,15 +335,15 @@ Rules for the proto of a product:
 - A number is **never reused**, and its type is never changed. A removed field is `reserved`. kiln's breaking-change check (`--against`) is the tool [checked: kiln --help; that it flags a changed type of a `Settings` field was not run].
 - The largest encoding of `Settings` must be at most **234 bytes**: the Pico store holds a value of 240 bytes [checked: PS, Decision 4] and the record adds 6 (below). The glue refuses a larger one at build [decision; the glue is not written].
 
-Nothing checks these rules today. kiln does not reach `Settings` (7.4), and Link does not carry it. The checks are a job of the generator of part 5 (Open b1).
+Nothing checks these rules today. kiln does not reach `Settings` (7.4), and Link does not carry it. The checks are a job of the generator of part 14 (Open b1).
 
 #### The parking sensor's settings
 
-[checked: PK parking/v1/parking.proto:135-168.] All five are `int32`, so each travels as `signed_value`. The shipped defaults are those of the comments.
+[checked: PK parking/v1/parking.proto:135-168.] All five are `int32`, so each travels as `signed_value`. The shipped defaults are those of a battery product: measure interval 30 s, heartbeat 900 s, occupied below 600 mm, free above 900 mm, confirm count 3. The comment of `parking.proto` today says 2 s for the interval; it must be changed to 30 (the parking proto is not edited here).
 
 | # | field | range | default |
 |---|---|---|---|
-| 1 | `measure_interval_s` | 1 to 3600 | 2 |
+| 1 | `measure_interval_s` | 1 to 3600 | 30 |
 | 2 | `heartbeat_s` | 10 to 86400 | 900 |
 | 3 | `occupied_below_mm` | 50 to 4000 | 600 |
 | 4 | `free_above_mm` | 100 to 4000 | 900; must be larger than `occupied_below_mm` |
@@ -360,7 +360,7 @@ It lists, reads and writes any setting by number. It sees numbers and values, no
 | the number is not in `Settings` | NOT_FOUND (5) |
 | the member of the value does not match the type of the field | INVALID_ARGUMENT (3) |
 | the value is outside the range | OUT_OF_RANGE (11) |
-| the application refuses (below) | FAILED_PRECONDITION (9), with a `text` [proposal] |
+| `settings_allowed` says no (below) | FAILED_PRECONDITION (9), with a `text` [proposal: the status; the refusal is decided] |
 | the write arrives over a radio | no reply message: the call ends with PERMISSION_DENIED (7) [checked: US 13.3] |
 
 #### The write path (generated glue; nothing is written)
@@ -368,14 +368,14 @@ It lists, reads and writes any setting by number. It sees numbers and values, no
 1. The radio rule of 13.3 first. A write over a radio is refused whole, in a batch too.
 2. The number must be in `Settings`. The member must match the type. The value must be in the range.
 3. A value equal to the current one: reply OK, **no callback, no write**. Settings are written only on change.
-4. The glue builds the new `Settings` and calls **`settings_changed(const Settings&)`**. The application may refuse (Open b4); if it does, nothing is stored. The parking sensor needs this: `free_above_mm` must be larger than `occupied_below_mm`, and a range cannot say that [checked: PK parking.proto:155].
-5. The glue stores the message (next two blocks), then replies OK, then sends `setting_changed` (best effort, 7.6).
+4. The glue builds the new `Settings`. If the application has a function **`settings_allowed(const Settings& next)`**, the glue calls it, and a "no" refuses the write: nothing is kept and the reply is FAILED_PRECONDITION. The parking sensor has one: `free_above_mm` must be larger than `occupied_below_mm`, and a range cannot say that [checked: PK parking.proto:155]. An application with no such function accepts every combination that is in range.
+5. The glue keeps the new message (next two blocks), replies OK, calls **`settings_changed(const Settings&)`**, which runs after the write is stored (the glue's own copy is the new one from this point; the flash write may follow within a minute, below), and sends `setting_changed` (best effort, 7.6).
 
 At start the glue loads the record, checks every field, and calls `settings_changed()` once, so the application starts with checked values. The application may also change a setting through the glue; the checks and the event are the same (`SettingChangedEvent` says "by a host or by the device itself" [checked: PR tpp/firmware/v1/events.proto]). Its call names are not designed.
 
 #### How it is stored
 
-One record, in **one store key** (key 1) [decision; PS asks that part 8 fits 8 keys of 240 bytes, and the proposal there is one key]:
+One record, in **one store key** (key 1) [decision; the Pico store has 8 keys of 240 bytes (pico-store.md)]:
 
 | bytes | what |
 |---|---|
@@ -388,7 +388,7 @@ The store has a CRC of its own (the Pico's record has one; NVS has one for each 
 
 **Only the fields that a writer set are in the message.** A field nobody set is absent, and its value is the default of the **running** image. So a default changed by an update reaches every device that never wrote that field. A field that was written keeps its value, even when it equals the old default. `settings_reset` is then **one erase of the key**, followed by one `settings_changed()` call.
 
-**One flash write a minute at most** [decision; estimate]. The store does not write an equal value (PS "Put", point 2). A change that arrives less than a minute after the last write is applied at once, and written when the minute ends (the latest value wins), or before a restart or a deep sleep, whichever comes first. PS shows why: a write once a minute lasts about 5 years of sector wear on the Pico, once in 10 seconds under 1 year, and a flash write stops the processor for up to about 0.5 s [checked: PS "Wear", "What stops, and for how long"; the numbers there are estimates from a summary of a datasheet]. A host cannot wear the flash out faster. **What it costs:** a power cut inside that minute loses the last change, and the reply OK of `setting_write` means "applied", not "stored".
+**One flash write a minute at most** [assumed]. The store does not write an equal value (PS "Put", point 2). A change that arrives less than a minute after the last write is applied at once, and written when the minute ends (the latest value wins), or before a restart or a deep sleep, whichever comes first. PS shows why: a write once a minute lasts about 5 years of sector wear on the Pico, once in 10 seconds under 1 year, and a flash write stops the processor for up to about 0.5 s [checked: PS "Wear", "What stops, and for how long"; the numbers there are estimates from a summary of a datasheet]. A host cannot wear the flash out faster. **What it costs:** a power cut inside that minute loses the last change, and the reply OK of `setting_write` means "applied", not "stored".
 
 #### When it is damaged
 
@@ -398,7 +398,7 @@ The store has a CRC of its own (the Pico's record has one; NVS has one for each 
 | the CRC is wrong, the version is unknown, the length is wrong, or the bytes do not decode | the record cannot be trusted at all, so **each field takes its own default**. One `fault` event of kind `STORE` and one count in `health.store_failures`. The next write replaces the bad record |
 | a field is out of range after an update (the range was narrowed) or has the wrong wire type | **that field takes its default.** The other fields keep their values. One log line at level warn for each field |
 | a field number that `Settings` no longer has | ignored; dropped at the next write |
-| the application refuses the loaded values at start (the cross-field rule) | every field takes its default |
+| `settings_allowed` refuses the loaded values at start (the cross-field rule) | every field takes its default |
 
 The glue writes the clean message back **at most once a boot**, and only if it differs [decision]. A flash that fails every time would otherwise wear itself.
 
@@ -413,15 +413,15 @@ The glue writes the clean message back **at most once a boot**, and only if it d
 - over Bluetooth only with `dev_open_radio` on, and then **anyone in range** can change it, with the one-write-a-minute limit as the only brake on the flash;
 - over Bluetooth once Link has encryption.
 
-So a sealed, installed sensor measures at the interval it left the bench with: the default (2 s in `parking.proto`), or what was written over the cable. That default is the shipped value for the whole life of the device. It must come from the battery budget of the product (the power work), not from a development guess (Open b9). A change of the default by an update reaches only devices that never wrote the field.
+So a sealed, installed sensor measures at the interval it left the bench with: the default (30 s, 8.4), or what was written over the cable. That default is the shipped value for the whole life of the device, so it comes from the battery budget of the product (part 10), not from a development guess. A change of the default by an update reaches only devices that never wrote the field. The interval is a setting and nothing else: it is written with the general command `setting_write`, and the standard table has no method for it (no `SetInterval`). Over Bluetooth that write is refused until Link has encryption, unless `dev_open_radio` is on; whether a sealed sensor should be reachable only by cable for its interval is an owner decision.
 
 ### 8.5 Where each lives
 
 | | ESP-IDF | Arduino (arduino-esp32) | Arduino (arduino-pico) and the Pico SDK with FreeRTOS |
 |---|---|---|---|
 | **1. Fixed when building** | in the app partitions `ota_0` and `ota_1` | the same | the image slot (part 12) |
-| **2. Identity** | **NVS partition `ident`**, read-only: `nvs_flash_init_partition("ident")`, then `nvs_open_from_partition("ident", "id", NVS_READONLY, ...)`. A partition flagged read-only in the partition table can be 4 KiB, not the usual 12 KiB minimum [checked: IDF NVS, through a summarising tool] | `Preferences::begin("id", true, "ident")` when the sketch's partition table has `ident` [checked: ARD: `begin(name, readOnly, partition_label)`]. Without it, namespace `id` in `nvs`: weaker, see below | **not designed.** Proposal: one 4096-byte sector below the store, written by picotool, read through the flash mapping; the build checks that the image ends below it |
-| **3. Settings** | **NVS partition `nvs`, namespace `tpp`**, key `k1` (store key 1) | `Preferences`, namespace `tpp` in `nvs`, key `k1` | **the Pico store**: key 1 of up to 8, value at most 240 bytes, in the last 16 kB of flash [checked: PS Decision 1-4]. arduino-pico's EEPROM is not power-safe, so the store is ours [assumed in D part 2] |
+| **2. Identity** | **NVS partition `ident`**, read-only: `nvs_flash_init_partition("ident")`, then `nvs_open_from_partition("ident", "id", NVS_READONLY, ...)`. A partition flagged read-only in the partition table can be 4 KiB, not the usual 12 KiB minimum [checked: IDF NVS, through a summarising tool] | `Preferences::begin("id", true, "ident")` when the sketch's partition table has `ident` [checked: ARD: `begin(name, readOnly, partition_label)`]. Without it, namespace `id` in `nvs`: weaker, see below | **one 4096-byte sector, the area `identity` of the board's flash map** (`0x3F8000` to `0x3F9000` on the Pico 2 W, just below the store; part 15), written by picotool and read through the flash mapping. `fw check` refuses an overlap of areas |
+| **3. Settings** | **NVS partition `nvs`, namespace `tpp`**, key `k1` (store key 1) | `Preferences`, namespace `tpp` in `nvs`, key `k1` | **the Pico store**: key 1 of up to 8, value at most 240 bytes, four sectors ending at `0x3FD000` on the Pico 2 W, below BTstack's bank [checked: PS Decision 1-4]. arduino-pico's EEPROM is not power-safe, so the store is ours [assumed in D part 2] |
 | what erases it by accident | the recovery of NVS: `nvs_flash_erase()` erases the whole partition [checked: IDF NVS]. Settings and counters go; identity does not | the same. In the weaker layout the NVS recovery and the Arduino IDE's erase-all-flash option take identity too [assumed: the option's name and effect from memory] | the store's first-use erase of its 4 sectors (PS "Mount"); identity is outside them |
 
 NVS keys and namespaces have at most 15 characters, and a power cut at any point loses only the pair that was being written [checked: IDF NVS]. The hw implementation turns the store's number key into the text `k<number>` [decision]. A blob of 240 bytes is far below NVS's limit (the lower of 508,000 bytes and 97.6% of the partition less 4,000) [checked: IDF NVS].
@@ -432,12 +432,12 @@ NVS keys and namespaces have at most 15 characters, and a power cut at any point
 
 ### 8.6 What is not designed
 
-- The tool that writes identity, the sealing step, and `tpp_hw_ident_get` in part 2's table.
-- The Pico's identity sector (address, the check at link time), and everything of Zephyr: its settings or NVS subsystem, a devicetree partition.
-- The generator (`protoc-gen-firmware`): the glue, the checks of 8.4, the reader of `firmware.yaml`, the blocks `settings:` and `calibration:`.
+- The tool that writes identity and the sealing step.
+- The check at link time that the Pico image ends below the identity sector, and everything of Zephyr: its settings or NVS subsystem, a devicetree partition.
+- The generator (`protoc-gen-firmware`, part 14): the glue, the checks of 8.4, the reader of `firmware.yaml`, the blocks `settings:` and `calibration:`. It belongs to the first build.
 - The application's names for reading and writing a setting.
 - The shape of calibration beyond "the same rules as `Settings`", and how a product reads it.
-- A device id over Link (Open b2).
+- The proto field of the device id (decided, b2): `proto/` must be changed.
 - **State that is not configuration:** the owner flag of the claim, bonding keys, the Wi-Fi password, the crash count, the last crash, the start count [checked: US 13.5; SF; D part 4]. They are written by the device itself. They are none of the three kinds. Which of them goes in the store, which in the stack's own storage, and the numbers of their keys belong to parts 4, 11 and 13. The sum of keys is not made: the Pico store has 8 (Open b10).
 - A framework with no store (an Arduino API-only core): store functions answer UNSUPPORTED [checked: D part 2]. Settings would live in RAM and be lost at restart; identity is not possible. Such a build is for development.
 - NVS wear under many writes: not computed.
@@ -456,17 +456,22 @@ NVS keys and namespaces have at most 15 characters, and a power cut at any point
 - **A dump cannot show a key.** `setting_list` walks the settings. If identity were beside them in one key space, one bug in the glue would put a key in a reply. Link has no encryption today (13.1).
 - **The cost:** three paths in the hw layer (store, identity, image), one more partition on ESP-IDF, one more sector on the Pico.
 
+### Decided since the first draft
+
+- **b2. The device id.** `describe` shows it. `DescribeReply` gets `string device_id = 11`, at most 24 bytes; the reply grows by at most 26 bytes (152 to 178), under the 240 limit, and it is not a batch step. The change is made in `proto/`, not in this file.
+- **b3. The defaults** live in `firmware.yaml` (8.2).
+- **b4. The cross-field refusal** is the application's `settings_allowed(next)`; `settings_changed()` runs after the write is stored (8.4).
+- **b5. One flash write a minute** [assumed]. `setting_write` answers OK when the value is applied, not when it is in flash (8.4).
+- **b6. `tpp_hw_ident_get`** is in part 2's hw table, without a write function (8.3).
+- **b7. `dev_identity`** is a development switch (8.3).
+- **b9. The shipped default of `measure_interval_s`** is 30 s, with the other parking defaults (8.4). The interval is a setting; it has no method of its own (8.4).
+- **b11 (Pico part). The Pico identity sector** is an area of the flash map: `0x3F8000` to `0x3F9000` (8.5, part 15).
+
 ### Open
 
-- **b1. Nothing checks `Settings`.** Not kiln (7.4), not Link. The generator of part 5 (not written) must check: the message is flat; the four types; a range for each number; a default for each field (8.2); a range that includes 0 means `optional`; the largest encoding is at most 234 bytes; no key in a `bytes` setting.
-- **b2. A device id over Link.** `DescribeReply` has no field for it. Proposal: `string device_id = 11`, at most 24 bytes. The reply grows by at most 26 bytes (152 to 178), under the 240 limit, and it is not a batch step. Not edited here: the proto is not part 8's.
-- **b3. Where the defaults live.** Proposal: `settings:` and `calibration:` blocks in `firmware.yaml` (8.2).
-- **b4. `settings_changed()` returns a status.** Proposal, so the application can refuse a cross-field rule (8.4). The brief says only that the glue calls it.
-- **b5. One flash write a minute.** The number is an estimate from PS's wear table. Whether the glue may delay the reply until the write is done, as the alternative, was not decided.
-- **b6. `tpp_hw_ident_get`** is a new function in part 2's table. The lead must put it there or reject it.
-- **b7. `dev_identity`** (8.3) is a proposal.
+- **b1. Nothing checks `Settings`.** Not kiln (7.4), not Link. The generator of part 14 (the plugin, in the first build) must check: the message is flat; the four types; a range for each number; a default for each field (8.2); a range that includes 0 means `optional`; the largest encoding is at most 234 bytes; no key in a `bytes` setting.
 - **b8. The fault flag of a damaged calibration.** The proto has no dedicated flag. Proposal: `health.faulty_parts` and a `fault` event of kind `STORE`.
-- **b9. The shipped default of `measure_interval_s`.** The comment says 2 s. Over a radio nobody can change it (8.4), so the battery estimate must set it. Not checked here.
 - **b10. The keys of the store.** Settings take one. The crash count, the last crash, the start count and the owner flag take more. The Pico has 8. A list of keys is not made.
-- **b11. The Pico identity sector** and Zephyr (8.6).
+- **b11 (Zephyr part).** Everything of Zephyr: its settings or NVS subsystem, a devicetree partition (8.6).
 - **b12. Where the owner flag, bonding keys and Wi-Fi password go** (8.6). They are state, not one of the three kinds.
+- **The owner's decision on the interval over Bluetooth** (8.4): a sealed sensor changes its interval only by cable, with `dev_open_radio`, or when Link has encryption.

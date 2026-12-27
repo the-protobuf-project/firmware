@@ -4,13 +4,13 @@
 
 using namespace tpp_fw_test;
 
-// (4) A new interval arrives as setting_write number 1 of the standard service, and the alarm then runs at it: before, 2 s apart; after, 5 s apart.
+// (4) A new interval arrives as setting_write number 1 of the standard service, and the alarm then runs at it: before, 30 s apart; after, 5 s apart.
 TEST(Parking, NewIntervalTakesEffect) {
   Rig r;
   ASSERT_TRUE(Settled(r));
-  const std::vector<std::uint64_t> before = ReadTimes(r, 4500);
+  const std::vector<std::uint64_t> before = ReadTimes(r, 65000);  // readings at 121000 and 151000
   ASSERT_EQ(before.size(), 2u);
-  EXPECT_EQ(before[1] - before[0], 2000u);
+  EXPECT_EQ(before[1] - before[0], kPeriod);
   const Setting write = WriteSetting(r, 1, 5);
   ASSERT_TRUE(write.answered);
   EXPECT_EQ(write.code, google_rpc_Code_OK);
@@ -31,7 +31,7 @@ TEST(Parking, SettingOutOfRangeIsRefusedAndNothingChanges) {
   Rig r;
   ASSERT_TRUE(Settled(r));
   struct Row { std::int32_t number, min, max, def; };
-  const Row rows[] = {{1, 1, 3600, 2}, {2, 10, 86400, 900}, {3, 50, 4000, 600}, {4, 100, 4000, 900}, {5, 1, 10, 3}};
+  const Row rows[] = {{1, 1, 3600, 30}, {2, 10, 86400, 900}, {3, 50, 4000, 600}, {4, 100, 4000, 900}, {5, 1, 10, 3}};
   for (const Row& row : rows) {
     for (const std::int32_t bad : {row.min - 1, row.max + 1, -5}) {
       const Setting w = WriteSetting(r, row.number, bad);
@@ -43,10 +43,10 @@ TEST(Parking, SettingOutOfRangeIsRefusedAndNothingChanges) {
       EXPECT_EQ(back.value, row.def);  // as it was
     }
   }
-  const std::vector<std::uint64_t> times = ReadTimes(r, 6500);  // the alarm still runs every 2 s, as before the refused writes
+  const std::vector<std::uint64_t> times = ReadTimes(r, 95000);  // the alarm still runs every 30 s, as before the refused writes
   ASSERT_EQ(times.size(), 3u);
-  EXPECT_EQ(times[1] - times[0], 2000u);
-  EXPECT_EQ(times[2] - times[1], 2000u);
+  EXPECT_EQ(times[1] - times[0], kPeriod);
+  EXPECT_EQ(times[2] - times[1], kPeriod);
   r.RunTo(kHeartbeat);  // and the heartbeat is still 900 s after the last report (the refused heartbeat_s of 9 changed nothing)
   ASSERT_EQ(r.host.report_count, 3u);
   EXPECT_EQ(Report(r, 2).reason, pv::kReasonHeartbeat);
@@ -66,7 +66,7 @@ TEST(Parking, SettingThatBreaksTheOrderIsRefused) {
   EXPECT_EQ(WriteSetting(r, 99, 1).code, google_rpc_Code_NOT_FOUND);
   EXPECT_EQ(ReadSetting(r, 99).code, google_rpc_Code_NOT_FOUND);
   EXPECT_EQ(WriteSetting(r, 1, 7, tpp_firmware_v1_SettingValue_flag_tag).code, google_rpc_Code_INVALID_ARGUMENT);  // not the member of an int32
-  EXPECT_EQ(ReadSetting(r, 1).value, 2);
+  EXPECT_EQ(ReadSetting(r, 1).value, 30);
   EXPECT_EQ(ReadSetting(r, 2).value, 900);
   EXPECT_EQ(ReadSetting(r, 5).value, 3);
 }

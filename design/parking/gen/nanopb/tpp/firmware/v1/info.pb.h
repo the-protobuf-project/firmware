@@ -18,6 +18,7 @@ typedef struct _tpp_firmware_v1_DescribeCommand {
     char dummy_field;
 } tpp_firmware_v1_DescribeCommand;
 
+typedef PB_BYTES_ARRAY_T(16) tpp_firmware_v1_DescribeReply_device_id_t;
 /* The result of describe. */
 typedef struct _tpp_firmware_v1_DescribeReply {
     /* How the command ended, as Link tells it: google.rpc.Code, 0 to 16. */
@@ -41,6 +42,9 @@ typedef struct _tpp_firmware_v1_DescribeReply {
     /* How long the device has run since it started, at most 10 years. */
     bool has_uptime;
     google_protobuf_Duration uptime;
+    /* The identity of this device, at most 16 bytes. It is set once for each device. It is empty
+ when the device has no identity. */
+    tpp_firmware_v1_DescribeReply_device_id_t device_id;
 } tpp_firmware_v1_DescribeReply;
 
 /* The commands that a device handles. One flag for each member of the command oneof,
@@ -117,13 +121,13 @@ extern "C" {
 
 /* Initializer values for message structs */
 #define tpp_firmware_v1_DescribeCommand_init_default {0}
-#define tpp_firmware_v1_DescribeReply_init_default {_google_rpc_Code_MIN, "", "", "", "", "", "", _tpp_firmware_v1_ResetReason_MIN, _tpp_firmware_v1_LifeState_MIN, false, google_protobuf_Duration_init_default}
+#define tpp_firmware_v1_DescribeReply_init_default {_google_rpc_Code_MIN, "", "", "", "", "", "", _tpp_firmware_v1_ResetReason_MIN, _tpp_firmware_v1_LifeState_MIN, false, google_protobuf_Duration_init_default, {0, {0}}}
 #define tpp_firmware_v1_SupportedCommands_init_default {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define tpp_firmware_v1_SupportedCommand_init_default {0}
 #define tpp_firmware_v1_SupportedReply_init_default {_google_rpc_Code_MIN, "", false, tpp_firmware_v1_SupportedCommands_init_default}
 #define tpp_firmware_v1_UnknownReply_init_default {_google_rpc_Code_MIN, ""}
 #define tpp_firmware_v1_DescribeCommand_init_zero {0}
-#define tpp_firmware_v1_DescribeReply_init_zero  {_google_rpc_Code_MIN, "", "", "", "", "", "", _tpp_firmware_v1_ResetReason_MIN, _tpp_firmware_v1_LifeState_MIN, false, google_protobuf_Duration_init_zero}
+#define tpp_firmware_v1_DescribeReply_init_zero  {_google_rpc_Code_MIN, "", "", "", "", "", "", _tpp_firmware_v1_ResetReason_MIN, _tpp_firmware_v1_LifeState_MIN, false, google_protobuf_Duration_init_zero, {0, {0}}}
 #define tpp_firmware_v1_SupportedCommands_init_zero {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define tpp_firmware_v1_SupportedCommand_init_zero {0}
 #define tpp_firmware_v1_SupportedReply_init_zero {_google_rpc_Code_MIN, "", false, tpp_firmware_v1_SupportedCommands_init_zero}
@@ -140,6 +144,7 @@ extern "C" {
 #define tpp_firmware_v1_DescribeReply_reset_reason_tag 8
 #define tpp_firmware_v1_DescribeReply_life_state_tag 9
 #define tpp_firmware_v1_DescribeReply_uptime_tag 10
+#define tpp_firmware_v1_DescribeReply_device_id_tag 11
 #define tpp_firmware_v1_SupportedCommands_describe_tag 1
 #define tpp_firmware_v1_SupportedCommands_supported_tag 2
 #define tpp_firmware_v1_SupportedCommands_pin_setup_tag 3
@@ -179,7 +184,8 @@ X(a, STATIC,   SINGULAR, STRING,   build,             6) \
 X(a, STATIC,   SINGULAR, STRING,   firmware_version,   7) \
 X(a, STATIC,   SINGULAR, UENUM,    reset_reason,      8) \
 X(a, STATIC,   SINGULAR, UENUM,    life_state,        9) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  uptime,           10)
+X(a, STATIC,   OPTIONAL, MESSAGE,  uptime,           10) \
+X(a, STATIC,   SINGULAR, BYTES,    device_id,        11)
 #define tpp_firmware_v1_DescribeReply_CALLBACK NULL
 #define tpp_firmware_v1_DescribeReply_DEFAULT NULL
 #define tpp_firmware_v1_DescribeReply_uptime_MSGTYPE google_protobuf_Duration
@@ -242,7 +248,7 @@ extern const pb_msgdesc_t tpp_firmware_v1_UnknownReply_msg;
 /* Maximum encoded size of messages (where known) */
 #define TPP_FIRMWARE_V1_TPP_FIRMWARE_V1_INFO_PB_H_MAX_SIZE tpp_firmware_v1_DescribeReply_size
 #define tpp_firmware_v1_DescribeCommand_size     0
-#define tpp_firmware_v1_DescribeReply_size       162
+#define tpp_firmware_v1_DescribeReply_size       180
 #define tpp_firmware_v1_SupportedCommand_size    0
 #define tpp_firmware_v1_SupportedCommands_size   36
 #define tpp_firmware_v1_SupportedReply_size      66

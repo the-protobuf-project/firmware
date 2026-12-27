@@ -12,17 +12,17 @@ TEST(Parking, ChangeIsReportedOnce) {
   EXPECT_EQ(Report(r, 1).sequence, 2);
   EXPECT_EQ(Report(r, 1).bay.upper.state, pv::kStateFree);
   EXPECT_EQ(Report(r, 1).bay.lower.state, pv::kStateFree);
-  r.app.parts.upper.hold(300);  // a vehicle arrives at the upper level: readings at 9000, 11000, 13000
-  r.RunTo(12999);
+  r.app.parts.upper.hold(300);  // a vehicle arrives at the upper level: readings at 121000, 151000, 181000
+  r.RunTo(180999);
   EXPECT_EQ(r.host.report_count, 2u);  // two readings of three: nothing yet
-  r.RunTo(13000);
+  r.RunTo(181000);
   ASSERT_EQ(r.host.report_count, 3u);
   EXPECT_EQ(Report(r, 2).reason, pv::kReasonChange);
   EXPECT_EQ(Report(r, 2).sequence, 3);
   EXPECT_EQ(Report(r, 2).bay.upper.state, pv::kStateOccupied);
   EXPECT_EQ(Report(r, 2).bay.upper.distance_mm, 300);
   EXPECT_EQ(Report(r, 2).bay.lower.state, pv::kStateFree);
-  r.RunTo(300000);  // 150 more readings of the same state
+  r.RunTo(901000);  // 24 more readings of the same state, before the heartbeat (1081000)
   EXPECT_EQ(r.host.report_count, 3u);
 }
 
@@ -32,9 +32,9 @@ TEST(Parking, NothingIsReportedWithoutAChange) {
   ASSERT_TRUE(Settled(r));
   EXPECT_EQ(r.app.parts.upper.reads(), 3u);
   Script(r.app.parts.upper, {1400, 1300, 950}, 1200);
-  r.RunTo(207500);  // 100 more readings, far inside the 900 s of the heartbeat
-  EXPECT_EQ(r.app.parts.upper.reads(), 103u);
-  EXPECT_EQ(r.app.parts.lower.reads(), 103u);
+  r.RunTo(kSettled + 25 * kPeriod);  // 25 more readings, inside the 900 s of the heartbeat (the 30th reading would be at it)
+  EXPECT_EQ(r.app.parts.upper.reads(), 28u);
+  EXPECT_EQ(r.app.parts.lower.reads(), 28u);
   EXPECT_EQ(r.host.report_count, 2u);
 }
 
@@ -49,7 +49,7 @@ TEST(Parking, HeartbeatFires) {
   EXPECT_EQ(Report(r, 2).reason, pv::kReasonHeartbeat);
   EXPECT_EQ(Report(r, 2).sequence, 3);
   EXPECT_EQ(Report(r, 2).bay.upper.state, pv::kStateFree);
-  EXPECT_EQ(Report(r, 2).bay.upper.state_age.seconds, 900);  // free since 7000
+  EXPECT_EQ(Report(r, 2).bay.upper.state_age.seconds, 900);  // free since 91000
   r.RunTo(kHeartbeat + 899999);
   EXPECT_EQ(r.host.report_count, 3u);
   r.RunTo(kHeartbeat + 900000);
@@ -58,20 +58,20 @@ TEST(Parking, HeartbeatFires) {
   EXPECT_EQ(Report(r, 3).sequence, 4);
 }
 
-// (3b) The heartbeat counts from the last report of any reason: a change at 505000 moves it to 1405000.
+// (3b) The heartbeat counts from the last report of any reason: a change at 511000 moves it to 1411000.
 TEST(Parking, HeartbeatCountsFromTheLastReport) {
   Rig r;
   ASSERT_TRUE(Settled(r));
-  r.RunTo(499000);
-  r.app.parts.lower.hold(200);  // readings at 501000, 503000, 505000
-  r.RunTo(505000);
+  r.RunTo(450000);
+  r.app.parts.lower.hold(200);  // readings at 451000, 481000, 511000
+  r.RunTo(511000);
   ASSERT_EQ(r.host.report_count, 3u);
   EXPECT_EQ(Report(r, 2).reason, pv::kReasonChange);
   r.RunTo(kHeartbeat + 1000);  // the first heartbeat time has passed: nothing
   EXPECT_EQ(r.host.report_count, 3u);
-  r.RunTo(1404999);
+  r.RunTo(1410999);
   EXPECT_EQ(r.host.report_count, 3u);
-  r.RunTo(1405000);
+  r.RunTo(1411000);
   ASSERT_EQ(r.host.report_count, 4u);
   EXPECT_EQ(Report(r, 3).reason, pv::kReasonHeartbeat);
   EXPECT_EQ(Report(r, 3).bay.lower.state, pv::kStateOccupied);
@@ -93,8 +93,26 @@ TEST(Parking, StartReportGoesOutOnceWhenTheLinkOpens) {
   EXPECT_EQ(Report(r, 0).bay.upper.distance_mm, 0);
   EXPECT_EQ(r.app.parts.upper.starts(), 1u);  // the runner started both parts
   EXPECT_EQ(r.app.parts.lower.starts(), 1u);
-  r.RunTo(2500);  // before the first reading
+  r.RunTo(30500);  // before the first reading (at 31000)
   EXPECT_EQ(r.host.report_count, 1u);
+}
+
+// (14) The start report goes out once for the life of the device: the link closes and opens again, and the start report is not sent again; the new session works.
+TEST(Parking, StartReportIsNotSentAgainWhenTheLinkReopens) {
+  Rig r;
+  ASSERT_TRUE(Settled(r));
+  ASSERT_EQ(r.host.report_count, 2u);  // the start report and the change
+  EXPECT_EQ(Report(r, 0).reason, pv::kReasonStart);
+  ASSERT_TRUE(r.Reopen());
+  EXPECT_EQ(r.host.opens, 2u);  // the device's link_up ran a second time
+  r.RunTo(r.now + 1000);
+  EXPECT_EQ(r.host.report_count, 2u);  // and sent nothing: no second start
+  r.app.parts.lower.hold(200);         // the new session carries reports: a change at the lower level
+  r.RunTo(r.now + 3 * kPeriod);
+  ASSERT_EQ(r.host.report_count, 3u);
+  EXPECT_EQ(Report(r, 2).reason, pv::kReasonChange);
+  EXPECT_EQ(Report(r, 2).sequence, 3);  // the numbers go on across sessions
+  for (std::size_t i = 0; i < r.host.report_count; ++i) EXPECT_EQ(Report(r, i).reason == pv::kReasonStart, i == 0);
 }
 
 #ifdef TPP_FW_PLAIN

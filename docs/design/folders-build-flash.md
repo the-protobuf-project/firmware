@@ -2,11 +2,11 @@
 
 **Status:** draft, step 3 (Depth). Part 15 of the design: folders, build and flash. **Design only.** Nothing was built, nothing was flashed, no serial port was opened, and nothing ran on a board. "Compiled" is not "tested". "Ran on this computer" is not "ran on a board". There is no `fw` tool, no firmware folder in runtime-cpp and no build entry yet: every file name below that does not exist today is a proposal.
 
-**What was read.** [design.md](../design.md) parts 1, 2 and 5. [safety-and-faults.md](safety-and-faults.md) part 9 (the board's pin table, the build check). [updates-and-security.md](updates-and-security.md) part 12 (slots) and 13.5 (what is in flash). [pico-store.md](pico-store.md) (where the Pico store sits). The sections "Flashing" and "Rules" of the owner's prompt (`embedded/firmware-prompt.md`). The example `examples/blink/firmware.yaml`. Link as read-only snapshots: link at `60d1346`, runtime-cpp at `ae96e81`, runtime-kotlin at `3c0a7d6`. Vendor pages and vendor tools as listed below. The marks are those of design.md ("How to read the marks").
+**What was read.** [shape.md](shape.md) parts 1, 2 and 5 (the index is [design.md](../design.md)); [generated.md](generated.md) part 14 and [power.md](power.md) part 10 in their parts that touch folders and builds. The first draft was changed to agree with the lead's rulings of 27 December (the key `fw:`, `layers.txt`, the committed `firmware/gen/`, the plugin parameters, the flash map and the Pico store's new place). [safety-and-faults.md](safety-and-faults.md) part 9 (the board's pin table, the build check). [updates-and-security.md](updates-and-security.md) part 12 (slots) and 13.5 (what is in flash). [pico-store.md](pico-store.md) (where the Pico store sits). The sections "Flashing" and "Rules" of the owner's prompt (`embedded/firmware-prompt.md`). The example `examples/blink/firmware.yaml`. Link as read-only snapshots: link at `60d1346`, runtime-cpp at `ae96e81`, runtime-kotlin at `3c0a7d6`. Vendor pages and vendor tools as listed below. The marks are those of design.md ("How to read the marks").
 
 | short | place |
 |---|---|
-| D, SF, UP, PS | design.md, safety-and-faults.md, updates-and-security.md, pico-store.md of this folder |
+| SH, SF, UP, PS | shape.md (parts 1 to 6), safety-and-faults.md, updates-and-security.md, pico-store.md of this folder. Section letters A to E below are this part's own |
 | FP | the owner's prompt, `embedded/firmware-prompt.md` |
 | rt:, lk:, rk: | runtime-cpp `ae96e81`, link `60d1346`, runtime-kotlin `3c0a7d6` (paths start at the repository root) |
 | A2 | the step 3 note on how runtime-cpp is laid out (a read-only note of the lead; a line I did not open again says "A2") |
@@ -32,7 +32,7 @@
 4. **The tool downloads nothing and installs nothing.** It names what is missing and the command to get it. This is the owner's rule "ask before any download" [checked: FP, Rules]. The Pico SDK would fetch picotool from the internet by itself if none is installed [checked: SDK tools/CMakeLists.txt:146-180]; `fw` stops that (B.3).
 5. **A project is thin.** The template holds `firmware.yaml`, `proto/`, `app/` and the standard `link.lock`. Everything else is regenerated or pinned by version (D).
 6. **Flashing is one command that is careful.** It finds the board, reads the chip, shows chip and build side by side, saves the board's contents first, writes, then watches the log. It never touches eFuses, secure boot or flash encryption (E).
-7. **A development build and a release build.** `fw build` is a development build. `fw build --release` is a release build. This closes the open point of SF part 9 ("how a build is marked release"). A release build refuses `pins: open` and `dev_open_radio: true`, and runs the Link plugin with `lock_mode=check` (C).
+7. **A development build and a release build.** `fw build` is a development build. `fw build --release` is a release build. This closes the open point of SF part 9 ("how a build is marked release"). A release build refuses `pins: open`, `dev_open_radio: true`, `dev_identity: true` and the memory transport, and runs the Link plugin with `lock_mode=check` (C).
 
 ---
 
@@ -44,8 +44,9 @@ A folder here is text for people, a program that runs on the computer, or data t
 
 ```text
 firmware/
-  docs/        design.md, design/ (parts 7 to 15), notes/, assets/ (SVG from the brand kit)
+  docs/        design.md (the index), design/ (the parts: shape, protos-and-settings, safety-and-faults, power, updates-and-security, generated, folders-build-flash, parking, pico-store), notes/, assets/ (SVG from the brand kit)
   proto/       the standard protos: tpp/firmware/v1/*.proto, link.yaml, link.lock (two rows)
+  compat.yaml  the pair file: for each release the API number, the runtime-cpp commit, the link commit, the nanopb and kiln versions (part 14)
   plugin/      protoc-gen-firmware (Rust): writes the application base, the codec glue, the wiring table
   tool/        fw (Rust): new, build, flash, watch, check
   template/    what "fw new" copies: firmware.yaml, proto/, app/, link.lock
@@ -79,8 +80,10 @@ runtime-cpp/firmware/
   include/tpp/firmware/*.hpp  C++: runner, application base support, parts, settings, the decider
   src/                        the runner, the life states, the standard device service, settings, log, health
   hw/esp-idf/ arduino/ pico/ zephyr/ sim/    one hw implementation for each framework, and one for a computer
-  boards/NAME/                the pin table and the build pieces of one board (NAME as in link/platforms/boards)
-  tests/                      one folder for each area; tests/checks/ holds the layer check
+  boards/NAME/                the pin table, the flash map and the build pieces of one board (NAME as in link/platforms/boards)
+  gen/                        the nanopb files of tpp/firmware/v1: committed, the same for every project, compared byte for byte in CI (part 14)
+  layers.txt                  the layer rules as data, read by tools/check_layers.sh and by fw check (part 14)
+  tests/                      one folder for each area; tests/checks/ holds the checks that need the folder's own data
   examples/                   golden generated files of small projects, and one build test for each framework
   checks.conf  BUILD.bazel  CMakeLists.txt  README.md   (sources.bzl, options.bzl if BUILD.bazel passes 200 lines)
 ```
@@ -89,27 +92,27 @@ The model is `link`: its folders are `include`, `src`, `drivers`, `platforms`, `
 
 | `link` has | `firmware` has | same or not, and why |
 |---|---|---|
-| `include/tpp/link.h`, `link.hpp`, `tpp/link/*.h`, `tpp/link/cpp/*.hpp` | `include/tpp/hw.h`, `tpp/firmware.hpp`, `tpp/firmware/*.hpp` | **Same rule:** public headers are named `tpp/NAME...`. **Different:** `hw.h` is C and stands alone, because every part and every hw implementation includes it and nothing else of ours (D part 1). |
+| `include/tpp/link.h`, `link.hpp`, `tpp/link/*.h`, `tpp/link/cpp/*.hpp` | `include/tpp/hw.h`, `tpp/firmware.hpp`, `tpp/firmware/*.hpp` | **Same rule:** public headers are named `tpp/NAME...`. **Different:** `hw.h` is C and stands alone, because every part and every hw implementation includes it and nothing else of ours (SH part 1). |
 | `src/tpp/link`: a C core, 75 files, no heap | `src/`: C++ files of the runner, life states, standard service, settings, log, health | **Different.** Link's core is C so that any language can call it [checked: rt:README.md:7-10]. The firmware layer has no other caller than the generated base, so it is C++ with `-fno-exceptions -fno-rtti`, as Link's C++ is [checked: A2 section 1.4, rt:tools/bazel/language.bzl:28]. No heap after start, as the owner asks [checked: FP, Rules]. |
-| `drivers/`: transports (udp, serial, memory, bluetooth), `conn`, `shared` | **none** | **Different.** "Driver" is Link's word for a transport (D, Names). Firmware has no transport: it uses Link's. The code for one thing wired to the chip is a part, in `include/tpp/firmware/` and `src/`. |
-| `platforms/{os,stacks,boards,zephyr}` | `hw/FRAMEWORK/` and `boards/NAME/`, both at the top | **Different.** Link's platform layer is OS ports, stack ports and boards, "each layer knows only the one below it" [checked: rt:link/platforms/README.md:11]. Firmware has no OS port and no stack port: it uses Link's os layer unchanged (D part 2). What it has is layer 1 of D part 1, the hw implementation, and the board. So both are at the top and the name `platforms` is not used (it is Link's word). |
-| `platforms/boards/{host,esp32s3,pico2w,nrf52840dk}` | `boards/NAME/` with **the same names** | **One rule:** a firmware board NAME needs a Link board NAME, and a check in `tests/checks/` fails otherwise. The Link board holds the pins of Link's UART and the nonce source; the firmware board holds the pin table; both describe one real board. `esp32c6` has no Link board today, so it has no firmware board [checked: D part 2, "Open (Link has no Arduino build)"]. |
-| `platforms/boards/NAME/`: `board.h`, `board.c`, `board_config.h`, `build.sh`, `examples/` and the framework piece (`tpp_link/` for ESP-IDF, `tpp_link.cmake` for the Pico, `zephyr.cmake` and `*.conf` for Zephyr) [checked: listing of rt:link/platforms/boards] | `boards/NAME/`: `pins.yaml` (the pin table, SF part 9), `flash.yaml` (flash size, slots, areas), the framework piece (`tpp_firmware/`, `tpp_firmware.cmake`, `firmware.conf` with an overlay), `partitions.csv.in` or `partitions.json.in`, `sdkconfig.defaults` | **Same shape:** the build pieces of the board sit in the board folder, one for each framework it supports. **New:** the two data files. `fw check` reads `pins.yaml` (the build check of SF part 9) and the tool writes it into the device as a table. This answers "its folder is part 15's" of SF part 9. |
-| `adapters/nanopb` | **none** | The nanopb adapter is Link's [checked: A2 section 1.2]. Firmware uses it. The glue between Link's names and nanopb's names is generated for each project (D part 5, "What is generated"). |
+| `drivers/`: transports (udp, serial, memory, bluetooth), `conn`, `shared` | **none** | **Different.** "Driver" is Link's word for a transport (design.md, Names). Firmware has no transport: it uses Link's. The code for one thing wired to the chip is a part, in `include/tpp/firmware/` and `src/`. |
+| `platforms/{os,stacks,boards,zephyr}` | `hw/FRAMEWORK/` and `boards/NAME/`, both at the top | **Different.** Link's platform layer is OS ports, stack ports and boards, "each layer knows only the one below it" [checked: rt:link/platforms/README.md:11]. Firmware has no OS port and no stack port: it uses Link's os layer unchanged (SH part 2). What it has is layer 1 of SH part 1, the hw implementation, and the board. So both are at the top and the name `platforms` is not used (it is Link's word). |
+| `platforms/boards/{host,esp32s3,pico2w,nrf52840dk}` | `boards/NAME/` with **the same names** | **One rule:** a firmware board NAME needs a Link board NAME, and a check in `tests/checks/` fails otherwise. The Link board holds the pins of Link's UART and the nonce source; the firmware board holds the pin table; both describe one real board. `esp32c6` has no Link board today, so it has no firmware board [checked: SH part 2, "Open (Link has no Arduino build)"]. |
+| `platforms/boards/NAME/`: `board.h`, `board.c`, `board_config.h`, `build.sh`, `examples/` and the framework piece (`tpp_link/` for ESP-IDF, `tpp_link.cmake` for the Pico, `zephyr.cmake` and `*.conf` for Zephyr) [checked: listing of rt:link/platforms/boards] | `boards/NAME/`: `pins.yaml` (the pin table, SF part 9), `flash.yaml` (the flash map: the named areas of the flash with offset and size: boot loader, slots, settings store, identity, the Bluetooth stack's own storage; `fw check` refuses overlaps), the framework piece (`tpp_firmware/`, `tpp_firmware.cmake`, `firmware.conf` with an overlay), `partitions.csv.in` or `partitions.json.in`, `sdkconfig.defaults` | **Same shape:** the build pieces of the board sit in the board folder, one for each framework it supports. **New:** the two data files. `fw check` reads `pins.yaml` (the build check of SF part 9) and the tool writes it into the device as a table. This answers "its folder is part 15's" of SF part 9. |
+| `adapters/nanopb` | **none** | The nanopb adapter is Link's [checked: A2 section 1.2]. Firmware uses it. The glue between Link's names and nanopb's names is generated for each project (SH part 5, "What is generated"; part 14). The nanopb files of the **standard** protos are the one thing of nanopb that `firmware` keeps: committed in `firmware/gen/` (part 14). |
 | `hub/` | none | The standard service and the product's service are two services on one link; the hub is Link's [checked: rt:README.md, row "link/hub"]. |
-| `tests/`: 350 files, one folder for each area, with `checks` | `tests/` with `runner/`, `life/`, `services/`, `settings/`, `parts/`, `hw_sim/`, `vectors/`, `checks/` | **Same shape** [proposal]. `tests/checks/check_layers.sh` is the layer check of D part 1; a first form exists as a sketch, 50 lines [checked: D part 1, "How CI checks"]. |
+| `tests/`: 350 files, one folder for each area, with `checks` | `tests/` with `runner/`, `life/`, `services/`, `settings/`, `parts/`, `hw_sim/`, `vectors/`, `checks/` | **Same shape** [proposal]. The layer check of SH part 1 is `tools/check_layers.sh` of the repository root, reading `firmware/layers.txt` (part 14); a first form exists as a sketch, 50 lines [checked: SH part 1, "How CI checks"]. `tests/checks/` keeps what needs the folder's own data (for example the board names against Link's). |
 | `examples/`: thermometer, streams, esp32s3, starter, with goldens | `examples/`: `blink/` and `parking/` as goldens, and a build test for each framework | **Same:** Link's starter keeps copies of its generated files as goldens [checked: A2 section 2]. The firmware repository's CI regenerates them with the plugin and compares. So a runtime-cpp test can use generated code while runtime-cpp does not depend on the tool. |
 | `fuzz/`, `benches/` | none for now | Nothing of ours to fuzz yet: the command decode is nanopb's and Link's. Added when the settings or batch decode needs it [proposal]. |
 | `checks.conf` | `checks.conf` | **Same file, other values.** `HEADERS`: `tpp/hw.h` must compile alone as C11, C17, C23 and C++20, as Link's public headers do [checked: A2 section 1.4]. `NO_ALLOC_DIRS`: the no-heap rule. `CROSS_CONFIGS`: Link's list, because the same CPUs apply. `SIZE_BUDGETS` and `STATE_HEADER` are **not set**: nothing of ours is measured, and a budget with no number would be a guess. A member with no `checks.conf` gets no generic checks [checked: A2 section 1.4], so the file is not optional. |
 
-**Two things outside the folder that a new member needs** (one line each in runtime-cpp's root; not done):
+**Two things outside the folder that a new member needs** (one line each in runtime-cpp's root; not done; both are listed for the Link session in LINK-NEEDS entry 11):
 
-- `.clang-tidy` has a `HeaderFilterRegex` that names `include|src|tests|drivers|fuzz|benches` [checked: A2 section 1.3, rt:.clang-tidy:19]. `hw` and `boards` are not in it, so their headers would not be checked. **Open:** add them.
+- `.clang-tidy` has a `HeaderFilterRegex` that names `include|src|tests|drivers|fuzz|benches` [checked: A2 section 1.3, rt:.clang-tidy:19]. `hw` and `boards` are not in it, so their headers would not be checked. The change is to add them, in the same commit as the member line (LINK-NEEDS entry 11). It is not made by this design.
 - Link's `CMakeLists.txt` reads the C and C++ standards from `../tools/bazel/language.bzl` and fails if it cannot [checked: rt:link/CMakeLists.txt:5-12 in the listing above]. `firmware/CMakeLists.txt` will do the same, so it needs the whole checkout, not the folder alone.
 
-**`firmware` depends on `link`. `link` never depends on `firmware`.** A check in `tests/checks/` fails if a file under `link/` includes `tpp/firmware` or `tpp/hw.h` [decision; not written]. The first half is the include table of D part 1.
+**`firmware` depends on `link`. `link` never depends on `firmware`.** A check fails if a file under `link/` includes `tpp/firmware` or `tpp/hw.h`: it is `tools/check_needs.sh` of part 14 [decision; not written]. The first half is the include table of SH part 1.
 
-**The layer rules as data (proposal).** D part 1 lists, for each folder, the header prefixes it may include. Two programs must apply the same list: the shell check of runtime-cpp (for the library) and `fw check` (for a project). The list is one data file in the capability, `firmware/include-rules.txt`, one line for each folder and prefix, read by both. Two copies would drift. This name is not in the lead's list. **Proposed, for the lead to confirm.**
+**The layer rules as data (decided).** SH part 1 lists, for each folder, the header prefixes it may include. Two programs apply the same list: the shell check of runtime-cpp (for the library) and `fw check` (for a project). The list is one data file in the capability, `firmware/layers.txt`, read by both (the format is part 14's). Two copies would drift.
 
 **The other runtimes.**
 
@@ -127,19 +130,23 @@ my-device/
   firmware.yaml     the wiring and the build. Written by the owner.                   committed
   proto/            the product's messages and service. Written by the owner.          committed
   app/              app.hpp: the one struct. Written by the owner.                     committed
+  link.yaml        the Link rules of this product (the standard rules and its own). `fw new` writes it   committed
   parts/            optional: the project's own parts, only if it has one              committed
+  test/             optional: the owner's tests                                         committed
   link.lock         Link's table of this product. Made by the Link plugin.             committed, never edited
   .gitignore        names gen/ and build/. Written once by fw new.                     committed
-  gen/              service classes, payload code, application base, wiring table, pin table, standard protos   not committed, never edited
+  gen/              service classes, payload code of the project's own protos, application base, wiring table, pin table, the standard protos   not committed, never edited
   build/            one folder for each build, and the backups of boards               not committed
 ```
 
 | path | who makes it | committed | edited by hand | note |
 |---|---|---|---|---|
-| `firmware.yaml` | the owner, from the template | yes | yes | holds the pin of the tool version (D) |
+| `firmware.yaml` | the owner, from the template | yes | yes | holds the pin of the tool version, the key `fw:` (D) |
+| `link.yaml` | `fw new` writes it | yes | yes | the Link rules: the standard rules of `proto/link.yaml` and the product's own (part 14) |
 | `proto/` | the owner, from the template | yes | yes | the standard protos are **not** copied in: `fw build` unpacks the pinned ones into `gen/protos/`, so an editor and kiln find them with one include path [decision] |
-| `app/` | the owner | yes | yes | includes only what D part 1 allows |
-| `parts/` | the owner | yes | yes | D part 1 names a folder `parts/` for the project's own parts; the lead's tree of a project has none. **Proposed, for the lead.** |
+| `app/` | the owner | yes | yes | includes only what SH part 1 allows |
+| `parts/` | the owner | yes | yes | SH part 1 names a folder `parts/` for the project's own parts. Decided: a project may have it |
+| `test/` | the owner | yes | yes | the owner's tests; optional (decided) |
 | `link.lock` | the Link plugin | **yes** | **never** | "generated, commit it, do not edit, do not merge textually" [checked: proto/link.lock:1]. It is the one generated file that is committed, because it is the wire table of devices in the field. The template's copy has the two standard rows [checked: proto/link.lock]; the product's own rows are appended (UP 12.6, the prefix rule). |
 | `gen/` | `fw build` | **no** | never | Rebuilt at each build from `proto/`, `firmware.yaml` and the pinned tool. Deleting it loses nothing. Not committed because the pinned tool makes the same bytes again [assumed: the generators are deterministic; nothing was run]. |
 | `build/` | `fw build`, `fw flash` | no | never | `build/BOARD-FRAMEWORK/` for each build; `build/backup/` for saved flash images (E). **`fw` has no command that deletes `build/backup/`.** A backup holds the owner flag, settings, the Wi-Fi password and bonding keys in the clear (UP 13.5). It is written with mode 0600 and never committed [decision]. |
@@ -204,27 +211,27 @@ The component `tpp_firmware` is in the board folder, as Link's `tpp_link` is, an
 | layer | holds | mark |
 |---|---|---|
 | Link's | `CONFIG_IDF_TARGET="esp32s3"`, `CONFIG_COMPILER_OPTIMIZATION_SIZE=y` | [checked: rt:link/platforms/boards/esp32s3/examples/cpp/sdkconfig.defaults] |
-| the board's (`boards/esp32s3/sdkconfig.defaults`) | the console, the flash mode, the options that need a radio for random (D part 2) | not written |
-| generated | the custom partition table, the rollback option `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`, the watchdog panic option `CONFIG_ESP_TASK_WDT_PANIC=y`, the flash size, NimBLE when the build lists a Bluetooth transport | the rollback and panic options are named by UP 12.2 and D part 2 [checked]; the other symbol names are [assumed: from memory, the pages that list them were not opened] |
+| the board's (`boards/esp32s3/sdkconfig.defaults`) | the console, the flash mode, the options that need a radio for random (SH part 2) | not written |
+| generated | the custom partition table, the rollback option `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`, the watchdog panic option `CONFIG_ESP_TASK_WDT_PANIC=y`, the flash size, NimBLE when the build lists a Bluetooth transport | the rollback and panic options are named by UP 12.2 and SH part 2 [checked]; the other symbol names are [assumed: from memory, the pages that list them were not opened] |
 
 **No line that turns on Secure Boot or flash encryption is ever written** (`CONFIG_SECURE_BOOT`, `CONFIG_SECURE_FLASH_ENC_ENABLED` and their kin) [decision; the symbol names are [assumed]]. Signed updates without Secure Boot use two other options and no eFuse [checked: UP 12.2]; they are written when the owner names a signing key. The key's path comes from an environment variable and is never in `firmware.yaml` [decision: FP, Rules, "no secret in the repository"]. **Open:** the name of that variable, and whether `fw` signs at all in the first build.
 
-**Partition table: two slots, settings and identity.** The decision of UP 12.4 ("picks the partition layout in the build") is made here. Rules:
+**Partition table: two slots, settings and identity.** The decision of UP 12.4 ("picks the partition layout in the build") is made here. The table is the board's flash map for this chip: every row is a named area of `flash.yaml`, and `fw check` refuses two areas that overlap. Rules:
 
 - Two app slots `ota_0` and `ota_1`, **no factory app**. With no factory app the bootloader boots the first OTA slot [checked: IDF ota.html: "If no factory app is included in the partition table, the first available OTA slot (usually ota_0) is booted"].
 - An `otadata` partition (type `data`, subtype `ota`, 0x2000 bytes) [checked: IDF ota.html].
-- **Two NVS partitions, one for settings and one for identity**, labelled `settings` and `identity`. ESP-IDF allows NVS partitions with other labels, opened with `nvs_flash_init_partition()` [checked: IDF nvs_flash.html]. Minimum 12 KiB (3 pages) each [checked: same page]. The identity area holds the owner flag, keys and the Wi-Fi password (UP 13.5); the settings area holds what the owner changes over Link. Two partitions mean a settings reset (`settings_reset` of the standard commands) erases one partition and cannot touch the other [decision]. It also means an update, which writes only the slot that is not running, touches neither (UP 12.5).
+- **Two NVS partitions: `nvs` and `ident`**, the names that part 8 uses (8.5). `nvs` is the default label, so the framework's own users find it (Wi-Fi and Bluetooth bonds, with a persistent option [assumed: from memory, not read]): it holds the settings (one key, part 8) and the device's own state (the owner flag, bonding keys, the Wi-Fi password: UP 13.5). `ident` holds identity and calibration (part 8, 8.3) and is opened read-only by firmware. ESP-IDF allows NVS partitions with other labels, opened with `nvs_flash_init_partition()` [checked: IDF nvs_flash.html]. Minimum 12 KiB (3 pages) each [checked: same page]; a partition flagged read-only can be 4 KiB (part 8). Two partitions mean that `settings_reset` (one key erased, part 8) and the recovery of NVS cannot touch identity [decision]. It also means an update, which writes only the slot that is not running, touches neither (UP 12.5).
 - The two small areas sit **below** the slots, at fixed offsets, so they do not move when the flash size changes. Only the slot size does.
 - The layout belongs to the board. An update never changes it: ESP-IDF names a partition-table update "unsafe" [checked: UP 12.5, citing IDF OTA]. A new layout is a cable flash, and `fw flash` says so (E).
 
-A table for a 4 MiB flash. 4 MiB is an assumption: the exact S3 board and its flash size are not known [checked: D, Decisions, "first board"]. `flash.yaml` of the board holds the real size; the sizes below are [estimate] and the image sizes of Link and firmware together are not measured.
+A table for a 4 MiB flash. 4 MiB is an assumption: the exact S3 board and its flash size are not known [checked: design.md, Decisions, "first board"]. `flash.yaml` of the board holds the real size; the sizes below are [estimate] and the image sizes of Link and firmware together are not measured.
 
 | name | type, subtype | offset | size | holds |
 |---|---|---|---|---|
 | (bootloader) | | 0x0 | 0x8000 | the second stage bootloader [assumed: at 0x0 on the S3] |
 | (table) | | 0x8000 | 0x1000 | the partition table [checked: IDF partition-tables.html: flashed at 0x8000] |
-| `settings` | data, nvs | 0x9000 | 0x6000 | settings, 24 KiB |
-| `identity` | data, nvs | 0xF000 | 0x4000 | identity, 16 KiB |
+| `nvs` | data, nvs | 0x9000 | 0x6000 | settings and the device's own state, 24 KiB |
+| `ident` | data, nvs | 0xF000 | 0x4000 | identity and calibration, 16 KiB (flagged read-only) |
 | `otadata` | data, ota | 0x13000 | 0x2000 | which slot boots, and the "on trial" state (UP 12) |
 | `phy_init` | data, phy | 0x15000 | 0x1000 | radio calibration, as in IDF's own two-OTA table [checked: IDF partition-tables.html] |
 | `ota_0` | app, ota_0 | 0x20000 | 0x1C0000 | slot A, 1.75 MiB |
@@ -246,7 +253,7 @@ The offsets obey the rules of the page: app slots on 64 KiB, everything on 4 KiB
 
 ### B.2 Arduino (arduino-esp32)
 
-**Link has no Arduino build.** "Arduino on ESP32: not built" [checked: rt:link/platforms/README.md:256; lk:docs/api.md:1951]. So **a firmware for Arduino cannot be linked today** (D part 2, Arduino, Open). `fw build --framework arduino` stops now, in plain words: "Link has no Arduino build (LINK-NEEDS item 5). Nothing was built." What follows is the design for the day Link has one. It has not been tried.
+**Link has no Arduino build.** "Arduino on ESP32: not built" [checked: rt:link/platforms/README.md:256; lk:docs/api.md:1951]. So **a firmware for Arduino cannot be linked today** (SH part 2, Arduino, Open). `fw build --framework arduino` stops now, in plain words: "Link has no Arduino build (LINK-NEEDS entry 7). Nothing was built." What follows is the design for the day Link has one. It has not been tried.
 
 **How a sketch gets C++ code that is not in the sketch.** The facts from Arduino CLI 1.6:
 
@@ -258,7 +265,7 @@ So the entry is:
 
 ```text
 build/esp32s3-arduino/
-  sketch/sketch.ino      generated: setup() and loop() call the runner (D part 3, Arduino). Folder and main file carry one name [assumed].
+  sketch/sketch.ino      generated: setup() and loop() call the runner (SH part 3, Arduino). Folder and main file carry one name [assumed].
   sketch/src/gen/        a copy of gen/
   sketch/src/app/        a copy of app/ (never edited here: build/ is never edited)
   libs/tpp/              a library folder: library.properties and src/ with a copy of the files that Link and firmware need
@@ -269,9 +276,9 @@ build/esp32s3-arduino/
 
 **Why copies.** The Link component pulls its sources by path from the root of the checkout [checked: A2 section 1.3]. A sketch compiles only what is inside its folders (above). So the files must be inside. `fw` copies them at each build (the list is one data file in `boards/esp32s3/`) and says it did. A copy is never edited and is rewritten the next time. A symbolic link would work on a Mac and not on every computer [assumed].
 
-**Vendor command:** `arduino-cli compile --fqbn esp32:esp32:esp32s3 --library libs/tpp --library libs/nanopb --build-path out --build-property "…" --output-dir out/bin sketch`. The flag names are on the page [checked: ACLI compile page]. The board name `esp32:esp32:esp32s3` is [assumed: from memory]. Link's C++ layer needs C++20, and "some ESP-IDF and Arduino toolchains default lower" [checked: D part 2, citing lk:docs/api.md:2028]; so the flags carry the standard.
+**Vendor command:** `arduino-cli compile --fqbn esp32:esp32:esp32s3 --library libs/tpp --library libs/nanopb --build-path out --build-property "…" --output-dir out/bin sketch`. The flag names are on the page [checked: ACLI compile page]. The board name `esp32:esp32:esp32s3` is [assumed: from memory]. Link's C++ layer needs C++20, and "some ESP-IDF and Arduino toolchains default lower" [checked: SH part 2, citing lk:docs/api.md:2028]; so the flags carry the standard.
 
-**Libraries of the owner.** `libraries:` in `firmware.yaml` names Arduino libraries (D part 1). `fw check` looks for each with `arduino-cli lib list` [assumed]. A missing one stops the build with the install command printed. `fw` never runs `lib install`: that is a download. A project that lists a library is "Arduino only" and `fw check` says so.
+**Libraries of the owner.** `libraries:` in `firmware.yaml` names Arduino libraries (SH part 1). `fw check` looks for each with `arduino-cli lib list` [assumed]. A missing one stops the build with the install command printed. `fw` never runs `lib install`: that is a download. A project that lists a library is "Arduino only" and `fw check` says so.
 
 **What the user must have.** `arduino-cli` (the pages are for 1.6), the Espressif board package `esp32:esp32` ("core" in Arduino's own words) installed in it (the install command is [assumed]; the core's page names the Board Manager route [checked: arduino-esp32 installing.html]), kiln or protoc, nanopb and a Python for its generator. **Not on this computer:** `arduino-cli` was not looked for [not checked].
 
@@ -297,7 +304,7 @@ build/pico2w-pico/
 ```
 
 - The two include lines are Link's: `include("<repo>/link/platforms/boards/pico2w/tpp_link.cmake")` after `pico_sdk_init()` and after the FreeRTOS import [checked: rt:link/platforms/boards/pico2w/tpp_link.cmake:8-9]. `tpp_firmware.cmake` is the second, new, in `firmware/boards/pico2w/`. It adds `PICO_FLASH_ASSUME_CORE1_SAFE=1` (PS decision 6) and a link-time guard against `multicore_launch_core1` (PS).
-- `FreeRTOSConfig.h` comes from the board's piece because Link's example one is for Link's tests: `configUSE_TICKLESS_IDLE 0` [checked: rt:link/platforms/boards/pico2w/examples/config/FreeRTOSConfig.h:12, 22, quoted in D part 2].
+- `FreeRTOSConfig.h` comes from the board's piece because Link's example one is for Link's tests: `configUSE_TICKLESS_IDLE 0` [checked: rt:link/platforms/boards/pico2w/examples/config/FreeRTOSConfig.h:12, 22, quoted in SH part 2].
 - `pico_add_extra_outputs` is the SDK's macro for UF2 and other outputs [checked: SDK test/kitchen_sink/CMakeLists.txt:170, used there].
 - The partition table is made by `picotool partition create` from a JSON file in the schema of picotool [checked: PT json/schemas/partition-table-schema.json: `unpartitioned`, `partitions` with `name`, `id`, `start`, `size`, `families`]. Sizes are in K there [checked: same file, pattern `^\d+(k|K)$`].
 
@@ -310,15 +317,21 @@ build/pico2w-pico/
 
 **Radio licences.** UDP and Bluetooth on the Pico 2 W use the SDK's radio support code and BTstack. The SDK's licence for that code allows it on Pico W family boards only, and BTstack's own licence forbids commercial use without an agreement with its authors [checked: rt:link/platforms/boards/pico2w/tpp_link.cmake:2-4; rt:link/platforms/README.md, "Licences"]. `fw build` prints those two sentences when the build lists `udp` or `bluetooth` and does not ask the owner to accept anything [decision; FP, Rules, "do not accept a licence for me"].
 
-**The flash map of the Pico.** The partition table is at the start; the slots follow; the store is the last 16 KiB (PS decision 1). From PS and from picotool's own example: partitions start at 0x2000 [checked: PT README, "partition info" example].
+**The flash map of the Pico 2 W** (4 MiB, the areas of the board's `flash.yaml`). The partition table is at the start; the slots follow; the small areas of the device are at the end, with BTstack's own bank among them. Partitions start at 0x2000 [checked: PT README, "partition info" example]. The store of PS was moved below BTstack's bank: its first place overlapped the bank, and `fw check` now refuses any overlap of two areas.
 
-| area | offset | size | holds |
-|---|---|---|---|
-| partition table | 0x0 | 0x2000 | the ROM's table [checked: PT README example starts partitions at 0x2000] |
-| A and B | 0x2000 to 0x3FC000 | two equal slots | image slots (UP 12.2, "Pico 2"); 2036 KiB each on 4 MiB [estimate: (0x3FC000 − 0x2000) / 2, arithmetic] |
-| store | 0x3FC000 | 0x4000 | settings and identity (PS) |
+| area | offset | size | holds | mark |
+|---|---|---|---|---|
+| partition table | 0x0 | 0x2000 | the ROM's table | [checked: PT README example starts partitions at 0x2000] |
+| slot A | 0x2000 | 0x1FB000 (2028 KiB) | image slot (UP 12.2, "Pico 2") | [estimate: arithmetic below] |
+| slot B | 0x1FD000 | 0x1FB000 (2028 KiB) | image slot | [estimate] |
+| identity | 0x3F8000 | 0x1000 | identity and calibration (part 8, 8.5) | decision |
+| store | 0x3F9000 | 0x4000 | settings and the device's own state (PS) | decision |
+| BTstack bank | 0x3FD000 | 0x2000 | the Bluetooth stack's own storage; `PICO_FLASH_BANK_STORAGE_OFFSET` is set to this offset | [checked: SDK pico_btstack/include/pico/btstack_flash_bank.h:18-29] |
+| last sector | 0x3FF000 | 0x1000 | left free: the SDK keeps it for a workaround of the RP2350 erratum E10 | [checked: same lines] |
 
-**Open (found while writing this: the store and BTstack's flash bank overlap).** The Pico SDK's BTstack glue keeps the Bluetooth bonds in a flash bank, by default two sectors at `PICO_FLASH_SIZE_BYTES − 4096 − 8192`, which is 0x3FD000 to 0x3FF000 on 4 MiB [checked: SDK pico_btstack/include/pico/btstack_flash_bank.h:18-26 and btstack_flash_bank.c:59-65]. The store of PS sits at 0x3FC000 to 0x400000 [checked: PS decision 1]. **The two overlap**, so a Pico 2 W build with Bluetooth, which is the build with bonds, would erase the store when it saves a bond, or the reverse. PS does not mention the bank [checked: `rg` of PS for "bank" and "BTstack": only line 172, about the radio's tasks]. A fix is in the flash map and not in the code: the board's `flash.yaml` lists the tail as named areas (store, Bluetooth bank, spare), the SDK's `PICO_FLASH_BANK_STORAGE_OFFSET` is set to the Bluetooth area, the slots end below both, and the build check refuses any two areas that overlap [proposal]. Reported to the lead.
+How the numbers come [estimate: arithmetic]: the area from 0x2000 to the identity sector at 0x3F8000 is 0x3F6000 bytes, 1014 sectors of 4096. Two equal slots are 507 sectors each, 0x1FB000 bytes, 2028 KiB. Slot A ends at 0x1FD000 where slot B starts; slot B ends at 0x3F8000. The picotool partition file lists A and B only; the rest is outside the partitions [assumed: how the schema's `unpartitioned` entry is written was not read]. The first draft's slots were 2036 KiB each; they are 8 KiB smaller each, to make room for the identity sector and to move the store below the bank.
+
+The Pico's flash map is checked like the ESP's (B.1): the areas fit the flash size, none overlaps, slots and the store are on sector boundaries; `fw build` stops when the image does not fit a slot, and says by how many bytes [decision].
 
 **What the user must have.** The Pico SDK 2.3.x and FreeRTOS-Kernel V11.3.3 (the port `RP2350_ARM_NTZ`), an Arm GNU compiler (`arm-none-eabi-gcc` or another triple), CMake, Ninja, Python 3, a host C compiler (for pioasm), and picotool 2.3.0 or newer [checked: rt:link/platforms/boards/pico2w/build.sh header; SDK tools/CMakeLists.txt:146]. **On this computer:** the SDK and the kernel are in `.toolchains/pico`; `picotool` is source only; `ninja` and an Arm compiler are not on `PATH` [measured, above]; the Zephyr SDK has `arm-zephyr-eabi`, which Link's script accepts as the triple [measured: `ls` of its `gnu` folder; checked: build.sh].
 
@@ -328,10 +341,10 @@ build/pico2w-pico/
 
 On paper only. Link has a Zephyr module with `zephyr/module.yml`, a `Kconfig` and a `CMakeLists.txt`; an application adds it with `ZEPHYR_EXTRA_MODULES` and `CONFIG_TPP_LINK=y` [checked: rt:link/platforms/zephyr/zephyr/module.yml; rt:link/platforms/boards/nrf52840dk/examples/serial/CMakeLists.txt:2-5]. The firmware module is the same shape, in `hw/zephyr/`, and the board's own pieces (`firmware.conf`, a devicetree overlay) are in `boards/NAME/`.
 
-- **Entry:** `build/nrf52840dk-zephyr/project/CMakeLists.txt` with `set(EXTRA_CONF_FILE …)`, `list(APPEND ZEPHYR_EXTRA_MODULES …)` for both modules, `find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})`, `project(NAME)`, `target_sources(app PRIVATE …)` [checked: the same Link example, lines 2-5]. A devicetree overlay and a Kconfig fragment are generated from `firmware.yaml` because bus and PWM pins are fixed at build time in Zephyr (D part 2).
+- **Entry:** `build/nrf52840dk-zephyr/project/CMakeLists.txt` with `set(EXTRA_CONF_FILE …)`, `list(APPEND ZEPHYR_EXTRA_MODULES …)` for both modules, `find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})`, `project(NAME)`, `target_sources(app PRIVATE …)` [checked: the same Link example, lines 2-5]. A devicetree overlay and a Kconfig fragment are generated from `firmware.yaml` because bus and PWM pins are fixed at build time in Zephyr (SH part 2).
 - **Vendor command:** `west build -b nrf52840dk/nrf52840 project` with `-d out` [checked: the board name and the form in the comment of rt:link/platforms/boards/nrf52840dk/examples/serial/CMakeLists.txt:1; `-d` is [assumed]].
 - **User must have:** a Zephyr 4.x tree and its SDK, `west`, `dtc`, CMake, Ninja. **On this computer:** Zephyr 4.5.1 and SDK 1.0.1 are in `.toolchains/zephyr`, and a `west` is in `.toolchains/venv/bin`; it is not on `PATH` [measured].
-- **Not checked:** the whole entry. A Zephyr board other than the nRF52840 DK needs a Link board folder first (D part 2). No MCUboot is on this computer (UP 12.2).
+- **Not checked:** the whole entry. A Zephyr board other than the nRF52840 DK needs a Link board folder first (SH part 2). No MCUboot is on this computer (UP 12.2).
 
 ### B.5 The four entries side by side
 
@@ -363,16 +376,17 @@ On paper only. Link has a Zephyr module with `zephyr/module.yml`, a `Kconfig` an
 | check | what | source |
 |---|---|---|
 | format | `firmware:` is a version this tool builds; no unknown key; the pin (D) | D |
-| board and framework | the board folder exists in the runtime checkout, has the framework's piece, and the transports listed work on that pair. A pair that Link only compiles is a warning ("compiles only, never run on a board"). A pair that does not exist (`arduino` on any board today, `nrf52840dk` with UDP) is an error | D part 2; rt:link/platforms/README.md:236-256 [checked] |
+| board and framework | the board folder exists in the runtime checkout, has the framework's piece, and the transports listed work on that pair. A pair that Link only compiles is a warning ("compiles only, never run on a board"). A pair that does not exist (`arduino` on any board today, `nrf52840dk` with UDP) is an error | SH part 2; rt:link/platforms/README.md:236-256 [checked] |
 | pins | the seven errors and the warning of SF part 9: a pin the board's table refuses or does not have, a pin wired twice, an output with no `safe`, a pin of Link's UART wired as something else, `needs_link` without `max_hold_ms` or `external_pull`, wake pins of mixed levels or not RTC pads, `pins: open` in a release build | SF part 9 "Checked twice" [checked] |
-| unknown pin | a part whose `pin:` is `unknown` is an error: "set the pin from your board's schematic". Nothing is guessed [decision; settled by the owner: an LED pin is "unknown", never guessed, common brief of this stage] | brief of this stage |
-| radio | `dev_open_radio: true` is an error in a release build and a warning line in a development build (UP 13.3) | UP 13.3 [checked] |
-| libraries | `libraries:` present means "Arduino only": the framework must be `arduino`, else error; and each library must be installed (B.2) | D part 1 [checked] |
-| flash areas | the areas of the board's `flash.yaml` (slots, settings, identity, store, Bluetooth bank) do not overlap and fit the flash size | B.3, Open [proposal] |
-| layers | check (a), the include check, and check (b), the macro check, of D part 1, on `app/` and `parts/`, with the rules of `include-rules.txt` | D part 1 [checked: first form exists as a sketch] |
+| pin not known | a part whose `pin:` is `unknown` is an error: "set the pin from your board's schematic". Nothing is guessed: the pin of the LED of the first board is not known, and no text of this design gives a number for it as a fact (the pin 2 of the sketch is its simulated chip's) [decision] | the lead's ruling of 27 December; `examples/blink/firmware.yaml` says `pin: unknown` |
+| development switches | `dev_open_radio: true` and `dev_identity: true` are errors in a release build and a warning line in a development build (UP 13.3; part 8, 8.3). The memory transport in `transports` is an error in a release build (UP 13.2) | UP 13 [checked]; `dev_identity` in a release build: [decision] |
+| settings | the block `settings:` has a default for every field of the product's `Settings`, in the range of the proto, and no unknown field (part 8, 8.2) | part 8 |
+| libraries | `libraries:` present means "Arduino only": the framework must be `arduino`, else error; and each library must be installed (B.2) | SH part 1 [checked] |
+| flash areas | the areas of the board's `flash.yaml` (boot loader, slots, settings store, identity, the Bluetooth stack's own storage) do not overlap and fit the flash size | B.1, B.3 [decision] |
+| layers | check (a), the include check, and check (b), the macro check, of SH part 1, on `app/` and `parts/`, with the rules of `layers.txt` | SH part 1 [checked: first form exists as a sketch] |
 | lock | `link.lock` is present and has the two standard rows first (UP 12.6) | proto/link.lock [checked] |
 
-Checks (c) and (d) of D part 1 (a link check; the same sources compiled for every build) are CI of runtime-cpp and of the examples. `fw check` does not run them. A project's CI can run `fw build` for each of its builds; that is check (d) for one project.
+Checks (c) and (d) of SH part 1 (a link check; the same sources compiled for every build) are CI of runtime-cpp and of the examples. `fw check` does not run them. A project's CI can run `fw build` for each of its builds; that is check (d) for one project.
 
 **What `fw` calls, and only that.** Each vendor call is built from a list in the tool: the vendor program, the subcommand and the options that are allowed. Anything outside the list cannot be built by the tool [decision]. The list is the answer to "never touches eFuses" and is in E. The tool's tests scan its own source for the words of the banned list and fail on a hit [proposal; not written].
 
@@ -389,18 +403,18 @@ Checks (c) and (d) of D part 1 (a link check; the same sources compiled for ever
 **Decision.** The template is thin: `firmware.yaml`, `proto/`, `app/` and the standard `link.lock`. The rest is regenerated, or pinned by version. A project pins **one** thing: the version of `fw`. The tool carries the rest: which runtime-cpp commit it was tried with, which version of the standard protos, which Link plugin.
 
 ```yaml
-firmware: v1          # the format of this file, and the application API (D part 5). A change that breaks what the owner writes is v2.
-tool: 0.1.0           # the fw that made this project, or last moved it with fw check --apply. Written by fw. Not edited by hand.
+firmware: v1          # the format of this file, and the application API (SH part 5). A change that breaks what the owner writes is v2.
+fw: 0.1.0             # the fw that made this project, or last moved it with fw check --apply. Written by fw. Not edited by hand.
 name: blink
 ...
 ```
 
-(The key `tool:` is new. Blink's example has `firmware: v1` and no pin [checked: examples/blink/firmware.yaml:2]. The name `tool` is a proposal.)
+(The key `fw:` is new and is the name decided for it. Blink's example has `firmware: v1` and no `fw:` line yet [checked: examples/blink/firmware.yaml:2].)
 
 | what | how it stays current | pinned by |
 |---|---|---|
 | `gen/` | regenerated at every `fw build` | the tool's version |
-| the runtime (Link and firmware) | the tool names the runtime-cpp commit it was tried with; `fw build` compares it with the checkout and stops on a difference (B). The generated code and the runtime must agree, so this commit is the tool's, not the project's [decision] | the tool's version |
+| the runtime (Link and firmware) | the tool names the runtime-cpp commit it was tried with, in its copy of the pair file `compat.yaml` (part 14); `fw build` compares it with the checkout and stops on a difference (B). The generated code and the runtime must agree, so this commit is the tool's, not the project's. The plugin and the library also check the API number `TPP_FW_API` (part 14) [decision] | the tool's version |
 | the standard protos | unpacked from the tool into `gen/protos/` at every build. They only grow, by members of four oneofs; the two rows of the Link table, their names and message names never change [checked: proto/README.md, "The hash of a row covers…"]. So **`link.lock` never needs a change when the tool is newer.** | the tool's version |
 | `link.lock` | never regenerated, only appended by the Link plugin | the owner's repository |
 | the Link plugin, nanopb, kiln | what the tool was tried with; `fw check` prints a warning when the installed one differs | the tool's version |
@@ -411,9 +425,9 @@ name: blink
 
 | the project | the tool | what `fw build` does | what `fw check` does |
 |---|---|---|---|
-| same format, same `tool:` | | builds | says nothing |
-| same format, `tool:` older | newer | **builds**, with the tool's generator and the tool's runtime commit, and prints one line: "this project was made with fw 0.1.0; this is fw 0.2.0; run fw check". It does not change the pin. | lists what moving to this tool changes (the notes of each version between, kept in the tool), and with `--apply` writes `tool:` and any change to `firmware.yaml`. It shows changes to `app/` and `proto/` and **never makes them** |
-| same format, `tool:` **newer** than the tool | older | **stops** (exit 2): "this project needs fw 0.3.0 or newer" | the same message |
+| same format, same `fw:` | | builds | says nothing |
+| same format, `fw:` older | newer | **builds**, with the tool's generator and the tool's runtime commit, and prints one line: "this project was made with fw 0.1.0; this is fw 0.2.0; run fw check". It does not change the pin. | lists what moving to this tool changes (the notes of each version between, kept in the tool), and with `--apply` writes `fw:` and any change to `firmware.yaml`. It shows changes to `app/` and `proto/` and **never makes them** |
+| same format, `fw:` **newer** than the tool | older | **stops** (exit 2): "this project needs fw 0.3.0 or newer" | the same message |
 | format older than the tool's oldest | newer | **stops** (exit 2) with the changes, or says which older `fw` still builds it | prints the changes |
 | format newer than the tool | older | **stops**: the tool is too old | the same message |
 
@@ -591,21 +605,22 @@ A real run is slower than the line rate. The S3's own USB port does not run at a
 
 ## Open
 
-1. **Pico: the store and BTstack's flash bank overlap** (B.3). The SDK's default bank is 0x3FD000 to 0x3FF000 on 4 MiB; the store of pico-store.md is 0x3FC000 to 0x400000. Proposed fix in B.3: the board's `flash.yaml` lists the tail as named areas, and `fw check` refuses overlaps. To the lead and the owner of pico-store.md.
-2. **A new member needs two lines outside its folder** (A.2): `tools/members.txt` (given) and the `HeaderFilterRegex` of `.clang-tidy` (not given: `hw` and `boards` are not covered).
-3. **Names not in the lead's list, proposed:** `firmware/include-rules.txt` (one data file for the layer rules, read by the shell check and by `fw check`); `parts/` in a project; the key `tool:` in `firmware.yaml`; `--release`, `--no-picotool`, `--apply`, `--no-save`, `--yes`, `--port`; `build/backup/`; `fw-build.json`; `pins.yaml`, `flash.yaml`, `partitions.csv.in`, `partitions.json.in` in a board folder; `tpp_firmware` (component) and `tpp_firmware.cmake`, named after Link's `tpp_link`.
-4. **The owner's "one command" and the lead's five commands.** The owner asks for one command that builds, flashes and watches [checked: FP, "Flashing"]. `fw flash` does all three (its stage 1 runs `fw build` when needed, and it ends in the log). `fw build` and `fw watch` stay for when only one is wanted. This reads the lead's list and the owner's wish together; it is not a contradiction, and it is stated here so that nobody reads "flash" as "write only".
-5. **Where the generated code of the standard protos lives for each language** (A.2). The Kotlin client needs it. This repository's `proto/` holds the protos; which repository holds the generated Kotlin is not decided here.
-6. **Include paths for generation.** The sketch's `generate.sh` finds `google/api` and `buf/validate` protos in folders of two other repositories of this checkout [checked: design/blink/generate.sh:10-11]. A user's machine has neither. Whether kiln brings them, or the tool carries them in `gen/protos/`, is not settled. The Link plugin, nanopb and protoc were run by the sketch; none was run for this part.
-7. **esptool is read as text.** Its exit codes are not documented [checked: ET scripting.html]. Its messages were read in the source of v5.7.0, not run. The tool must pin an esptool version range and treat any output it does not know as a stop (C, E).
-8. **Pico: encrypted boot is not shown by `picotool info -d`** (E.1, stage 4): only `secure boot` is. Whether to read the OTP row for it is open. A first flash of the partition table has not been tried (E.1, stage 7). The log route of the Pico (USB stdio or UART) is not decided (E.4).
-9. **Arduino:** nothing can be linked while Link has no Arduino build (B.2). The folder and library layout, the build property that carries the C++ standard, the board string and the flash offsets are [assumed].
-10. **Flash size of the S3 board** is not known; the partition table of B.1 is for 4 MiB and every size in it is an [estimate]. No image size has been measured.
-11. **Signing key.** How a path to the signing key reaches the build without entering `firmware.yaml` is not decided (B.1). Pico 2 has no signed update without OTP (UP, Open).
-12. **`pin: unknown`** is an error in `fw check` (C). Blink's example has an assumed pin instead [checked: examples/blink/firmware.yaml:12]. How the template ships a first project with an LED whose pin is unknown is not decided.
-13. **ESP32-C6** has no firmware board folder until Link has a board for it (A.2). The owner lists the C6 as a second board [checked: FP, "Boards and frameworks"].
-14. **Runtime version tie** (D, Open): no version links runtime-cpp and its users.
-15. **Files over 200 lines.** The pin table of a board is a hand-written YAML file and the line limit scans `.yaml` [checked: A2 section 1.4]. One line for each pin keeps `pins.yaml` near 60 lines for the S3 [estimate]; a longer one is split.
+**Decided since the first draft** (rulings of 27 December): the Pico store and BTstack's bank no longer overlap (B.3: the flash map, with the identity sector and the store below the bank); each board folder has a flash map and `fw check` refuses overlaps; the layer rules file is `firmware/layers.txt`; the key is `fw:`; the pair file is `compat.yaml` and the number `TPP_FW_API`; `parts/`, `test/` and `link.yaml` are in a project; the nanopb files of the standard protos are committed in `runtime-cpp/firmware/gen/`; the plugin parameters are `wiring=`, `contract=` and `runtime=`; the LED pin is not known.
+
+1. **A new member needs two lines outside its folder** (A.2): `tools/members.txt` (given) and the `HeaderFilterRegex` of `.clang-tidy` (not given: `hw` and `boards` are not covered). Listed for the Link session in LINK-NEEDS entry 11.
+2. **Names not in the lead's list, proposed:** `--release`, `--no-picotool`, `--apply`, `--no-save`, `--yes`, `--port`; `build/backup/`; `fw-build.json`; `pins.yaml`, `flash.yaml`, `partitions.csv.in`, `partitions.json.in` in a board folder; `tpp_firmware` (component) and `tpp_firmware.cmake`, named after Link's `tpp_link`.
+3. **The owner's "one command" and the lead's five commands.** The owner asks for one command that builds, flashes and watches [checked: FP, "Flashing"]. `fw flash` does all three (its stage 1 runs `fw build` when needed, and it ends in the log). `fw build` and `fw watch` stay for when only one is wanted. This reads the lead's list and the owner's wish together; it is not a contradiction, and it is stated here so that nobody reads "flash" as "write only".
+4. **Where the generated code of the standard protos lives for the Kotlin client** (A.2). The C and C++ side is decided (committed in `runtime-cpp/firmware/gen/`). The Kotlin client needs its own; which repository holds the generated Kotlin is not decided here.
+5. **Include paths for generation.** The sketch's `generate.sh` finds `google/api` and `buf/validate` protos in folders of two other repositories of this checkout [checked: design/blink/generate.sh:10-11]. A user's machine has neither. Whether kiln brings them, or the tool carries them in `gen/protos/`, is not settled. The Link plugin, nanopb and protoc were run by the sketch; none was run for this part.
+6. **esptool is read as text.** Its exit codes are not documented [checked: ET scripting.html]. Its messages were read in the source of v5.7.0, not run. The tool must pin an esptool version range and treat any output it does not know as a stop (C, E).
+7. **Pico: encrypted boot is not shown by `picotool info -d`** (E.1, stage 4): only `secure boot` is. Whether to read the OTP row for it is open. A first flash of the partition table has not been tried (E.1, stage 7). The log route of the Pico (USB stdio or UART) is not decided (E.4).
+8. **Arduino:** nothing can be linked while Link has no Arduino build (B.2; LINK-NEEDS entry 7). The folder and library layout, the build property that carries the C++ standard, the board string and the flash offsets are [assumed].
+9. **Flash size of the S3 board** is not known; the partition table of B.1 is for 4 MiB and every size in it is an [estimate]. No image size has been measured.
+10. **Signing key.** How a path to the signing key reaches the build without entering `firmware.yaml` is not decided (B.1). Pico 2 has no signed update until the owner chooses (UP, 12.2 and Open).
+11. **The template and a pin that is not known.** `pin: unknown` is an error in `fw check` (C), and Blink's example now says `pin: unknown` [checked: examples/blink/firmware.yaml:12]. So a fresh project does not build until the owner sets the pin. How the template makes the first blink easy without a guessed number is not decided.
+12. **ESP32-C6** has no firmware board folder until Link has a board for it (A.2; LINK-NEEDS entry 7). The owner lists the C6 as a second board [checked: FP, "Boards and frameworks"].
+13. **Runtime version tie** (section D, Open): no version links runtime-cpp and its users. Asked of Link (LINK-NEEDS entry 10).
+14. **Files over 200 lines.** The pin table of a board is a hand-written YAML file and the line limit scans `.yaml` [checked: A2 section 1.4]. One line for each pin keeps `pins.yaml` near 60 lines for the S3 [estimate]; a longer one is split.
 
 ## Not checked
 
@@ -621,5 +636,7 @@ A real run is slower than the line rate. The S3's own USB port does not run at a
 ## What this part asks of the other parts
 
 - **Part 9 (SF):** its two open points on part 15 are closed here: the board's pin table is `firmware/boards/NAME/pins.yaml`; a release build is `fw build --release`.
-- **Part 12 (UP):** the layout is chosen here (B.1, B.3): two app slots, two NVS partitions `settings` and `identity` on the ESP, the store of PS on the Pico. The Pico flash map has the overlap of Open 1.
-- **Part 14:** SF part 9 calls the build check "the Rust tool of part 14". C of this part puts that check in `fw check`. The lead should make the two names agree.
+- **Part 12 (UP):** the layout is chosen here (B.1, B.3): two app slots, two NVS partitions `nvs` and `ident` on the ESP, and on the Pico the slots, an identity sector and the store of PS, below BTstack's bank.
+- **Part 14:** the build check is `fw check`. It uses the reader of `firmware.yaml` that the plugin of part 14 shares (part 14, D1), so there is one reader. SF part 9 now says so.
+- **Part 8:** the partition names `nvs` and `ident` and the Pico's identity sector are the ones of part 8, 8.5.
+- **power.md (part 10):** the build value `deep_sleep_min_ms` is one for each chip; where it is written in `flash.yaml` or `firmware.yaml` is not decided here.

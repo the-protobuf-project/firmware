@@ -14,9 +14,9 @@ module_extra_ua = 3  # uA, [estimate: flash power-down and leakage of a module; 
 sensor_rest_ua = 0.1  # uA, [estimate: the sensor sits behind a load switch and is off between measurements]
 light_rest_ua = 240  # uA, [published: ESP32-S3 datasheet v2.2 p.68 Table 5-10: light sleep, radio off]. Only for the break-even line
 # --- the product
-measure_interval_s = 30  # s, [estimate: an owner value; the gateway can change it with SetInterval]
+measure_interval_s = 30  # s, the battery default of the parking sensor; it is a setting, written over Link with the general command setting_write
 changes_per_day = 40  # a day, [estimate]; each change is a publish on the open connection
-heartbeat_s = 600  # s, [estimate: the outline of the parking sensor uses 60 s, which is ten times dearer]
+heartbeat_s = 900  # s, the battery default of the parking sensor (a decision of the design, part 5 of shape.md; not a measured value)
 # --- wake from deep sleep, radio start
 wake_ms = 0.5  # ms, [estimate: resume from light sleep, no restart]
 wake_ma = 40  # mA, [estimate from published: ESP32-S3 datasheet v2.2 p.67 Table 5-9: 160 MHz, one core running, 39.9 mA]

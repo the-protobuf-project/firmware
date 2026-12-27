@@ -1,0 +1,49 @@
+# ESP32-S3 module, ESP-IDF, real wake from Link. Same as s3-idf-wake except beacon_bursts: no beacon on a wake with no change. Parking sensor, a year.
+# Format: name = value  # unit, source. Marks as in docs/design.md: [published], [estimate].
+# Nothing here was measured on a board.
+# --- battery and regulator
+battery_mah = 3000  # mAh, [published: en.wikipedia.org/wiki/AA_battery: Li-FeS2 AA 2700-3400 mAh at 50 mA]. Choice A: two Energizer L91 class AA cells in series (series keeps the mAh)
+battery_usable = 0.8  # fraction, [estimate: regulator cut-off voltage, cold, ageing, pulse load]
+selfdischarge_pct_year = 1  # % a year, [estimate]
+reg_eff = 0.85  # fraction at 5 to 100 mA, [estimate: buck-boost class; the pair of AA cells runs from 3.6 V down to below the 3.0 V minimum of the chip, so a buck-boost is needed]
+reg_eff_rest = 0.75  # fraction at a 10 uA load, [estimate]
+reg_iq_ua = 0.1  # uA from the battery, [estimate: nanoamp buck-boost class; the buck TPS62840 is 0.06, published ti.com/product/TPS62840, but a buck cannot run from the weak end of two AA cells]
+# --- sleep
+rest_ua = 7  # uA, [published: ESP32-S3 datasheet v2.2 p.68 Table 5-10: deep sleep, RTC memory on, RTC peripherals off; wake by time only]
+module_extra_ua = 3  # uA, [estimate: flash power-down and leakage of a module; the module datasheet was not read]
+sensor_rest_ua = 0.1  # uA, [estimate: the sensor sits behind a load switch and is off between measurements]
+light_rest_ua = 240  # uA, [published: ESP32-S3 datasheet v2.2 p.68 Table 5-10: light sleep, radio off]. Only for the break-even line
+# --- the product
+measure_interval_s = 30  # s, the battery default of the parking sensor; it is a setting, written over Link with the general command setting_write
+changes_per_day = 40  # a day, [estimate: 20 cars arrive and leave]
+heartbeat_s = 900  # s, the battery default of the parking sensor (a decision of the design, part 5 of shape.md; not a measured value)
+# --- wake from deep sleep, radio start
+wake_ms = 100  # ms, [estimate: ROM, second stage, app start, hw start, read of the retained block; logs off]
+wake_ma = 40  # mA, [estimate from published: ESP32-S3 datasheet v2.2 p.67 Table 5-9: 160 MHz, one core running, 39.9 mA]
+radio_init_ms = 50  # ms, [estimate: Bluetooth controller and host start]
+radio_init_ma = 45  # mA, [estimate: CPU running plus the radio clocks]
+# --- measurement (the sensor is open: an ultrasonic module here)
+measure_ms = 40  # ms, [estimate: echo of 4.5 m is 26 ms, plus start-up]
+cpu_ma = 22  # mA, [published: ESP32-S3 datasheet v2.2 p.67 Table 5-9: 80 MHz, WAITI, peripheral clocks off]
+sensor_ma = 2.2  # mA, [published: adafruit.com/product/4007, ultrasonic module, 2.2 mA typical, through a summarising fetch tool]
+# --- waiting inside a wake
+wait_ma = 1  # mA, [estimate: automatic light sleep with Bluetooth modem sleep; open, see power.md]
+# --- beacon (advertising, no connection)
+beacon_bursts = 0  # bursts per wake, no beacon on a plain wake: a wake that sees a change, and the heartbeat, open a session, and its connectable advertising carries the state (the owner's choice, see power.md)
+beacon_interval_ms = 20  # ms, [estimate: the shortest the gateway scan sees quickly]
+beacon_burst_ms = 2  # ms, [estimate: three advertising frequencies]
+beacon_burst_ma = 100  # mA average over the burst, [estimate from published: ESP32-S3 datasheet v2.2 p.67 Table 5-8: 176 mA peak at 0 dBm]
+# --- link session (connect, publish, close)
+conn_interval_ms = 30  # ms, [estimate: chosen by the gateway]
+conn_burst_ms = 2  # ms, [estimate]
+conn_burst_ma = 100  # mA average over the burst, [estimate from published: ESP32-S3 datasheet v2.2 p.67 Table 5-8: 176 mA TX peak, 93 mA RX]
+link_adv_ms = 100  # ms, [estimate: connectable advertising until the gateway scan hits and connects]
+link_connect_ms = 150  # ms, [estimate: 5 rounds of 30 ms: parameters, MTU, subscribe]
+link_handshake_ms = 150  # ms, [estimate: 5 dependent packets of one 30 ms interval each: four HELLOs [checked: link spec.md section 8.2, last item, snapshot 60d1346], then SETUP and its ACK]. A lost HELLO adds 500 ms [checked: same section]
+link_publish_ms = 60  # ms, [estimate: publish and acknowledge, 2 intervals]
+link_call_ms = 60  # ms, [estimate: the gateway writes a setting with setting_write, one call and its reply]
+link_close_ms = 60  # ms, [estimate: close and disconnect]
+# --- the wait
+bound_ms = 0  # ms, 0 = a real wake from Link (LINK-NEEDS 1); 50 = the bounded wait of development
+lswake_ms = 0.5  # ms, [estimate: resume from light sleep]
+lswake_ma = 30  # mA, [estimate]

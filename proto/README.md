@@ -29,7 +29,7 @@ four oneofs (`command`, `reply`, `event`, and `BatchStep.command`).
 
 | Number | Member | What it does |
 | --- | --- | --- |
-| 1 | `describe` | board, chip, framework, build, firmware version, reset reason, life state, uptime |
+| 1 | `describe` | board, chip, framework, build, firmware version, reset reason, life state, uptime, device id (at most 16 bytes, empty when the device has no identity) |
 | 2 | `supported` | one flag for each command the device handles |
 | 3 to 8 | `pin_setup`, `pin_write` (with an optional hold), `pin_read`, `pin_watch`, `analog_read`, `pwm_write` | pins |
 | 9 to 12 | `setting_list`, `setting_read`, `setting_write`, `settings_reset` | settings, by field number |
@@ -63,8 +63,10 @@ nanopb, so it fits the 244 bytes of one Bluetooth LE packet. Rules for the next 
 - In the oneofs of the largest messages use bool, enum, string, bytes with a bound, or a message. A ranged
   `int32` is counted tighter by Link than by nanopb (nanopb counts 10 bytes); only the largest member of a
   oneof counts, so keep a ranged number out of the member that is the largest.
-- Every string, bytes and repeated field has a `buf.validate` bound, and every number a range. Link refuses a
-  proto without them.
+- Every string, bytes and repeated field has a `buf.validate` bound. Link's plugin refuses an unbounded string,
+  bytes or repeated field. Nothing checks the range of a number: a range is a rule of this API, kept by hand.
+- `DescribeReply` (the largest reply that is not a batch result) is 180 bytes in Link and 180 in nanopb
+  (162 before `device_id`). It is a member of the `reply` oneof, so it is below the 240 of the largest message.
 
 ## Use in a product
 

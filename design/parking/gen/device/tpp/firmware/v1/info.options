@@ -7,5 +7,6 @@ tpp.firmware.v1.DescribeReply.chip max_length:16
 tpp.firmware.v1.DescribeReply.framework max_length:16
 tpp.firmware.v1.DescribeReply.build max_length:24
 tpp.firmware.v1.DescribeReply.firmware_version max_length:16
+tpp.firmware.v1.DescribeReply.device_id max_size:16
 tpp.firmware.v1.SupportedReply.text max_length:24
 tpp.firmware.v1.UnknownReply.text max_length:24

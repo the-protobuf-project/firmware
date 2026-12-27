@@ -49,6 +49,14 @@ struct Rig {
   }
   /// Runs until the session is open on both sides.
   bool RunOpen() { return RunUntil([this] { return device->state() == tpp::link::State::Open && host.opened; }); }
+  /// The host closes the session and opens a new one over the same wire (the wire is never closed): true when both sides are Open again.
+  bool Reopen() {
+    const std::uint32_t before = host.opens;
+    if (!host.end_session(now).ok()) return false;
+    RunTo(now + 200);  // the CLOSE reaches the device, which loses its session
+    if (device->state() == tpp::link::State::Open || !host.begin_session(host.opens + 1000, now).ok()) return false;
+    return RunUntil([this, before] { return device->state() == tpp::link::State::Open && host.opens > before; });
+  }
   /// Calls GetBay and runs until the answer is there; false when it did not come.
   bool GetBay(const char* name = "bay") {
     return host.get_bay(name, now).ok() && RunUntil([this] { return host.bay_answer.done; }, 1000);

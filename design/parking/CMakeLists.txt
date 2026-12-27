@@ -47,7 +47,7 @@ target_include_directories(tpp_fw_parking INTERFACE gen/device gen/host would-ge
 target_link_libraries(tpp_fw_parking INTERFACE tpp_fw_parking_pb tpp_link_cpp tpp_link_memory tpp_link_os tpp_link)
 target_compile_options(tpp_fw_parking INTERFACE ${tpp_fw_cxx_flags})
 
-# The tests (one program, three files): googletest if CMake finds it, else the minigtest of the runtime, else plain asserts (-DTPP_FW_PLAIN=ON asks for them).
+# The tests (one program, four files): googletest if CMake finds it, else the minigtest of the runtime, else plain asserts (-DTPP_FW_PLAIN=ON asks for them).
 option(TPP_FW_PLAIN "Use plain asserts, not googletest or minigtest" OFF)
 find_package(Threads REQUIRED)
 find_package(GTest QUIET)
@@ -69,7 +69,7 @@ else()
   set(tpp_fw_test_defs TPP_FW_PLAIN=1)
 endif()
 enable_testing()
-add_executable(parking_test test/reports_test.cpp test/decide_test.cpp test/settings_test.cpp)
+add_executable(parking_test test/reports_test.cpp test/decide_test.cpp test/settings_test.cpp test/fault_test.cpp)
 target_link_libraries(parking_test PRIVATE ${tpp_fw_test_libs})
 target_compile_definitions(parking_test PRIVATE ${tpp_fw_test_defs})
 add_test(NAME parking_test COMMAND parking_test)

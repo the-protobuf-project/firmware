@@ -14,9 +14,9 @@ module_extra_ua = 1  # uA, [estimate: leakage; no external flash]
 sensor_rest_ua = 0.1  # uA, [estimate: load switch, as on the S3]
 light_rest_ua = 2.9  # uA, [published: nordicsemi.com/Products/nRF54L15: top of the sleep range, System ON idle]. Only for the break-even line
 # --- the product (same as the S3 cases)
-measure_interval_s = 30  # s, [estimate: same as the S3 cases]
+measure_interval_s = 30  # s, the battery default of the parking sensor; it is a setting, written over Link with the general command setting_write
 changes_per_day = 40  # a day, [estimate]
-heartbeat_s = 600  # s, [estimate]
+heartbeat_s = 900  # s, the battery default of the parking sensor (a decision of the design, part 5 of shape.md; not a measured value)
 # --- wake from System OFF, radio start
 wake_ms = 10  # ms, [estimate: reset, startup, hw start, read of the retained block; no boot loader]
 wake_ma = 3.0  # mA, [estimate from published: nordicsemi.com/Products/nRF54L15: 128 MHz CPU 503 CoreMark at 193 CoreMark/mA is 2.6 mA]

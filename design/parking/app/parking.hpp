@@ -10,6 +10,8 @@
 
 /// The owner's application: it measures both levels on an alarm, decides, reports a change, and answers GetBay.
 struct App : parking::v1::ParkingApp<App> {
+  static constexpr std::uint32_t kFailLimit = 10;  ///< Failed readings in a row after which a level is Unknown (a decision of the design, not a setting).
+
   /// The device started: both levels are Unknown until enough readings agree. The two alarms begin.
   void started() {
     upper_ = tpp::fw::Decider(runner().now());
@@ -40,7 +42,7 @@ struct App : parking::v1::ParkingApp<App> {
 
  private:
   /// The measuring alarm: reads both parts, decides each level, and reports when one of them changed.
-  /// A failed reading changes nothing.
+  /// One failed reading changes nothing; kFailLimit in a row make the level Unknown, which is a change.
   void measure(std::uint64_t now) {
     const tpp::fw::Thresholds limits = thresholds();
     const bool upper_changed = upper_.feed(parts.upper.read_mm(), limits, now);
@@ -48,11 +50,11 @@ struct App : parking::v1::ParkingApp<App> {
     if (upper_changed || lower_changed) report(parking::v1::kReasonChange);
   }
 
-  /// The two distances and the confirm count of the settings, as the decider takes them.
+  /// The two distances and the confirm count of the settings, and the limit of failures, as the decider takes them.
   tpp::fw::Thresholds thresholds() const {
     return {static_cast<std::uint32_t>(settings.occupied_below_mm),
             static_cast<std::uint32_t>(settings.free_above_mm),
-            static_cast<std::uint32_t>(settings.confirm_count)};
+            static_cast<std::uint32_t>(settings.confirm_count), kFailLimit};
   }
 
   /// Sends the bay with its reason and the next number (used up even when the report cannot go: the host then sees a gap).

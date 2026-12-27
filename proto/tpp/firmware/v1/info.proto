@@ -55,6 +55,13 @@ message DescribeReply {
     (google.api.field_behavior) = OUTPUT_ONLY,
     (buf.validate.field).duration = {gte: {}, lte: {seconds: 315360000}}
   ];
+
+  // The identity of this device, at most 16 bytes. It is set once for each device. It is empty
+  // when the device has no identity.
+  bytes device_id = 11 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).bytes.max_len = 16
+  ];
 }
 
 // The commands that a device handles. One flag for each member of the command oneof,

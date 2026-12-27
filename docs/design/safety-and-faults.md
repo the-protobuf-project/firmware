@@ -1,10 +1,10 @@
 # Safety and faults: parts 9 and 11
 
-**Status:** draft, step 3 (Depth). Parts 9 and 11 of the design. The numbered parts 1 to 6 are in [design.md](../design.md). The pico store (the open point of part 2) is in [pico-store.md](pico-store.md).
+**Status:** draft, step 3 (Depth). Parts 9 and 11 of the design. Parts 1 to 6 are in [shape.md](shape.md), part 10 (power) is in [power.md](power.md), and [design.md](../design.md) is the index. The pico store (the open point of part 2) is in [pico-store.md](pico-store.md). The first draft was changed to agree with the lead's rulings of 27 December: strapping pins as inputs, the refusal statuses, the hold-expiry counter, the log lines in the retained block.
 
 **Nothing here has run on a board.** "Compiled" is not "tested". "Ran on this computer" is not "ran on a board". This file has no code of its own: it is design.
 
-**What was read.** Link as two read-only snapshots: link at `60d1346` (short name lk:) and runtime-cpp at `ae96e81` (rt:). Parts 2, 3 and 4 of design.md. The notes of step 2 (QH = `docs/notes/Q-hardware.md`). The Pico SDK 2.3.1 (SDK = `src/rp2_common`, `src/rp2350` and `src/boards` of it) and FreeRTOS-Kernel V11.3.3 (FRK) on this computer. Zephyr 4.5.1 headers (ZI). Vendor pages, read through a summarising fetch tool, so a quote is the tool's reading of the page:
+**What was read.** Link as two read-only snapshots: link at `60d1346` (short name lk:) and runtime-cpp at `ae96e81` (rt:). Parts 2, 3 and 4 of shape.md. The notes of step 2 (QH = `docs/notes/Q-hardware.md`). The Pico SDK 2.3.1 (SDK = `src/rp2_common`, `src/rp2350` and `src/boards` of it) and FreeRTOS-Kernel V11.3.3 (FRK) on this computer. Zephyr 4.5.1 headers (ZI). Vendor pages, read through a summarising fetch tool, so a quote is the tool's reading of the page:
 
 | short | page |
 |---|---|
@@ -14,7 +14,7 @@
 
 Marks are those of design.md ("How to read the marks"). A decision has no mark.
 
-**New words.** "Hold time": the time an output may stay away from its safe value without a new write. "Pad hold": the chip feature of ESP32 that latches a pad's level (`gpio_hold_en`). The two are never shortened to "hold". "Fault counters": ours; Link's own event counters are another thing [checked: rt:link/platforms/boards/pico2w/tpp_link.cmake:35, option `TPP_LINK_COUNTERS`].
+**Words** (they are in the Names table of design.md). "Hold time": the time an output may stay away from its safe value without a new write. "Pad hold": the chip feature of ESP32 that latches a pad's level (`gpio_hold_en`). The two are never shortened to "hold". "Fault counters": ours; Link's own event counters are another thing [checked: rt:link/platforms/boards/pico2w/tpp_link.cmake:35, option `TPP_LINK_COUNTERS`].
 
 ---
 
@@ -23,10 +23,10 @@ Marks are those of design.md ("How to read the marks"). A decision has no mark.
 **Decision.**
 
 1. **Three lists.** The board's pin table says which pins may be used at all. The wiring in `firmware.yaml` says which pins the project uses. The general pin commands reach wired pins only.
-2. **Refused for ever, by the board's table:** flash, PSRAM, USB, boot (strapping) pins, Link's own UART pins, and on the Pico 2 W the radio's pins. No wiring and no command can reach them.
+2. **Refused for ever, by the board's table:** flash, PSRAM, USB, Link's own UART pins, and on the Pico 2 W the radio's pins. No wiring and no command can reach them. **A strapping (boot) pin** is refused as an output and for every command, and the wiring may name it as an **input only**: a button on GPIO0 is allowed, read by the application, never reached by a command.
 3. **Every wired output has a safe value.** An output marked "needs the link" has also a hold time limit `max_hold_ms`.
-4. **`pins: open` is for development.** The pin commands then reach any pin the board's table allows. A release build refuses it.
-5. **A refused pin gets an error, never silence.** The Link status is PERMISSION_DENIED (7) or OUT_OF_RANGE (11).
+4. **`pins: open` is for development.** The pin commands then reach any pin the board's table allows (a strapping pin never, see 2). A release build (`fw build --release`, part 15) refuses it.
+5. **A refused pin gets an error, never silence.** The Link status is PERMISSION_DENIED (7) or OUT_OF_RANGE (11). Link has no name for either; the device sends the number with a cast until Link names them (LINK-NEEDS entry 5).
 6. **Checked twice.** `firmware.yaml` is checked when building. The same table is checked again on the device.
 7. **Hardware first.** Before our code runs a pin is what the chip and the board make it. The safe state of anything that matters is made by a pull resistor on the board, and the safe value in the wiring must be the same level. The build check enforces it.
 8. **Hold time.** An output marked "needs the link" is written with a time. Without a new write it returns to safe when the time ends, whether the link is up or not.
@@ -37,7 +37,7 @@ Marks are those of design.md ("How to read the marks"). A decision has no mark.
 
 | list | says | who writes it | who reads it | default |
 |---|---|---|---|---|
-| **board's pin table** | which pins exist, which are refused and why, what each pin does at reset (pull), which can do ADC, PWM, wake | us, one per board; its folder is part 15's | build check; compiled into the device | none: a pin missing from it does not exist |
+| **board's pin table** | which pins exist, which are refused and why, what each pin does at reset (pull), which can do ADC, PWM, wake | us, one per board: `boards/NAME/pins.yaml` in the capability `firmware` of runtime-cpp (part 15) | build check; compiled into the device | none: a pin missing from it does not exist |
 | **wiring** (`firmware.yaml`) | which pins the project uses, their role, each output's safe value, the external pull, "needs the link", `max_hold_ms` | the owner | build check; compiled into the device | a pin not named is not wired |
 | **general pin commands** | read, write, mode of a pin | the host | the device | reach wired pins only. With `pins: open`: any pin the board's table allows |
 
@@ -62,7 +62,7 @@ wiring:
 | ESP32-S3 | 26 to 32 | SPI flash and PSRAM | [published: IDF gpio.html: GPIO26 to 32 are usually taken by the SPI flash and the PSRAM] |
 | ESP32-S3 | 33 to 37 | octal flash or PSRAM, on modules that have it; free on a module with quad flash | [published: IDF gpio.html: with octal flash or PSRAM, GPIO33 to 37 are its upper data lines and strobe] |
 | ESP32-S3 | 19, 20 | USB-JTAG; used as GPIO it disables USB-JTAG | [published: IDF gpio.html] |
-| ESP32-S3 | 0, 3, 45, 46 | strapping pins: boot mode (0, 46), VDD_SPI voltage (45), 3 is named a strapping pin and the page does not say what it selects | [published: HDG; IDF gpio.html] |
+| ESP32-S3 | 0, 3, 45, 46 | strapping pins: boot mode (0, 46), VDD_SPI voltage (45), 3 is named a strapping pin and the page does not say what it selects. **Input only:** the wiring may name one as an input (a button), no output and no command may | [published: HDG; IDF gpio.html] |
 | ESP32-S3 | 43, 44 | the console UART0: ROM log and bootloader log | [checked: rt:link/platforms/boards/esp32s3/board_config.h: UART0_TX 43, UART0_RX 44]; [published: HDG, U0TXD and U0RXD pulled up at reset] |
 | ESP32-S3 | the pins of Link's UARTs | Link opens them. Defaults: UART1 17 and 18, UART2 15 and 16 | [checked: rt:link/platforms/boards/esp32s3/board_config.h]. The build check reads them from the same `firmware.yaml` (`transports`), not from a copy |
 | RP2350 on the Pico 2 W | 23, 24, 25, 29 | the radio (CYW43): power, data, chip select, clock. 29 is also VSYS for the ADC | [checked: SDK src/boards/include/boards/pico2_w.h:129-155: `CYW43_DEFAULT_PIN_WL_REG_ON 23`, `..._DATA_OUT 24`, `..._CS 25`, `..._CLOCK 29`; :105-115] |
@@ -72,7 +72,7 @@ wiring:
 
 The wake pins and RTC capability of a pin are columns of the same table (S3: RTC pads are GPIO 0 to 21 [checked: QH row 2, from IDF sleep_modes.html]).
 
-**Open (strapping pins as inputs).** This design refuses strapping pins. A button on GPIO0 is common on boards. Reading it as an input is harmless after boot. A relaxation would let the wiring name a strapping pin as an input and never let a command touch it. Not decided here.
+**Strapping pins as inputs (decided).** A button on GPIO0 is common on boards, and reading it after boot is harmless. So the wiring may name a strapping pin as an **input**, and nothing may drive it: the build check refuses a strapping pin wired as an output or as PWM, and the device table has the pin in the mask of pins that no command reaches. The pin is read by the application (a part), never by `pin_read`, `pin_setup` or `pin_watch`. What the pin does at reset is the board's business: the button must not be held at reset.
 
 ### What a refusal looks like
 
@@ -85,23 +85,23 @@ Link's status numbers are those of google.rpc.Code [checked: lk:docs/spec.md:573
 | not wired, and `pins: wired` | PERMISSION_DENIED (7) | `reason=not_wired` |
 | wired, and the request does not fit its role (a write to an input, ADC on a pin with no ADC) | PERMISSION_DENIED (7) | `reason=role` |
 | "needs the link" output: hold time missing, 0 or above `max_hold_ms` | OUT_OF_RANGE (11) | `reason=hold` |
-| the life state serves no pin commands (part 4: Boot, Unclaimed, Updating, Safe) | UNIMPLEMENTED (12), which Link itself gives when no handler is installed [checked: design.md part 5, test `BlankAppAnswersUnimplementedToSwitchLed`] | none |
+| the life state serves no pin commands (part 4: Boot, Unclaimed, Updating, Safe) | UNIMPLEMENTED (12), which Link itself gives when no handler is installed [checked: shape.md part 5, test `BlankAppAnswersUnimplementedToSwitchLed`] | none |
 
 The reason is not in the Link reply. The C function `tpp_link_reply` can carry detail bytes with a status other than OK [checked: rt:link/include/tpp/link/functions.h:84]. The C++ reply cannot: `fail(Rpc)` has "no detail" [checked: rt:link/include/tpp/link/cpp/call.hpp:100-104]. So the reason is in the log ring (part 11) and in the pin list that the device service gives (part 7).
 
-**Open (Link's C++ names).** The enum `Rpc` has names only for the statuses Link produces [checked: rt:link/include/tpp/link/cpp/status.hpp:85-96]. 7 and 11 need `static_cast<Rpc>(7)`. `fail` takes the cast and passes it on [checked: call.hpp:104]. A need for Link, small: names for 5, 7, 11.
+**Link's C++ names (decided).** The enum `Rpc` has names only for the statuses Link produces [checked: rt:link/include/tpp/link/cpp/status.hpp:85-96]. The device sends 7 and 11 with `static_cast<Rpc>(7)` and `static_cast<Rpc>(11)`: `fail` takes the cast and passes it on [checked: call.hpp:104]. The cast was not compiled here. Names for 5, 7, 11 and 16, and a place for the reason, are asked of Link (LINK-NEEDS entry 5); when they exist the casts go.
 
 ### Checked twice
 
-**When building** (the Rust tool of part 14; today nothing reads `firmware.yaml` [checked: design.md part 5, "What is generated"]). Errors, each with the pin and the reason:
+**When building** (`fw check` of part 15, which uses the reader of `firmware.yaml` that the plugin of part 14 shares; today nothing reads `firmware.yaml` [checked: shape.md part 5, "What is generated"]). Errors, each with the pin and the reason:
 
-1. A wired pin that the board's table does not allow, or refuses.
+1. A wired pin that the board's table does not allow, or refuses. A strapping pin wired as anything but an input.
 2. A pin wired twice (a bus may share its pins).
 3. An output with no `safe`.
 4. A pin of Link's UART in `transports` wired as something else.
 5. An output with `needs_link` and no `max_hold_ms`, or no `external_pull`, or an `external_pull` that is not its safe level.
 6. Wake pins of mixed levels, or not RTC pads (part 2).
-7. `pins: open` in a release build. How a build is marked release is part 15's.
+7. `pins: open` in a release build (`fw build --release`, part 15).
 
 A warning: any other output with no `external_pull`. The warning is the rule of this part in small: the safe state is made in hardware.
 
@@ -193,7 +193,7 @@ For anything that moves or heats, the facts about Link today:
 
 **Why.** The link has no authentication today. A device with every pin reachable is a remote GPIO for anyone who can open the link. One mistyped pin number would then toggle a flash pin, a strapping pin or the radio's. With three lists the worst a peer can do is limited to what the owner wired, and a wired output has a safe value, a hold time and a pull resistor. The cost is one more thing to write (the wiring), which the owner writes anyway for parts. `pins: open` gives the freedom back for development, in the open and not in a release.
 
-**Open (summary).** Strapping pins as inputs. Pad hold across the ROM. RP2350 pads in dormant and Pstate. The C++ names of 7 and 11. The place of the board's pin table (part 15). How a build is marked release (part 15). Whether the quiet 5 s of `safe_after` is right for a given load (a first value, part 4).
+**Open (summary of part 9).** Pad hold across the ROM. RP2350 pads in dormant and Pstate. Whether the quiet 5 s of `safe_after` is right for a given load (a first value, part 4). Settled and no longer open: strapping pins as inputs (decision 2), the C++ names of 7 and 11 (LINK-NEEDS entry 5), the place of the board's pin table and the mark of a release build (part 15).
 
 ---
 ## 11. When things go wrong
@@ -222,7 +222,7 @@ What each framework's watchdog does, and what the runner does about it. The maxi
 
 **What the runner does, in one rule.** Never leave the watchdog armed across the wait. The ESP-IDF page does not say what the task watchdog does across light sleep, the Pico SDK text does not say what the hardware watchdog does in dormant, and the maxima are far shorter than a battery device's waits (minutes). With the watchdog off during the wait, none of these answers is needed.
 
-What the rule costs: a handler that hangs is caught after `wd_ms`, not at once. A hang **inside the wait** is not caught (the runner's wait always has an end: the next alarm or Link's deadline, and "only something from outside" when nothing is due, part 3). A lost wake is the OS port's problem and Link's (LN item 1).
+What the rule costs: a handler that hangs is caught after `wd_ms`, not at once. A hang **inside the wait** is not caught (the runner's wait always has an end: the next alarm or Link's deadline, and "only something from outside" when nothing is due, part 3). A lost wake is the OS port's problem and Link's (LINK-NEEDS entry 1).
 
 Each handler is fed before it runs. A handler that legitimately takes long (a store write of up to about 0.5 s on the Pico, a long erase of the update service) feeds the watchdog between its pieces.
 
@@ -249,7 +249,9 @@ A fixed struct of 32 bytes [estimate], in the retained block (`tpp_hw_retained`,
 
 **How it is kept current.** Before each handler the runner writes `running_kind` and `running_id` and the check: three stores [estimate: under 20 cycles]. After it returns it writes "none". The crash then leaves the id of what was running. A crash in the middle of those stores spoils the check, and the record is dropped; the reset reason is still known. No flash is touched.
 
-**Where the retained block lives.** On ESP-IDF in `RTC_NOINIT_ATTR` memory. The IDF page says only that such values keep their value after a wake from deep sleep [published: IDF memory-types.html]. Threads of the ESP-IDF repository say they also survive software, panic and watchdog resets, and that a power-on clears them, and that a brown-out is uncertain [published: GitHub issues 2973 and 7718 of espressif/esp-idf, read through a search summary, not opened]. On the Pico in `__uninitialized_ram`, which keeps its value across a reset [checked: SDK pico_platform_sections/include/pico/platform/sections.h:167-173]; the Pstate sleep needs `__persistent_data` [checked: low_power.h:51-52]. The magic and the check decide whether to trust it.
+**What else is in the retained block.** Part 10 ([power.md](power.md)) lists what a wake from deep sleep needs: a magic number and checksum, the clock offset, the due times of kept alarms, the small state of the application, a wake counter (at most 64 bytes [estimate]). This part adds the crash record (32), the fault counters (about 32) and `report_pending`: about 130 bytes in all [estimate: 64 + 32 + 32 + 1, rounded]. power.md's list does not name the crash record and the counters yet; reported to the lead. The two parts keep separate checks, so a bad record spoils only itself.
+
+**Where the retained block lives.** On ESP-IDF the crash record is in `RTC_NOINIT_ATTR` memory (it must survive a panic and a watchdog reset, not only a deep sleep; part 10's list may use `RTC_DATA_ATTR`). The IDF page says only that such values keep their value after a wake from deep sleep [published: IDF memory-types.html]. Threads of the ESP-IDF repository say they also survive software, panic and watchdog resets, and that a power-on clears them, and that a brown-out is uncertain [published: GitHub issues 2973 and 7718 of espressif/esp-idf, read through a search summary, not opened]. On the Pico in `__uninitialized_ram`, which keeps its value across a reset [checked: SDK pico_platform_sections/include/pico/platform/sections.h:167-173]; the Pstate sleep needs `__persistent_data` [checked: low_power.h:51-52]. The magic and the check decide whether to trust it.
 
 **Open (retention by reset reason).** The official page is silent on each reset reason. If a reason clears the block, the record is "reset reason only", still reported.
 
@@ -259,13 +261,15 @@ In the retained block, 16-bit, saturating, about 32 bytes [estimate]. They are c
 
 | counter | what |
 |---|---|
-| restarts by reason | one for each value of `tpp_hw_reset_reason`: power on, reset pin, software, watchdog, brown-out, wake from deep sleep, crash, unknown [checked: design.md part 2, "reset"] |
+| restarts by reason | one for each value of `tpp_hw_reset_reason`: power on, reset pin, software, watchdog, brown-out, wake from deep sleep, crash, unknown [checked: shape.md part 2, "reset"] |
 | link losses | one for each Link reason: retries, close, peer restart, transport down, setup timeout, MTU [checked: rt:link/include/tpp/link/codes.h:148-158] |
 | dropped posts | records that a full queue dropped (part 3) |
 | store failures | a put or get that did not succeed |
 | slow handlers | handlers that took more than `slow_ms` (10 ms as a first value [assumed, part 3]); with the longest time in ms and its `running_id`. The clock is milliseconds, so a handler under 1 ms is not seen [checked: rt:link/platforms/os/os.h:26-47, millisecond clock] |
 | faulty parts | a bit for each part that failed Check or failed several times in a row |
-| hold expiries | an output went safe because its hold time ended (part 9). **Added to the list of counters; a proposal** |
+| hold expiries | an output went safe because its hold time ended (part 9) |
+| refusals | a call that the radio rule of part 13 refused (PERMISSION_DENIED), counted for each radio transport |
+| idle closes | a session that the device closed because no call was accepted for `idle_close_s` (part 13) |
 
 ### After a restart: report once
 
@@ -289,7 +293,7 @@ A ring of 32 entries of 8 bytes in RAM: 256 bytes [estimate]. It is not retained
 
 Codes: Boot, state change, link open, link lost with reason, pin refused with reason (part 9), hold expired, part fault, store failure, slow handler, post dropped. It is read by one command with a `since` cursor, in pieces that fit one Link message (the size bound is part 7's). Writing an entry is a few stores and never blocks. A full ring overwrites the oldest.
 
-**Proposed.** Keep the last 4 entries in the retained block too, so a crash leaves a short tail. Not decided: it costs 32 retained bytes.
+**Later option, not now.** Keep the last 4 entries in the retained block too, so a crash leaves a short tail. It costs 32 retained bytes, and the retained block holds only what part 10 lists and this part's crash record and counters.
 
 ### Health: one byte in the beacon
 
@@ -302,7 +306,7 @@ Codes: Boot, state change, link open, link lost with reason, pin refused with re
 | 6 | an output was forced safe (hold time or lost link) and has not been written since |
 | 7 | reserved, 0 |
 
-The layout is a proposal for the beacon's owner: the beacon is part of the parking sensor and of part 10. **Open:** with `bluetooth::Connect` Link owns the advertising: the service UUID in the advertising data (21 bytes) and the name (1 to 29 bytes) in the scan response [checked: lk:docs/api.md:1803-1804]. There is no room for our own byte there. The application's own advertising is possible with `bluetooth::Use`, never run on a radio and never tried beside a beacon [checked: rt:link/drivers/bluetooth/bluetooth.hpp:80-83]. So the health byte depends on LN item 4. On a transport with no beacon (serial, UDP) it is only in the device information.
+The layout is a proposal for the beacon's owner: the beacon is part of the parking sensor and of part 10 ([power.md](power.md)); whether the beacon goes on every wake or only on a change and at the heartbeat is the owner's decision, with both numbers in part 10. **Open:** with `bluetooth::Connect` Link owns the advertising: the service UUID in the advertising data (21 bytes) and the name (1 to 29 bytes) in the scan response [checked: lk:docs/api.md:1803-1804]. There is no room for our own byte there. The application's own advertising is possible with `bluetooth::Use`, never run on a radio and never tried beside a beacon [checked: rt:link/drivers/bluetooth/bluetooth.hpp:80-83]. So the health byte depends on LINK-NEEDS entry 4. On a transport with no beacon (serial, UDP) it is only in the device information.
 
 ### How to find a fault in a device that cannot be reached by cable
 
@@ -310,7 +314,7 @@ From the cheapest way to see the device to the most expensive:
 
 | reach | what you can see | needs |
 |---|---|---|
-| beacon only (a gateway or a phone in range) | the health byte: state Safe or LinkLost, crash seen, part faulty, store failed, output forced safe | the beacon (LN item 4) |
+| beacon only (a gateway or a phone in range) | the health byte: state Safe or LinkLost, crash seen, part faulty, store failed, output forced safe | the beacon (LINK-NEEDS entry 4) |
 | Link over Bluetooth or UDP | the restart report, the device information with the counters and the crash reason, the log ring, the last crash record from the store | an open link; in Safe too |
 | a power cycle | the store keeps the last crash record and the counters of the last crash, and the crash count | the store |
 | cable | the same as Link, plus the framework's own console (panic output) | access |
@@ -330,4 +334,6 @@ The state Safe (part 4) must not be a way to lose the device.
 
 **Why.** It is large. The ESP32-S3 has 512 kB of internal RAM [assumed: from memory of the datasheet, not read]. A dump would go over a link whose messages are at most 1024 bytes by default (`max_message` [checked: lk:docs/generator.md:87, 687]) and from a device that is already faulty. It holds the settings, keys and everything in RAM, and Link has no confidentiality or authentication without its protected session [checked: lk:docs/spec.md:806]: anyone in range could read it. It needs a dump partition and flash writes in a crash. The record answers the usual question ("what was running, how often, since when") in 32 bytes, and the cable is there when a full dump is needed.
 
-**Open (summary).** The task watchdog in automatic light sleep. The retention of the retained block by reset reason. The RP2350 watchdog in dormant. The beacon's room (LN item 4). Two proposals: the hold-expiry counter and the last four log entries in the retained block.
+**Open (summary of part 11).** The task watchdog in automatic light sleep. The retention of the retained block by reset reason, and whether part 10's list and this part's share one block (above). The RP2350 watchdog in dormant. The beacon's room (LINK-NEEDS entry 4). 
+
+**Decided since the first draft** (rulings of 27 December): the hold time stays beside the PING of part 4; the hold-expiry counter is in the list; the last log lines in the retained block are a later option, not now; a strapping pin may be wired as an input only; refusals are PERMISSION_DENIED (7) and OUT_OF_RANGE (11), sent with a cast until Link names them; a release build is `fw build --release` and the pin table is `boards/NAME/pins.yaml` (part 15).

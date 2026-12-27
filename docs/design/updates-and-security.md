@@ -2,11 +2,11 @@
 
 **Status:** draft, step 3. Part 12 (updates) and part 13 (security). Nothing is built. Nothing in this file has run on a board. "Compiled" is not "tested". "Ran on this computer" is not "ran on a board".
 
-**What was read.** [design.md](../design.md) parts 1 to 6 (the life states, the commands, hw). Link as two read-only snapshots: link at 60d1346 and runtime-cpp at ae96e81. The vendor pages named below, read as text, not through a summarising tool. The SDKs on this computer. The marks are the ones of design.md ("How to read the marks"). Short names:
+**What was read.** [shape.md](shape.md) parts 1 to 6 (the life states, the commands, hw); the index is [design.md](../design.md). The first draft was changed to agree with the lead's rulings of 27 December (updates: keep awake on trial, a second check at finish, the hw group, the Pico 2; security: the switch, the radio rule, the idle close). Link as two read-only snapshots: link at 60d1346 and runtime-cpp at ae96e81. The vendor pages named below, read as text, not through a summarising tool. The SDKs on this computer. The marks are the ones of design.md ("How to read the marks"). Short names:
 
 | short | place |
 |---|---|
-| D | docs/design.md of this repository. |
+| D | docs/design/shape.md of this repository (parts 1 to 6). |
 | rt: | the repository runtime-cpp at ae96e81. Paths start at `link/`. |
 | lk: | the repository link at 60d1346. |
 | PFX, CM | `design/prefix/README.md` and `design/commands/README.md` of this repository. |
@@ -38,7 +38,7 @@
 | 1 | **Begin.** The peer sends the build name, board, chip, version and size of the image. The device runs its checks (12.5). On success the state becomes **Updating** and the framework prepares the other slot. | ours, then framework |
 | 2 | **Write.** The peer sends chunks, each with its offset. The device writes each one and answers with the offset it has stored. Outputs marked "needs the link" are safe; alarms are paused (part 4). | ours, framework writes |
 | 3 | **Finish.** The framework checks the signature over the whole image. The device reads the build name and version again from the written image and compares them again (12.5). Only then the slot is made bootable, once, on trial. The flag *on trial* is set. | framework checks; ours decides |
-| 4 | **Restart.** Boot, Check, LinkWait, Running, as in part 4, on the new image. While the flag is set, the runner holds **keep awake**, so the device does not deep-sleep: a deep sleep ends in a restart, and a restart before the confirm means the old slot. | boot loader; ours |
+| 4 | **Restart.** Boot, Check, LinkWait, Running, as in part 4, on the new image. While the flag is set, the runner holds **keep awake**, so the device does not deep-sleep: a deep sleep ends in a restart, and a restart before the confirm means the old slot. (This is decided: keep awake while on trial.) | boot loader; ours |
 | 5 | **Confirm.** Check passed, the link opened again, and the peer sent a confirm. The runner calls the framework's confirm and the flag clears. For a device nobody watches the healthy time replaces the peer's confirm. The healthy time starts when Check passes. First value 10 minutes [assumed; the same number as the crash count's healthy minutes in part 4]. | ours calls framework |
 | 6 | **Failure.** A failed check, a failed signature, a cancel, or a link lost for too long: back to Running or LinkLost on the old image, as part 4 already says. A restart on trial: the old image boots and reports "update rolled back" in the device information. | ours |
 
@@ -137,13 +137,13 @@ How the serial numbers come: DATA header 3 bytes + REQUEST header 5 (id 1, call 
 
 ### Open
 
-- **Open (Pico 2: no signature check without OTP).** The decision says the running firmware checks a signature without fuses. On the Pico the framework gives that only through OTP. The only other check is the SDK's mbedtls, whose folder is empty here. Closing it needs a download (the mbedtls release the SDK names) or an owner choice to burn OTP on that board. Neither was done. Until then a Pico 2 build has **no** signed update, and says so in the device information. Reported to the lead.
+- **Pico 2: no signed update until the owner chooses (decided).** The decision says the running firmware checks a signature without fuses. On the Pico the framework gives that only through OTP. The only other check is the SDK's mbedtls, whose folder is empty here. Closing it needs a download (the mbedtls release the SDK names, into the SDK) or an owner choice to burn OTP on that board. Neither was done and neither is done by this design. Until the owner chooses, a **Pico 2 build has no signed update, and says so in the device information**; an image can still be written by cable (part 15).
 - **Open (`rom_explicit_buy`).** The SDK header marks it "todo SECURE only" [checked: SDK bootrom.h:959]. Whether that means Arm Secure state (the SDK default) or secure boot was not read. It needs `flash_safe_execute`, which part 2's open about FreeRTOS cores already covers.
 - **Open (arduino-esp32).** Where `UPDATE_SIGN` is defined is not found [checked: AGH platform.txt, no match]. The prebuilt libraries of release 4.0.0 were not opened for the rollback option. Resume by offset has no call.
 - **Open (ESP-IDF: which call verifies).** The OTA page says signed updates verify without Secure Boot with the two options. The error text of `esp_ota_end()` and `esp_ota_set_boot_partition()` names a signature failure only "if secure boot is enabled" [checked: IDF OTA]. Which call does the check in this mode needs the source.
-- **Open (deep sleep and rollback).** Keep awake on trial is a rule of this design, from "a restart before the confirm goes back". Whether ESP-IDF's boot loader counts a deep-sleep wake as such a restart was not read (the option `CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP` exists; its effect on rollback was not read) [checked: ALB defconfig.common:5 shows the option].
-- **Open (the standard table).** A later client-stream call as a **new general row** would hit the prefix rule. A product's `link.lock` starts with the general rows and appends its own, so the new row would sit where shipped products already have a product row. The rows then differ, and every id is disabled [checked: PFX, locks/other.link.lock and "Test 3"; lk:docs/spec.md:789-795, via D part 6]. Part 6's own Open on this is closed for update by the carrier above; it stays open for a later stream.
-- **Open (hw).** Part 2 lists about twenty functions and none for updates. The framework calls above need a small group in hw (begin, write at offset, finish, is on trial, confirm). Names are not decided here.
+- **Keep awake on trial (decided); one thing not read.** The rule stands: the runner holds keep awake while the flag *on trial* is set. What was not read is whether ESP-IDF's boot loader counts a deep-sleep wake as a restart before the confirm; the option `CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP` exists and its effect on rollback was not read [checked: ALB defconfig.common:5 shows the option]. The rule does not need the answer.
+- **Open (the standard table).** A later client-stream call as a **new general row** would hit the prefix rule. (One table per link is asked of Link: LINK-NEEDS entry 3.) A product's `link.lock` starts with the general rows and appends its own, so the new row would sit where shipped products already have a product row. The rows then differ, and every id is disabled [checked: PFX, locks/other.link.lock and "Test 3"; lk:docs/spec.md:789-795, via D part 6]. Part 6's own Open on this is closed for update by the carrier above; it stays open for a later stream.
+- **The hw group for updates (decided).** Part 2 lists about twenty functions and none for updates. The framework calls above need a small group in hw: begin, write at an offset, finish, is on trial, confirm. The group is added to part 2's table; its exact names and signatures are named in step 4 or in the build, not here.
 
 ---
 
@@ -151,13 +151,15 @@ How the serial numbers come: DATA header 3 bytes + REQUEST header 5 (id 1, call 
 
 **Decision.** Today nothing in Link authenticates a peer, and Link's own encryption is in no runtime. So:
 
-1. **Radio transports read only.** Until Link has encryption, a build with a radio transport (UDP over Wi-Fi, Bluetooth) serves **reading** over that transport: information, health, state. Pin writes, settings changes, restart and update are answered with a refusal, **Link status PERMISSION_DENIED (7)**, unless `firmware.yaml` sets the named development switch.
-2. **The development switch** is `dev_open_radio` (the name is a proposal). It is **off by default**. The build prints a warning line when it is on. The device information shows it.
+1. **Radio transports read only.** Until Link has encryption, a build with a radio transport (UDP over Wi-Fi, Bluetooth) serves **reading** over that transport: information, health, state. Pin writes, settings changes, restart and update are answered with a refusal, **Link status PERMISSION_DENIED (7)**, unless `firmware.yaml` sets the development switch `dev_open_radio`.
+2. **The development switch** is `dev_open_radio`. It is **off by default**. The build prints a warning line when it is on. The device information shows it.
 3. **Bluetooth pairing.** Where the stack can pair, the Link option `encrypted` is **on**.
 4. **Signed updates hold on every transport** (12.3).
 5. **Keys and identity in flash are readable by anyone with the board in hand**, because fuses stay untouched.
 6. **The beacon is public.** A gateway cannot tell a true one from a false one until beacons are signed, which waits for Link's keys.
 7. **The claim is a flag**, not protection.
+8. **The device closes a quiet session.** A session with no accepted call for `idle_close_s` (a build value, first value 30 s [assumed]) is closed by the device, and refusals are counted. This limits holding the one connection (13.7).
+9. **The memory transport is refused by `fw check` in a release build** (13.2).
 
 ### 13.1 Facts of today
 
@@ -183,16 +185,16 @@ How the serial numbers come: DATA header 3 bytes + REQUEST header 5 (id 1, call 
 | **USB or serial cable** | Whoever holds the cable end: the board in hand. | Everything above. Also flash the chip by its ROM download mode, which is stronger than any Link command [assumed for the ESP32-S3; for the Pico, see 12.3]. | Nothing in Link: serial has a CRC and no authentication [checked: lk:docs/spec.md:285]. Only physical access. A cable is trusted. |
 | **UDP over Wi-Fi** | Anyone on the same network. Anyone who can route to the device. Anyone who has the Wi-Fi password. A forged source address on the same network. | Everything above. Reset the session. Publish false readings. | The network's own key (the framework's Wi-Fi security, not designed here). The OS socket is connected to one peer [checked: udp.c:57-65], which drops other sources [assumed: the lwIP rule was not read] and does nothing against a forged source. **Not** Link. |
 | **Bluetooth** | Anyone inside radio range who scans, connects and, with `encrypted` on, pairs. The stack's Just Works needs no passkey, so any phone can pair. | Everything above, once connected. Hold the one connection. | With `encrypted` off: nothing. With it on: a pairing that **any** peer can complete (13.4). Nothing ever ran on a radio. |
-| **Memory transport of tests** | The code in the same program, both ends. No outside reach. | Everything above, by design: it is the test wire. | It exists only in test builds. [assumed: no check yet keeps it out of a product build; a proposal is in the report] |
+| **Memory transport of tests** | The code in the same program, both ends. No outside reach. | Everything above, by design: it is the test wire. | It exists only in test builds: `fw check` refuses the memory transport in a release build (part 15) [decision; the check is not written]. |
 
 ### 13.3 The rule for radio transports
 
-**Which commands.** Allowed over UDP and Bluetooth: device information, list of commands, health, state (the reading members of ExecuteCommand, and a product method that its proto marks `NO_SIDE_EFFECTS` [proposal: part 6 already uses `idempotency_level` for repeats]). Refused: every member that writes a pin or PWM, changes or resets settings, restarts, or takes any part of an update; every other product method.
+**Which commands.** Allowed over UDP and Bluetooth: device information, list of commands, health, state (the reading members of ExecuteCommand: `describe`, `supported`, `pin_read`, `analog_read`, `setting_list`, `setting_read`, `health`, `log_read`; and a product method counts as reading **only if its proto marks it `NO_SIDE_EFFECTS`**). Refused: every member that writes a pin or PWM, changes or resets settings, restarts, or takes any part of an update; `pin_setup`, `pin_watch` and `log_level` **count as writing** (they change what a pin does, what the device sends, and what it logs); every other product method.
 
-**How a refusal looks.** The handler answers the call with status **PERMISSION_DENIED (7)** and no body. A batch with one writing step is refused whole and no step runs.
+**How a refusal looks.** The handler answers the call with status **PERMISSION_DENIED (7)** and no body. A batch with one writing step is refused whole and no step runs. **Every refusal is counted** (the counter "refusals" of part 11's list).
 
 - Why 7, not 16 (UNAUTHENTICATED): 16 says "no valid credentials", and there is nothing to log in with. Link says a call never ends with UNAUTHENTICATED because of a final ACK [checked: lk:docs/spec.md:571]. Why not FAILED_PRECONDITION: Link already uses it for NOT_OPEN [checked: rt:link/include/tpp/link/cpp/status.hpp:92].
-- **Open:** Link's C++ `Rpc` enum has **no name** for 7, and its C header has no `TPP_LINK_STATUS_PERMISSION_DENIED` [checked: status.hpp:85-95; rt:link/include/tpp/link/codes.h:103-120]. The handler can still send the number: `Reply::fail` takes an `Rpc` and the spec accepts 0..16 [checked: rt:link/include/tpp/link/cpp/call.hpp:104; lk:docs/spec.md:473]. `static_cast<Rpc>(7)` was not compiled. A caller reads any value 0..16 [checked: status.hpp:84]. Link should name 7 and 16: a need for LINK-NEEDS.
+- **Link's names (decided: cast now, ask Link).** Link's C++ `Rpc` enum has **no name** for 7, and its C header has no `TPP_LINK_STATUS_PERMISSION_DENIED` [checked: status.hpp:85-95; rt:link/include/tpp/link/codes.h:103-120]. The handler sends the number: `Reply::fail` takes an `Rpc` and the spec accepts 0..16 [checked: rt:link/include/tpp/link/cpp/call.hpp:104; lk:docs/spec.md:473]. The device uses `static_cast<Rpc>(7)`; the cast was not compiled here. A caller reads any value 0..16 [checked: status.hpp:84]. Link is asked to name 5, 7, 11 and 16 (LINK-NEEDS entry 5).
 
 **Per transport.** Each transport is its own `Connection` with its own storage [assumed: from Link's one-binding-per-stack rule], so the runner knows which transport a call came on. A build that lists a cable and a radio keeps writes on the cable and refuses them on the radio.
 
@@ -227,13 +229,13 @@ The parking sensor's beacon is an advertisement. Anyone in range can:
 - **follow** the device: nothing in Link's Bluetooth code sets a private address [checked: `rg` over `rt:link/platforms/stacks/bluetooth` finds no privacy or random-address call; NimBLE picks the address type itself], so the address is the stack's default and is treated as fixed [assumed];
 - **send a false beacon** with the same content.
 
-A gateway cannot tell without signed beacons. Signed beacons wait for Link's keys. They are not invented here. Whether the beacon and Link's service share one advertisement was never run [checked: A1 §5; LN item 4].
+A gateway cannot tell without signed beacons. Signed beacons wait for Link's keys. They are not invented here. Whether the beacon and Link's service share one advertisement was never run [checked: A1 §5; LINK-NEEDS entry 4].
 
 ### 13.7 One connection, and a battery
 
-- **Anyone in range can hold the one connection.** There is one connection at a time [checked: lk:docs/api.md:1708-1709]. A stranger who connects (and pairs, if `encrypted` is on) keeps the gateway out until they leave. **What limits it today:** only the 10,000 ms `setup_timeout` for a session that never opens, and the Bluetooth link's own supervision, which Link does not set [checked: lk:docs/spec.md:461; assumed for supervision]. An open session that stays quiet has no limit [checked: lk:docs/spec.md:463; D, Not checked].
+- **Anyone in range can hold the one connection.** There is one connection at a time [checked: lk:docs/api.md:1708-1709]. A stranger who connects (and pairs, if `encrypted` is on) keeps the gateway out until they leave. **What limits it today:** only the 10,000 ms `setup_timeout` for a session that never opens, and the Bluetooth link's own supervision, which Link does not set [checked: lk:docs/spec.md:461; assumed for supervision]. An open session that stays quiet has no limit in Link [checked: lk:docs/spec.md:463; design.md, Not checked]. **What limits it in this design:** the device closes a session that has had no accepted call for `idle_close_s` (a build value, first value 30 s [assumed]), and counts the refusals. A stranger can connect again at once, so the rule shortens a hold, it does not end it. A PING answered by Link is not an accepted call.
 - **Anyone in range can wake the device again and again.** Connectable advertising goes on and restarts after every connection [checked: lk:docs/api.md:1803-1804]. BTstack's port advertises every 30 ms [checked: rt:link/platforms/stacks/bluetooth/btstack/start.c:16]; NimBLE's interval was not read. Each connection attempt and each refused call costs radio time and processing. **What limits it today:** nothing but Link's own bounds, which cap the work per received packet (one packet in reply; one HELLO each 100 ms in a session) [checked: lk:docs/spec.md §8.2, §10.7]. There is no limit on how often.
-- The life-state rule "a battery device sleeps" and the one-year goal (Goals, D) have no defence here. That is **Open** for the owner.
+- The life-state rule "a battery device sleeps" and the one-year goal (Goals, design.md) have no defence against repeated wake-ups here. That is **Open** for the owner.
 
 ### 13.8 The claim
 
@@ -244,8 +246,8 @@ The Unclaimed state accepts only the claim service (part 4). A claim sets the ow
 | what | cable | UDP | Bluetooth | memory (tests) | by what |
 |---|---|---|---|---|---|
 | Reading information, health, state | open | open | open | open | nothing: public by decision |
-| Pin writes, settings, restart | **allowed** | **refused** (7) | **refused** (7) | allowed | the radio rule (ours); lifted by `dev_open_radio` |
-| The product's non-reading methods | allowed | refused | refused | allowed | the radio rule |
+| Pin writes, settings, restart; `pin_setup`, `pin_watch`, `log_level` | **allowed** | **refused** (7) | **refused** (7) | allowed | the radio rule (ours); lifted by `dev_open_radio` |
+| The product's methods that are not marked `NO_SIDE_EFFECTS` | allowed | refused | refused | allowed | the radio rule |
 | Image written to flash by update | signed | signed | signed (refused anyway) | signed | the framework's check (12.2); the Pico 2 has none without OTP |
 | Image written by a person with a cable | **not protected** | n/a | n/a | n/a | needs eFuse or OTP; never burned |
 | Old signed image replayed | partly | partly | partly | partly | the version check (ours); no counter in hardware |
@@ -254,9 +256,9 @@ The Unclaimed state accepts only the claim service (part 4). A claim sets the ow
 | Session cannot be reset by a stranger | no | no | no | no | Link: any peer can send CLOSE or a HELLO that echoes the nonce |
 | Keys and identity in flash | **readable** | n/a | n/a | n/a | fuses untouched |
 | Bay state beacon true | n/a | n/a | **no**: readable, followable, forgeable | n/a | waits for signed beacons and Link's keys |
-| One connection kept free | n/a | n/a | **no** | n/a | nothing |
+| One connection kept free | n/a | n/a | **partly**: a quiet session is closed after `idle_close_s` | n/a | the idle close (ours) |
 | Battery safe from wake-ups | n/a | no | **no** | n/a | nothing |
-| Device owned by the owner | the claim is a flag: **no** | no | no | no | nothing |
+| Device owned by the owner | the claim is a flag: **no** | no | no | no | nothing (the claim stays a flag) |
 
 ### Rejected
 
@@ -272,7 +274,7 @@ The Unclaimed state accepts only the claim service (part 4). A claim sets the ow
 ### Open
 
 - **Open (the claim over radio).** The claim is open on every transport (13.8). A stranger in range can claim a new device first. Refusing the claim over radio would make a radio-only device impossible to claim. The owner decides.
-- **Open (the one connection and the battery).** Nothing limits them today (13.7). A proposal is in the report.
-- **Open (pairing).** Whether the ESP32-S3 and Pico 2 W stacks use Secure Connections, and whether bonds survive a restart, was not read. A lost bond on NimBLE is not handled.
-- **Open (the status).** Link should name PERMISSION_DENIED (7) and UNAUTHENTICATED (16) in its C and C++ headers.
-- **Open (the memory transport).** Nothing yet keeps it out of a product build.
+- **Open (waking the device again and again).** Nothing limits it today (13.7). The idle close of 13.7 limits only how long one stranger holds the connection. The owner decides whether a device that sees many refusals in a short time should stop advertising for a while; the counter of refusals is the data for it.
+- **Open (pairing).** Whether the ESP32-S3 and Pico 2 W stacks use Secure Connections, and whether bonds survive a restart, was not read. A lost bond on NimBLE is not handled. Options for passkey and bonding are asked of Link (LINK-NEEDS entry 6); until they exist the stack's own default is used and the radio rule stands.
+- **The status (decided).** PERMISSION_DENIED (7), sent with a cast. Link is asked to name 7 and 16 in its C and C++ headers (LINK-NEEDS entry 5).
+- **The memory transport (decided).** `fw check` refuses it in a release build. The check is not written.

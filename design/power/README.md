@@ -1,12 +1,15 @@
-# power: the battery estimate of design part 10
+# power: the battery estimate of design part 10 (power.md)
 
-One Rust file with no dependencies reads a plain parameter file and prints the average current of each consumer, the total, and the battery life. The result is in `docs/power.md`. Nothing here was measured on a board: every number in a parameter file is [published] (a vendor's number) or [estimate], and says so.
+One Rust file with no dependencies reads a plain parameter file and prints the average current of each consumer, the total, and the battery life. The result is in [`docs/design/power.md`](../../docs/design/power.md). Nothing here was measured on a board: every number in a parameter file is [published] (a vendor's number) or [estimate], and says so.
 
 | file | what |
 |---|---|
 | `power.rs` | the calculation, 193 lines with 7 tests |
-| `s3-idf-wake.params` | parking sensor on an ESP32-S3 module, ESP-IDF, a real wake from Link (LINK-NEEDS 1) |
-| `s3-idf-bound50.params` | the same with the 50 ms bounded wait of development (only `bound_ms` differs) |
+| `s3-idf-wake.params` | parking sensor on an ESP32-S3 module, ESP-IDF, a real wake from Link (LINK-NEEDS 1), a beacon on every wake |
+| `s3-idf-wake-on-change.params` | the same with a beacon only on a change and at the heartbeat (only `beacon_bursts` differs: 0): the owner's other choice |
+| `s3-idf-bound50.params` | `s3-idf-wake` with the 50 ms bounded wait of development (only `bound_ms` differs) |
+| `s3-idf-light.params` | a sensor that rests in light sleep and never restarts (a real wake): the other kind of sleeper, for the section "With the wake, and with the 50 ms wait" |
+| `s3-idf-light-bound50.params` | the same with the 50 ms wait (`bound_ms` 50, `bound_rests` 1: the wait cuts the rest too) |
 | `s3-arduino.params` | the same with the prebuilt arduino-esp32 libraries: no automatic light sleep |
 | `nrf54l15.params` | the Nordic nRF54L15 on Zephyr, the chip that reaches a year if the S3 does not |
 | `s3-standing-connection.params` | the rejected alternative: a standing Bluetooth connection with a long connection interval |
@@ -24,16 +27,20 @@ rustc --edition 2021 --test power.rs -o "$OUT/power_test" && "$OUT/power_test"
 "$OUT/power" s3-idf-bound50.params
 "$OUT/power" s3-arduino.params
 "$OUT/power" nrf54l15.params
+"$OUT/power" s3-idf-wake-on-change.params
+"$OUT/power" s3-idf-light.params
+"$OUT/power" s3-idf-light-bound50.params
 ```
 
 Run from this folder. A `name=value` after the file replaces that parameter, so a question is one command:
 
 ```sh
 "$OUT/power" s3-idf-wake.params measure_interval_s=60      # a longer interval
-"$OUT/power" s3-idf-wake.params beacon_bursts=0            # no beacon, no radio start on a plain wake
+"$OUT/power" s3-idf-wake.params beacon_bursts=0            # no beacon, no radio start on a plain wake (= s3-idf-wake-on-change)
 "$OUT/power" s3-idf-wake.params battery_mah=1500 reg_iq_ua=0.1   # battery C, a CR123A
 "$OUT/power" s3-idf-wake.params module_extra_ua=3000       # what a dev board adds, as a guess
-"$OUT/power" s3-idf-bound50.params bound_rests=1 rest_ua=240 wake_ms=0.5 wake_ma=30   # the bound counted as a due time
+"$OUT/power" s3-idf-wake-on-change.params bound_ms=50     # the 50 ms wait with a beacon only on a change
+"$OUT/power" s3-idf-light.params bound_ms=50 bound_rests=1   # the bound counted as a due time (= s3-idf-light-bound50)
 ```
 
 The exit code is 0, or 2 for a missing parameter, a bad number or a missing file.

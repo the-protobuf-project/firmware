@@ -15,7 +15,7 @@
 typedef enum _parking_v1_BayLevel_State {
     /* Not set. The device never sends it. */
     parking_v1_BayLevel_State_STATE_UNSPECIFIED = 0,
-    /* The sensor has no reading it can trust, for example just after start, or when it is faulty. */
+    /* The sensor has no reading it can trust: just after start, or after ten failed readings in a row. */
     parking_v1_BayLevel_State_STATE_UNKNOWN = 1,
     /* No vehicle: the distance is above the free-above limit. */
     parking_v1_BayLevel_State_STATE_FREE = 2,
@@ -84,9 +84,10 @@ typedef struct _parking_v1_ReportBayResponse {
 
 /* The settings of the parking sensor. The host changes them with the setting commands
  of tpp.firmware.v1, by field number. Every field is a scalar. The comment of each
- field gives its range and its default. */
+ field gives its range and its default. The defaults themselves live in firmware.yaml;
+ the comments repeat them for people. */
 typedef struct _parking_v1_Settings {
-    /* How often the sensors measure, in seconds. Range 1 to 3600. Default 2. */
+    /* How often the sensors measure, in seconds. Range 1 to 3600. Default 30. */
     int32_t measure_interval_s;
     /* How often the device reports the bay when nothing changes, in seconds. Range 10 to 86400. Default 900. */
     int32_t heartbeat_s;

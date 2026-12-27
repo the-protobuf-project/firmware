@@ -1,6 +1,6 @@
 // helpers.hpp: what the tests of the parking sensor share: the times of a fresh device, a script for a part, the standard commands setting_read and setting_write,
-// and the times at which a part was read. Times are milliseconds. The device starts at 1000; with the defaults it measures at 3000, 5000, 7000, ... and the third equal
-// reading (at 7000) decides.
+// and the times at which a part was read. Times are milliseconds. The device starts at 1000; with the defaults (30 s) it measures at 31000, 61000, 91000, ... and the third
+// equal reading (at 91000) decides.
 #ifndef TPP_FW_TEST_HELPERS_HPP_
 #define TPP_FW_TEST_HELPERS_HPP_
 
@@ -17,8 +17,9 @@ namespace tpp_fw_test {
 using tpp::link::Rpc;
 namespace pv = parking::v1;
 
-inline constexpr std::uint64_t kSettled = 7500;      ///< After the third reading of a fresh device, and before the fourth.
-inline constexpr std::uint64_t kHeartbeat = 907000;  ///< The heartbeat after the change at 7000: 900 s later.
+inline constexpr std::uint64_t kPeriod = 30000;       ///< The measuring interval of the defaults.
+inline constexpr std::uint64_t kSettled = 91500;      ///< After the third reading of a fresh device, and before the fourth.
+inline constexpr std::uint64_t kHeartbeat = 991000;   ///< The heartbeat after the change at 91000: 900 s later.
 
 inline constexpr std::uint32_t kFail = UINT32_MAX;  ///< In a script: a reading that fails.
 
@@ -88,7 +89,7 @@ inline std::vector<std::uint64_t> ReadTimes(Rig& r, std::uint32_t ms) {
   return times;
 }
 
-/// A fresh device, open, and settled: both levels Free at 1500 mm. Reports so far: the start report and one change (at 7000).
+/// A fresh device, open, and settled: both levels Free at 1500 mm. Reports so far: the start report and one change (at 91000).
 inline bool Settled(Rig& r) {
   if (!r.Start() || !r.RunOpen()) return false;
   r.RunTo(kSettled);
