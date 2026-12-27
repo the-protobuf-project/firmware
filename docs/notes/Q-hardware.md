@@ -1,6 +1,7 @@
 # Q-hardware: the smallest hardware function set, per framework
+Scratch folders named here were not kept.
 Read 2026-12-27. Nothing built, flashed or run. Marks: [C] CHECKED (file:line or URL), [P] PUBLISHED (vendor number, where), [A] ASSUMED or ESTIMATE (not read, not run). A row carries [C] unless a clause says [A]. "SDK-below" = the framework has no call; its SDK has one.
-Aliases. EMB=/Users/srikanthkandarp/Projects/personal/the-protobuf-project/embedded  SDK=EMB/.toolchains/pico/pico-sdk/src/rp2_common  FRK=EMB/.toolchains/pico/FreeRTOS-Kernel/portable/ThirdParty  ZI=EMB/.toolchains/zephyr/zephyr/include/zephyr  ZS=EMB/.toolchains/zephyr/zephyr  LNK=/private/tmp/claude-501/s/301663901606/scratchpad/shape/snap/runtime-cpp/link/platforms
+Aliases. EMB=embedded  SDK=EMB/.toolchains/pico/pico-sdk/src/rp2_common  FRK=EMB/.toolchains/pico/FreeRTOS-Kernel/portable/ThirdParty  ZI=EMB/.toolchains/zephyr/zephyr/include/zephyr  ZS=EMB/.toolchains/zephyr/zephyr  LNK=link/platforms in the snapshot of runtime-cpp (scratch folder)
 IDF=https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/api-reference/ (S3 pages; only sleep_modes was also read for C6)  ARD=https://docs.espressif.com/projects/arduino-esp32/en/latest/ (page says core 4.0.0, built on ESP-IDF 5.5, not 6.1)  AGH=https://github.com/espressif/arduino-esp32/blob/ (tag 4.0.0: cores/esp32/main.cpp; master: esp32-hal-misc.c)  APICO=https://arduino-pico.readthedocs.io/en/latest/  API=https://github.com/arduino/ArduinoCore-API/blob/master/api/Common.h  AVR=https://github.com/arduino/ArduinoCore-avr/blob/master/
 Pages were read through a summarising fetch tool, so a quote is the tool's reading of the page. ISR column: "doc" = the page says so; "n/s" = not stated.
 

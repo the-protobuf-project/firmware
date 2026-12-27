@@ -1,0 +1,20 @@
+# Link rules for the host side of the same table, written by hand. The rows are the rules of link.yaml; the other names let the device and the host live in one test program
+# (link generator.md 12.13): own C++ namespaces, own file names, own table name. The table of rows, and so the lock, is the same.
+version: v1
+max_message: 244
+services:
+  - match: "tpp.firmware.v1.Device"
+    cpp_namespace: tpp::firmware::v1::host_link
+    file_stem: tpp/firmware/v1/DeviceHost
+  - match: "parking.v1.Parking"
+    cpp_namespace: parking::v1::host_link
+    file_stem: parking/v1/ParkingHost
+table:
+  name: link_host
+methods:
+  - match: "tpp.firmware.v1.Device.PublishEvent"
+    kind: topic
+    direction: device_to_host
+  - match: "parking.v1.Parking.ReportBay"
+    kind: topic
+    direction: device_to_host

@@ -1,0 +1,122 @@
+// parking.hpp: ALL the code the owner writes for the parking sensor.
+#pragma once
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+
+#include "fw/decider.hpp"
+#include "parking.app.hpp"
+
+/// The owner's application: it measures both levels on an alarm, decides, reports a change, and answers GetBay.
+struct App : parking::v1::ParkingApp<App> {
+  /// The device started: both levels are Unknown until enough readings agree. The two alarms begin.
+  void started() {
+    upper_ = tpp::fw::Decider(runner().now());
+    lower_ = tpp::fw::Decider(runner().now());
+    arm_measure();
+    arm_heartbeat();
+  }
+
+  /// The link opened: the start report goes out, once. If it cannot go now, the next time the link opens it goes.
+  void link_up() {
+    if (!start_sent_) start_sent_ = report(parking::v1::kReasonStart).ok();
+  }
+
+  /// A setting was written and stored: both alarms follow the new values.
+  void settings_changed() {
+    arm_measure();
+    arm_heartbeat();
+  }
+
+  /// Asked before a setting is stored: the far distance must stay larger than the near one.
+  bool settings_allowed(const parking::v1::Settings& next) const { return next.free_above_mm > next.occupied_below_mm; }
+
+  /// Answers GetBay: the bay as it is now.
+  tpp::link::Rpc GetBay(const parking::v1::GetBayRequest&, parking::v1::Bay& bay) {
+    fill(bay, runner().now());
+    return tpp::link::Rpc::Ok;
+  }
+
+ private:
+  /// The measuring alarm: reads both parts, decides each level, and reports when one of them changed.
+  /// A failed reading changes nothing.
+  void measure(std::uint64_t now) {
+    const tpp::fw::Thresholds limits = thresholds();
+    const bool upper_changed = upper_.feed(parts.upper.read_mm(), limits, now);
+    const bool lower_changed = lower_.feed(parts.lower.read_mm(), limits, now);
+    if (upper_changed || lower_changed) report(parking::v1::kReasonChange);
+  }
+
+  /// The two distances and the confirm count of the settings, as the decider takes them.
+  tpp::fw::Thresholds thresholds() const {
+    return {static_cast<std::uint32_t>(settings.occupied_below_mm),
+            static_cast<std::uint32_t>(settings.free_above_mm),
+            static_cast<std::uint32_t>(settings.confirm_count)};
+  }
+
+  /// Sends the bay with its reason and the next number (used up even when the report cannot go: the host then sees a gap).
+  /// Every report restarts the count to the heartbeat.
+  tpp::link::Status report(parking::v1::Reason reason) {
+    parking::v1::ReportBayRequest request = parking_v1_ReportBayRequest_init_zero;
+    request.has_bay = true;
+    fill(request.bay, runner().now());
+    request.reason = reason;
+    sequence_ = (sequence_ == INT32_MAX) ? 1 : sequence_ + 1;
+    request.sequence = sequence_;
+    arm_heartbeat();
+    return ReportBay(request);
+  }
+
+  /// Sets the measuring alarm to the interval of the settings, in place of the old one.
+  void arm_measure() {
+    runner().cancel(measure_alarm_);  // NotFound when there is none yet: nothing to do
+    const std::uint64_t period_ms = 1000ull * static_cast<std::uint64_t>(settings.measure_interval_s);
+    measure_alarm_ = runner().every(period_ms, [this](std::uint64_t now) { measure(now); }).value_or(0);
+  }
+
+  /// Sets the heartbeat alarm to one heartbeat after now, in place of the old one.
+  void arm_heartbeat() {
+    runner().cancel(heartbeat_alarm_);
+    const std::uint64_t when = runner().now() + 1000ull * static_cast<std::uint64_t>(settings.heartbeat_s);
+    const auto beat = [this](std::uint64_t) { report(parking::v1::kReasonHeartbeat); };
+    heartbeat_alarm_ = runner().once(when, beat).value_or(0);
+  }
+
+  /// Writes the bay, both levels, as of time now.
+  void fill(parking::v1::Bay& bay, std::uint64_t now) const {
+    std::memcpy(bay.name, parking::v1::kBayName, sizeof parking::v1::kBayName);
+    bay.has_upper = true;
+    bay.has_lower = true;
+    fill(bay.upper, upper_, now);
+    fill(bay.lower, lower_, now);
+  }
+
+  /// Writes one level, as of time now.
+  static void fill(parking::v1::BayLevel& level, const tpp::fw::Decider& decider, std::uint64_t now) {
+    const std::uint64_t age_ms = now - decider.since();
+    level.state = state_of(decider.state());
+    const std::uint32_t mm = std::min<std::uint32_t>(decider.last_mm(), 10000);  // parking.proto: 0 to 10000
+    level.distance_mm = static_cast<std::int32_t>(mm);
+    level.has_state_age = true;
+    level.state_age.seconds = static_cast<std::int64_t>(age_ms / 1000);
+    level.state_age.nanos = static_cast<std::int32_t>(age_ms % 1000 * 1000000);
+  }
+
+  /// The state of the proto for the state of the decider.
+  static parking::v1::State state_of(tpp::fw::LevelState state) {
+    switch (state) {
+      case tpp::fw::LevelState::Free: return parking::v1::kStateFree;
+      case tpp::fw::LevelState::Occupied: return parking::v1::kStateOccupied;
+      case tpp::fw::LevelState::Unknown: break;
+    }
+    return parking::v1::kStateUnknown;
+  }
+
+  tpp::fw::Decider upper_;                 ///< The upper level.
+  tpp::fw::Decider lower_;                 ///< The lower level.
+  tpp::fw::AlarmId measure_alarm_ = 0;     ///< The measuring alarm.
+  tpp::fw::AlarmId heartbeat_alarm_ = 0;   ///< The heartbeat alarm.
+  std::int32_t sequence_ = 0;              ///< The number of the last report.
+  bool start_sent_ = false;                ///< The start report went out.
+};

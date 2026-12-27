@@ -1,8 +1,9 @@
 # P-payload: device payload code, nanopb or FlatBuffers or Cap'n Proto
+Scratch folders named here were not kept.
 
 Marks: CHECKED (file:line or URL), MEASURED (command), PUBLISHED (URL), ASSUMED/ESTIMATE.
 "Compiled" is not "tested". "Ran on this computer" is not "ran on a board". Nothing here ran on a board.
-Work folder: /private/tmp/claude-501/s/301663901606/scratchpad/shape/payload. Scripts there: cross.sh (objects, size), hostlink.sh (host link), san.sh (fuzz with ASan+UBSan), bfb.sh (Buffers-emitted .fbs).
+Work folder: the scratch folder of the payload test (not kept). Scripts there: cross.sh (objects, size), hostlink.sh (host link), san.sh (fuzz with ASan+UBSan), bfb.sh (Buffers-emitted .fbs).
 
 ## 1. Maintained runtime for small devices
 | | Runtime | Last release | Licence | Maintainer |
@@ -96,4 +97,4 @@ Not Cap'n Proto: C++ runtime does not build for a microcontroller as is, needs e
 Does the application stay the same when the codec changes? Yes, if it sees plain structs, not accessors. nanopb gives plain structs. FlatBuffers and Cap'n Proto give accessors on a buffer (or heap objects with the object API), which is a different API. The test program (api.h, cmd_t and rep_t, 4 functions per format, 34 to 53 lines per format in app_nanopb.c, app_fb.cpp, app_capnp.cpp) shows the shape: the codec is an adapter between a plain struct and bytes, and the application does not change. Nobody generates those plain structs for FlatBuffers or Cap'n Proto today: Buffers emits schemas only, Link names *.pb.h types. So "same application code" is achievable but needs a generator step that does not exist.
 
 ## 9. Not checked
-Anything on a board. RAM and stack. flatcc, c-capnproto (not on disk). Cap'n Proto without exceptions at run time. The Buffers rewrite itself (read, not built; installed binary is 0.2.4). More than one message pair. Link with a non-protobuf codec (read only). Go and Rust ecosystems beyond Buffers' README. Which phone BLE stack. A stray empty directory /tmp/x was created by one of my commands and removed at once (outside the allowed folders; empty).
+Anything on a board. RAM and stack. flatcc, c-capnproto (not on disk). Cap'n Proto without exceptions at run time. The Buffers rewrite itself (read, not built; installed binary is 0.2.4). More than one message pair. Link with a non-protobuf codec (read only). Go and Rust ecosystems beyond Buffers' README. Which phone BLE stack. A stray empty directory (x, in the system temp folder) was created by one of my commands and removed at once (outside the allowed folders; empty).

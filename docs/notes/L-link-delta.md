@@ -1,5 +1,6 @@
 # L-link-delta: what Link is now (runtime-cpp 18bf2f6, link 403cb23)
-Paths are inside the snapshots under /private/tmp/claude-501/s/301663901606/scratchpad/shape/snap/ : `rt/` = runtime-cpp, `lk/` = link; a path with no prefix is under `rt/link/` (e.g. `drivers/conn/conn.hpp`, `tests/service/...`, `include/tpp/link/cpp/...`). Labels: CHECKED = I read it at file:line; MEASURED = a command I ran; ESTIMATE = my inference.
+Scratch folders named here were not kept.
+Paths are inside the snapshots of runtime-cpp at 18bf2f6 and link at 403cb23 : `rt/` = runtime-cpp, `lk/` = link; a path with no prefix is under `rt/link/` (e.g. `drivers/conn/conn.hpp`, `tests/service/...`, `include/tpp/link/cpp/...`). Labels: CHECKED = I read it at file:line; MEASURED = a command I ran; ESTIMATE = my inference.
 I ran nothing but grep/cat and read-only `git rev-list|log`. "Tested" below is the repo's word (a test file exists and its README says it passes); I did not run any test, so none of it is MEASURED by me.
 MEASURED: `git -C embedded/runtime-cpp rev-list --count bf12d44..18bf2f6` = 95; `git -C embedded/link rev-list --count 74d0468..403cb23` = 139. All dated 2026-12-27 (git log).
 
