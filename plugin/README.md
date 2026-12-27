@@ -67,6 +67,12 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
   for a computer) and `NAME.app_main.cpp` (the entry for ESP-IDF).
 
+- The claim, off by default: the line `claim: BUTTON` at the top of
+  `firmware.yaml` names a wired button. A new device then waits, outputs safe,
+  until a host sends the command `claim`; holding the button gives the claim up.
+  Without the line the output is unchanged. **The claim is a flag and no
+  protection: it has no secret.**
+
 **Comes next:** the settings glue, the board's pin table (refused and
 strapping pins, wake pins), the build files of each framework, and the
 `max_hold_ms` column of the wiring table.

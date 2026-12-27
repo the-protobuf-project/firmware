@@ -10,6 +10,7 @@ pub const TOP: &[&str] = &[
     "proto",
     "build",
     "wiring",
+    "claim",
     "settings",
     "power",
     "beacon",

@@ -61,6 +61,11 @@ fn short(n: &str) -> String {
     n.rsplit('.').next().unwrap_or(n).to_owned()
 }
 
+/// The C++ member name of a part.
+pub fn ident(s: &str) -> String {
+    s.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
+}
+
 /// Reads the first number after `"key":` in the contract text.
 fn number(text: &str, key: &str) -> Option<u32> {
     let rest = text.split(&format!("\"{key}\":")).nth(1)?;
@@ -111,7 +116,6 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         }
     }
     let max_message = number(contract, "max_message").ok_or("the contract has no max_message")?;
-    let ident = |s: &str| s.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
     let rows = w
         .parts
         .iter()
