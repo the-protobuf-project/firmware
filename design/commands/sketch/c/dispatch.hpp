@@ -86,6 +86,20 @@ inline Status first(std::initializer_list<Status> l) {
   for (const Status s : l) if (!s) return s;
   return Status::Ok;
 }
+// Build rule: nanopb's struct holds every message of the proto (equal for most, larger where a range or a packed list is in the proto).
+TPP_NB_HOLDS_LINK(C_(GetInfoRequest_size), commands::c::v1::link::kGetInfoRequestMaxSize);
+TPP_NB_HOLDS_LINK(C_(Info_size), commands::c::v1::link::kInfoMaxSize);
+TPP_NB_HOLDS_LINK(C_(ReadPinRequest_size), commands::c::v1::link::kReadPinRequestMaxSize);
+TPP_NB_HOLDS_LINK(C_(ReadPinResponse_size), commands::c::v1::link::kReadPinResponseMaxSize);
+TPP_NB_HOLDS_LINK(C_(WritePinRequest_size), commands::c::v1::link::kWritePinRequestMaxSize);
+TPP_NB_HOLDS_LINK(C_(WritePinResponse_size), commands::c::v1::link::kWritePinResponseMaxSize);
+TPP_NB_HOLDS_LINK(C_(RestartRequest_size), commands::c::v1::link::kRestartRequestMaxSize);
+TPP_NB_HOLDS_LINK(C_(RestartResponse_size), commands::c::v1::link::kRestartResponseMaxSize);
+TPP_NB_HOLDS_LINK(C_(GetCapabilitiesRequest_size), commands::c::v1::link::kGetCapabilitiesRequestMaxSize);
+TPP_NB_HOLDS_LINK(C_(Capabilities_size), commands::c::v1::link::kCapabilitiesMaxSize);
+TPP_NB_HOLDS_LINK(C_(ExecuteBatchRequest_size), commands::c::v1::link::kExecuteBatchRequestMaxSize);
+TPP_NB_HOLDS_LINK(C_(ExecuteBatchResponse_size), commands::c::v1::link::kExecuteBatchResponseMaxSize);
+
 // Six registrations.
 inline Status serve(commands::c::v1::link::Device& d) {
   return first({d.GetInfo().Serve(one<GetInfoRequest, Info, do_info>()),

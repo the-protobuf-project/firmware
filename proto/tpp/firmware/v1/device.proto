@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "tpp/firmware/v1/analog.proto";
+import "tpp/firmware/v1/batch.proto";
+import "tpp/firmware/v1/control.proto";
+import "tpp/firmware/v1/events.proto";
+import "tpp/firmware/v1/info.proto";
+import "tpp/firmware/v1/pins.proto";
+import "tpp/firmware/v1/settings.proto";
+import "tpp/firmware/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DeviceProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The standard service of every device. Its table in Link is two rows, in every
+// product, for ever: one call, ExecuteCommand, and one topic from the device to the
+// host, PublishEvent. It grows only by members of the oneofs of its four messages.
+// A method is never added, and a name here is never changed: the hash of a row in
+// link.lock covers the id, the kind, the name, the input and the output.
+service Device {
+  // Runs one command and returns its result. Exactly one member of the request is
+  // set, and the reply holds the member of the same number. A member that the device
+  // does not know gets the member unknown.
+  rpc ExecuteCommand(ExecuteCommandRequest) returns (ExecuteCommandResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:executeCommand"
+      body: "*"
+    };
+  }
+
+  // Publishes one event of the device to the host. The host does not answer.
+  rpc PublishEvent(PublishEventRequest) returns (PublishEventResponse) {
+    option (google.api.http) = {
+      post: "/v1/device:publishEvent"
+      body: "*"
+    };
+  }
+}
+
+// One command. Exactly one member is set. Numbers 20 to 23 are kept for the update
+// commands: update_begin (20), update_chunk (21), update_finish (22) and
+// update_confirm (23). They are not defined yet.
+message ExecuteCommandRequest {
+  oneof command {
+    // Reads the description of the device.
+    DescribeCommand describe = 1 [(google.api.field_behavior) = OPTIONAL];
+    // Asks which commands the device supports.
+    SupportedCommand supported = 2 [(google.api.field_behavior) = OPTIONAL];
+    // Sets up a pin.
+    PinSetupCommand pin_setup = 3 [(google.api.field_behavior) = OPTIONAL];
+    // Drives an output pin.
+    PinWriteCommand pin_write = 4 [(google.api.field_behavior) = OPTIONAL];
+    // Reads a digital pin.
+    PinReadCommand pin_read = 5 [(google.api.field_behavior) = OPTIONAL];
+    // Starts or stops the watch on an input pin.
+    PinWatchCommand pin_watch = 6 [(google.api.field_behavior) = OPTIONAL];
+    // Reads an analog input.
+    AnalogReadCommand analog_read = 7 [(google.api.field_behavior) = OPTIONAL];
+    // Writes the ratio of a PWM output.
+    PwmWriteCommand pwm_write = 8 [(google.api.field_behavior) = OPTIONAL];
+    // Lists the settings, from the one after a number.
+    SettingListCommand setting_list = 9 [(google.api.field_behavior) = OPTIONAL];
+    // Reads one setting.
+    SettingReadCommand setting_read = 10 [(google.api.field_behavior) = OPTIONAL];
+    // Writes one setting.
+    SettingWriteCommand setting_write = 11 [(google.api.field_behavior) = OPTIONAL];
+    // Sets every setting back to its default.
+    SettingsResetCommand settings_reset = 12 [(google.api.field_behavior) = OPTIONAL];
+    // Reads the counters and the crash record.
+    HealthCommand health = 13 [(google.api.field_behavior) = OPTIONAL];
+    // Reads lines of the log.
+    LogReadCommand log_read = 14 [(google.api.field_behavior) = OPTIONAL];
+    // Sets how much the device logs.
+    LogLevelCommand log_level = 15 [(google.api.field_behavior) = OPTIONAL];
+    // Restarts the device.
+    RestartCommand restart = 16 [(google.api.field_behavior) = OPTIONAL];
+    // Runs up to four commands and returns a result for each.
+    BatchCommand batch = 17 [(google.api.field_behavior) = OPTIONAL];
+  }
+
+  reserved 20 to 23;
+}
+
+// The result of one command. The member that is set has the number of the command that it answers.
+message ExecuteCommandResponse {
+  oneof reply {
+    // The description of the device.
+    DescribeReply describe = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The commands the device supports.
+    SupportedReply supported = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of setting up a pin.
+    PinSetupReply pin_setup = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of driving a pin.
+    PinWriteReply pin_write = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The level of a pin.
+    PinReadReply pin_read = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of changing a watch.
+    PinWatchReply pin_watch = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The voltage of an analog input.
+    AnalogReadReply analog_read = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of writing a PWM ratio.
+    PwmWriteReply pwm_write = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // A page of the settings.
+    SettingListReply setting_list = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The value of one setting.
+    SettingReadReply setting_read = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of writing a setting.
+    SettingWriteReply setting_write = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of resetting the settings.
+    SettingsResetReply settings_reset = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The counters and the crash record.
+    HealthReply health = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // Lines of the log.
+    LogReadReply log_read = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of setting the log level.
+    LogLevelReply log_level = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of a restart command. The restart comes after it.
+    RestartReply restart = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of a batch.
+    BatchReply batch = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The device does not know the command.
+    UnknownReply unknown = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+
+  reserved 20 to 23;
+}
+
+// One event. Exactly one member is set.
+message PublishEventRequest {
+  oneof event {
+    // An input pin that is watched changed its level.
+    PinChangedEvent pin_changed = 1 [(google.api.field_behavior) = OPTIONAL];
+    // The device wrote a line to its log.
+    LogLine log_line = 2 [(google.api.field_behavior) = OPTIONAL];
+    // The device started.
+    StartedEvent started = 3 [(google.api.field_behavior) = OPTIONAL];
+    // The device found a fault.
+    FaultEvent fault = 4 [(google.api.field_behavior) = OPTIONAL];
+    // A setting changed its value.
+    SettingChangedEvent setting_changed = 5 [(google.api.field_behavior) = OPTIONAL];
+  }
+}
+
+// What a topic returns. It has no fields: a topic has no reply on the wire.
+message PublishEventResponse {}

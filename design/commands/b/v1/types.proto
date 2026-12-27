@@ -62,10 +62,22 @@ message WritePinReply {}
 // The result of Restart. It has no fields. The restart comes after the delay.
 message RestartReply {}
 
-// The result of ListCommands.
+// The result of ListCommands. One flag for each member of the command oneof, with the same
+// number. A flag is a bool: 2 bytes in every tool, so the size of this message is the
+// same in Link and in nanopb. A list of numbers is not: see README.md in this folder.
 message ListCommandsReply {
-  // The field numbers of ExecuteCommandRequest that the device handles, from 1 to 15.
-  repeated int32 known = 1 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).repeated = {max_items: 8, items: {int32: {gte: 1, lte: 15}}}];
+  // True when the device handles GetInfo.
+  bool get_info = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // True when the device handles ReadPin.
+  bool read_pin = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // True when the device handles WritePin.
+  bool write_pin = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // True when the device handles Restart.
+  bool restart = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // True when the device handles ListCommands.
+  bool list_commands = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // True when the device handles Batch.
+  bool batch = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // How a command ended.

@@ -2,6 +2,11 @@
 #pragma once
 #include <cstdint>
 
+// The rule for sizes: a buffer is as large as Link's bound (kXxxMaxSize, from buf.validate); nanopb's
+// struct size (xxx_size) must be at least as large, so the struct holds every message the proto allows.
+#define TPP_NB_HOLDS_LINK(nanopb_size, link_size) \
+  static_assert((nanopb_size) >= (link_size), #nanopb_size " is below Link's bound " #link_size)
+
 namespace shared {
 constexpr bool pin_ok(int pin) { return pin >= 0 && pin <= 48; }
 // A google.protobuf.Duration of at most 60 s, as milliseconds. False when it is outside.

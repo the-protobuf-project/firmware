@@ -13,7 +13,7 @@
 /** The names digest of the table: d(1), the digest of all 1 names. */
 #define LINK_TABLE_NAMES_DIGEST 0x1c533dbdu
 /** The digest of the payload schemas of all services. */
-#define LINK_TABLE_SCHEMA_DIGEST 0x76a78516u
+#define LINK_TABLE_SCHEMA_DIGEST 0x59f055d0u
 /** The digests of the table prefixes, d(0)..d(1). */
 extern const uint32_t link_table_prefix_digests[LINK_TABLE_N + 1u];
 /** The numbers above and the codec ids as one value. */

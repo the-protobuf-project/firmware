@@ -114,11 +114,22 @@ typedef struct _commands_b_v1_RestartReply {
     char dummy_field;
 } commands_b_v1_RestartReply;
 
-/* The result of ListCommands. */
+/* The result of ListCommands. One flag for each member of the command oneof, with the same
+ number. A flag is a bool: 2 bytes in every tool, so the size of this message is the
+ same in Link and in nanopb. A list of numbers is not: see README.md in this folder. */
 typedef struct _commands_b_v1_ListCommandsReply {
-    /* The field numbers of ExecuteCommandRequest that the device handles, from 1 to 15. */
-    pb_size_t known_count;
-    int32_t known[8];
+    /* True when the device handles GetInfo. */
+    bool get_info;
+    /* True when the device handles ReadPin. */
+    bool read_pin;
+    /* True when the device handles WritePin. */
+    bool write_pin;
+    /* True when the device handles Restart. */
+    bool restart;
+    /* True when the device handles ListCommands. */
+    bool list_commands;
+    /* True when the device handles Batch. */
+    bool batch;
 } commands_b_v1_ListCommandsReply;
 
 
@@ -163,7 +174,7 @@ extern "C" {
 #define commands_b_v1_ReadPinReply_init_default  {_commands_b_v1_Level_MIN}
 #define commands_b_v1_WritePinReply_init_default {0}
 #define commands_b_v1_RestartReply_init_default  {0}
-#define commands_b_v1_ListCommandsReply_init_default {0, {0, 0, 0, 0, 0, 0, 0, 0}}
+#define commands_b_v1_ListCommandsReply_init_default {0, 0, 0, 0, 0, 0}
 #define commands_b_v1_GetInfoArgs_init_zero      {0}
 #define commands_b_v1_ListCommandsArgs_init_zero {0}
 #define commands_b_v1_ReadPinArgs_init_zero      {0}
@@ -173,7 +184,7 @@ extern "C" {
 #define commands_b_v1_ReadPinReply_init_zero     {_commands_b_v1_Level_MIN}
 #define commands_b_v1_WritePinReply_init_zero    {0}
 #define commands_b_v1_RestartReply_init_zero     {0}
-#define commands_b_v1_ListCommandsReply_init_zero {0, {0, 0, 0, 0, 0, 0, 0, 0}}
+#define commands_b_v1_ListCommandsReply_init_zero {0, 0, 0, 0, 0, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define commands_b_v1_ReadPinArgs_pin_tag        1
@@ -184,7 +195,12 @@ extern "C" {
 #define commands_b_v1_GetInfoReply_firmware_version_tag 2
 #define commands_b_v1_GetInfoReply_reset_reason_tag 3
 #define commands_b_v1_ReadPinReply_level_tag     1
-#define commands_b_v1_ListCommandsReply_known_tag 1
+#define commands_b_v1_ListCommandsReply_get_info_tag 1
+#define commands_b_v1_ListCommandsReply_read_pin_tag 2
+#define commands_b_v1_ListCommandsReply_write_pin_tag 3
+#define commands_b_v1_ListCommandsReply_restart_tag 4
+#define commands_b_v1_ListCommandsReply_list_commands_tag 5
+#define commands_b_v1_ListCommandsReply_batch_tag 6
 
 /* Struct field encoding specification for nanopb */
 #define commands_b_v1_GetInfoArgs_FIELDLIST(X, a) \
@@ -237,7 +253,12 @@ X(a, STATIC,   SINGULAR, UENUM,    level,             1)
 #define commands_b_v1_RestartReply_DEFAULT NULL
 
 #define commands_b_v1_ListCommandsReply_FIELDLIST(X, a) \
-X(a, STATIC,   REPEATED, INT32,    known,             1)
+X(a, STATIC,   SINGULAR, BOOL,     get_info,          1) \
+X(a, STATIC,   SINGULAR, BOOL,     read_pin,          2) \
+X(a, STATIC,   SINGULAR, BOOL,     write_pin,         3) \
+X(a, STATIC,   SINGULAR, BOOL,     restart,           4) \
+X(a, STATIC,   SINGULAR, BOOL,     list_commands,     5) \
+X(a, STATIC,   SINGULAR, BOOL,     batch,             6)
 #define commands_b_v1_ListCommandsReply_CALLBACK NULL
 #define commands_b_v1_ListCommandsReply_DEFAULT NULL
 
@@ -265,11 +286,11 @@ extern const pb_msgdesc_t commands_b_v1_ListCommandsReply_msg;
 #define commands_b_v1_ListCommandsReply_fields &commands_b_v1_ListCommandsReply_msg
 
 /* Maximum encoded size of messages (where known) */
-#define COMMANDS_B_V1_COMMANDS_B_V1_TYPES_NB_H_MAX_SIZE commands_b_v1_ListCommandsReply_size
+#define COMMANDS_B_V1_COMMANDS_B_V1_TYPES_NB_H_MAX_SIZE commands_b_v1_GetInfoReply_size
 #define commands_b_v1_GetInfoArgs_size           0
 #define commands_b_v1_GetInfoReply_size          54
 #define commands_b_v1_ListCommandsArgs_size      0
-#define commands_b_v1_ListCommandsReply_size     88
+#define commands_b_v1_ListCommandsReply_size     12
 #define commands_b_v1_ReadPinArgs_size           11
 #define commands_b_v1_ReadPinReply_size          2
 #define commands_b_v1_RestartArgs_size           24
@@ -439,7 +460,7 @@ struct MessageDescriptor<commands_b_v1_RestartReply> {
 };
 template <>
 struct MessageDescriptor<commands_b_v1_ListCommandsReply> {
-    static PB_INLINE_CONSTEXPR const pb_size_t fields_array_length = 1;
+    static PB_INLINE_CONSTEXPR const pb_size_t fields_array_length = 6;
 /* The size define we are using may be defined conditionally guarded. */
 #if defined commands_b_v1_ListCommandsReply_size
     static PB_INLINE_CONSTEXPR const pb_size_t size = commands_b_v1_ListCommandsReply_size;

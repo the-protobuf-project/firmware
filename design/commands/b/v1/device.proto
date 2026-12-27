@@ -16,7 +16,7 @@ option java_package = "com.example.commands.b.v1";
 //
 // An unknown command: a request with no member set. A device skips a field it does
 // not know. It replies OUTCOME_UNKNOWN_COMMAND and cannot say which number came.
-// What the device knows: ListCommandsArgs. The reply lists field numbers.
+// What the device knows: ListCommandsArgs. The reply has one flag for each command.
 // Several commands: BatchArgs holds the steps. A step is the same oneof without
 // batch, so a batch cannot hold a batch. BatchReply holds one result for each.
 // A slow command: the device replies OUTCOME_ACCEPTED at once and works on. There is

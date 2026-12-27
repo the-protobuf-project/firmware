@@ -90,6 +90,11 @@ void run(const In& in, Out& out) {
 
 inline void handle(const Req& q, Rep& p) { run(q, p); }
 
+// The sizes of the two payloads. The inner messages travel inside body (288 bytes): the largest must fit.
+TPP_NB_HOLDS_LINK(A_(ExecuteCommandRequest_size), commands::a::v1::link::kExecuteCommandRequestMaxSize);
+TPP_NB_HOLDS_LINK(A_(ExecuteCommandResponse_size), commands::a::v1::link::kExecuteCommandResponseMaxSize);
+static_assert(A_(BatchArgs_size) <= 288 && A_(BatchReply_size) <= 288, "a batch does not fit in a body");
+
 // The only registration: one method.
 inline tpp::link::Status serve(commands::a::v1::link::Device& svc) {
   return svc.ExecuteCommand().Serve([](const Req& q, tpp::link::Reply<Rep> reply) -> tpp::link::Status {

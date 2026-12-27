@@ -1,0 +1,31 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: acme.parking.v1.Parking.GetDistance
+    input: acme.parking.v1.GetDistanceRequest
+    output: acme.parking.v1.GetDistanceResponse
+    hash: 4ae1693b
+    digest: 8ec8f82d
+  - id: 33
+    kind: call
+    name: acme.parking.v1.Parking.SetThreshold
+    input: acme.parking.v1.SetThresholdRequest
+    output: acme.parking.v1.SetThresholdResponse
+    hash: 55dbbfa9
+    digest: 3c63ba3b
+  - id: 34
+    kind: topic
+    name: tpp.general.v1.General.DeviceEvent
+    input: tpp.general.v1.DeviceEventRequest
+    output: tpp.general.v1.DeviceEventResponse
+    hash: cae490ba
+    digest: 4fae43be
+  - id: 35
+    kind: call
+    name: tpp.general.v1.General.ExecuteCommand
+    input: tpp.general.v1.ExecuteCommandRequest
+    output: tpp.general.v1.ExecuteCommandResponse
+    hash: 0be39608
+    digest: f577bf96

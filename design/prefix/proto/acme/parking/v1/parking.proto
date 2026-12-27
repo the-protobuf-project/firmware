@@ -1,0 +1,26 @@
+// The product service of the test: a parking sensor with two calls. Its package sorts BEFORE tpp.general, on purpose:
+// a first run over both protos would give the product rows the first ids, so the general rows would not be a prefix.
+syntax = "proto3";
+
+package acme.parking.v1;
+
+service Parking {
+  // Reads the last distance.
+  rpc GetDistance(GetDistanceRequest) returns (GetDistanceResponse);
+  // Sets the distance below which the sensor warns.
+  rpc SetThreshold(SetThresholdRequest) returns (SetThresholdResponse);
+}
+
+message GetDistanceRequest {}
+
+message GetDistanceResponse {
+  uint32 millimetres = 1;
+}
+
+message SetThresholdRequest {
+  uint32 millimetres = 1;
+}
+
+message SetThresholdResponse {
+  uint32 millimetres = 1;
+}

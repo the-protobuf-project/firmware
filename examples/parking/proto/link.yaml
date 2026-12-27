@@ -1,0 +1,11 @@
+# Link rules of the parking sensor, written by hand: its own two lines, then the lines of the standard
+# service (copied from proto/link.yaml of the firmware repository; a link has one link.yaml).
+version: v1
+max_message: 244
+methods:
+  - match: "tpp.firmware.v1.Device.PublishEvent"
+    kind: topic
+    direction: device_to_host
+  - match: "parking.v1.Parking.ReportBay"
+    kind: topic
+    direction: device_to_host

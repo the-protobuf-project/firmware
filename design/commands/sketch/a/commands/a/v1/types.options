@@ -1,8 +1,7 @@
-# nanopb bounds for form A. Strings: max_length is bytes without the terminator.
+# nanopb bounds of the inner messages of form A. They travel inside body (bytes), so Link does not carry
+# them and protoc-gen-link writes no line for them. Strings: max_length is bytes without the terminator.
 commands.a.v1.GetInfoReply.model max_length:32
 commands.a.v1.GetInfoReply.firmware_version max_length:16
-commands.a.v1.ExecuteCommandRequest.body max_size:288
-commands.a.v1.ExecuteCommandResponse.body max_size:288
 commands.a.v1.ListCommandsReply.known max_count:8
 commands.a.v1.BatchArgs.steps max_count:4
 commands.a.v1.BatchStep.body max_size:64

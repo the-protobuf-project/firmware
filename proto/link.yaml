@@ -1,0 +1,11 @@
+# Link rules for the standard firmware service (tpp.firmware.v1.Device), written by hand.
+# Link's own key set; see link/docs/generator.md 2.4. A product copies these lines into its link.yaml.
+version: v1
+# The largest payload. 244 is the 247 bytes of a Bluetooth LE packet with the 3-byte header taken off.
+# A message that can be larger makes the generator fail.
+max_message: 244
+methods:
+  # PublishEvent is a topic: the device publishes, the host does not answer. Every other method is a call.
+  - match: "tpp.firmware.v1.Device.PublishEvent"
+    kind: topic
+    direction: device_to_host

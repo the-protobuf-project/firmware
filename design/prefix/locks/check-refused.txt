@@ -1,0 +1,1 @@
+--link_out: link.lock is stale: entry 34 acme.parking.v1.Parking.GetDistance would be added; run the generator in update mode and commit link.lock

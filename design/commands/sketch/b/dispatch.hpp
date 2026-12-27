@@ -54,7 +54,7 @@ void run(const In& in, Out& out) {
     case B_(ExecuteCommandRequest_list_commands_tag): {
       auto& r = out.list_commands;
       out.which_reply = B_(ExecuteCommandResponse_list_commands_tag);
-      for (std::int32_t n = 1; n <= 6; ++n) r.known[r.known_count++] = n;  // field numbers of the request oneof
+      r.get_info = r.read_pin = r.write_pin = r.restart = r.list_commands = r.batch = true;
       break;
     }
     case B_(ExecuteCommandRequest_batch_tag): {  // only a Req has it: a BatchStep has no batch member
@@ -71,6 +71,10 @@ void run(const In& in, Out& out) {
 }
 
 inline void handle(const Req& q, Rep& p) { run(q, p); }
+
+// Both sizes are the same for this form (README.md); the build keeps the rule.
+TPP_NB_HOLDS_LINK(B_(ExecuteCommandRequest_size), commands::b::v1::link::kExecuteCommandRequestMaxSize);
+TPP_NB_HOLDS_LINK(B_(ExecuteCommandResponse_size), commands::b::v1::link::kExecuteCommandResponseMaxSize);
 
 // The only registration: one method.
 inline tpp::link::Status serve(commands::b::v1::link::Device& svc) {

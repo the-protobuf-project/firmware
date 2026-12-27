@@ -1,0 +1,51 @@
+// The NEWER general proto: the same service and the same two methods, one more member of the command oneof (identify = 3). No new row.
+syntax = "proto3";
+
+package tpp.general.v1;
+
+service General {
+  rpc ExecuteCommand(ExecuteCommandRequest) returns (ExecuteCommandResponse);
+  rpc DeviceEvent(DeviceEventRequest) returns (DeviceEventResponse);
+}
+
+message Reboot {
+  bool hard = 1;
+}
+
+message SetLogLevel {
+  uint32 level = 1;
+}
+
+message Identify {
+  uint32 seconds = 1;
+}
+
+message ExecuteCommandRequest {
+  oneof command {
+    Reboot reboot = 1;
+    SetLogLevel set_log_level = 2;
+    Identify identify = 3;
+  }
+}
+
+message ExecuteCommandResponse {
+  bool accepted = 1;
+  uint32 detail = 2;
+}
+
+message Started {
+  uint32 reason = 1;
+}
+
+message BatteryLow {
+  uint32 millivolts = 1;
+}
+
+message DeviceEventRequest {
+  oneof event {
+    Started started = 1;
+    BatteryLow battery_low = 2;
+  }
+}
+
+message DeviceEventResponse {}

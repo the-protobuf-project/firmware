@@ -1,0 +1,166 @@
+syntax = "proto3";
+
+package parking.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/duration.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "ParkingProto";
+option java_package = "com.example.parking.v1";
+
+// A parking sensor. It watches one bay that has two levels, an upper and a lower,
+// each with its own distance sensor. A computer reads the bay, and the device
+// reports it by itself when it changes, at a steady heartbeat, and when it starts.
+// This API has its own sensor model: Link has none.
+service Parking {
+  // Reads the bay now.
+  rpc GetBay(GetBayRequest) returns (Bay) {
+    option (google.api.http) = {get: "/v1/{name=bay}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // Reports the bay to the host. The device publishes it, the host does not answer.
+  rpc ReportBay(ReportBayRequest) returns (ReportBayResponse) {
+    option (google.api.http) = {
+      post: "/v1/bay:report"
+      body: "*"
+    };
+  }
+}
+
+// The bay. It is a singleton: the device has one, so it has no id.
+message Bay {
+  option (google.api.resource) = {
+    type: "parking.example.com/Bay"
+    pattern: "bay"
+    singular: "bay"
+    plural: "bays"
+  };
+
+  // The name of the bay. It is always "bay".
+  string name = 1 [
+    (google.api.field_behavior) = IDENTIFIER,
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // The upper level of the bay.
+  BayLevel upper = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The lower level of the bay.
+  BayLevel lower = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// One level of the bay, as its sensor sees it.
+message BayLevel {
+  // Whether a vehicle is at the level.
+  enum State {
+    // Not set. The device never sends it.
+    STATE_UNSPECIFIED = 0;
+    // The sensor has no reading it can trust, for example just after start, or when it is faulty.
+    STATE_UNKNOWN = 1;
+    // No vehicle: the distance is above the free-above limit.
+    STATE_FREE = 2;
+    // A vehicle: the distance is below the occupied-below limit.
+    STATE_OCCUPIED = 3;
+  }
+
+  // The state of the level.
+  State state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The last distance that the sensor measured, in millimetres, 0 to 10000. 0 means that it has measured none yet.
+  int32 distance_mm = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 10000}
+  ];
+
+  // How long the level has been in this state, at most 10 years.
+  google.protobuf.Duration state_age = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 315360000}}
+  ];
+}
+
+// The request to read the bay.
+message GetBayRequest {
+  // The name of the bay. It is "bay".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "parking.example.com/Bay"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+}
+
+// The report of the bay.
+message ReportBayRequest {
+  // The bay as it is now.
+  Bay bay = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Why the device sends the report.
+  Reason reason = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+
+  // The number of the report. The first report after the start is 1. It grows by one
+  // for each report and wraps from 2147483647 to 1, so a host sees a report that it missed.
+  int32 sequence = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 2147483647}
+  ];
+
+  // Why a report is sent.
+  enum Reason {
+    // Not set. The device never sends it.
+    REASON_UNSPECIFIED = 0;
+    // A level changed its state.
+    REASON_CHANGE = 1;
+    // The heartbeat time passed with no change.
+    REASON_HEARTBEAT = 2;
+    // The device started.
+    REASON_START = 3;
+  }
+}
+
+// What a topic returns. It has no fields: a topic has no reply on the wire.
+message ReportBayResponse {}
+
+// The settings of the parking sensor. The host changes them with the setting commands
+// of tpp.firmware.v1, by field number. Every field is a scalar. The comment of each
+// field gives its range and its default.
+message Settings {
+  // How often the sensors measure, in seconds. Range 1 to 3600. Default 2.
+  int32 measure_interval_s = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 1, lte: 3600}
+  ];
+
+  // How often the device reports the bay when nothing changes, in seconds. Range 10 to 86400. Default 900.
+  int32 heartbeat_s = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 10, lte: 86400}
+  ];
+
+  // A level is occupied when its distance is below this, in millimetres. Range 50 to 4000. Default 600.
+  int32 occupied_below_mm = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 50, lte: 4000}
+  ];
+
+  // A level is free when its distance is above this, in millimetres. Range 100 to 4000. Default 900.
+  // It must be larger than occupied_below_mm. A distance between the two keeps the state.
+  int32 free_above_mm = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 100, lte: 4000}
+  ];
+
+  // How many equal readings in a row confirm a change of state. Range 1 to 10. Default 3.
+  int32 confirm_count = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 1, lte: 10}
+  ];
+}

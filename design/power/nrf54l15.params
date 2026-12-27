@@ -1,0 +1,49 @@
+# nRF54L15 on Zephyr (nRF Connect SDK), real wake from Link. Parking sensor, a year. Link has no board for it yet (LINK-NEEDS 5).
+# Format: name = value  # unit, source. Marks as in docs/design.md: [published], [estimate].
+# Nothing here was measured on a board.
+# --- battery and regulator
+battery_mah = 3000  # mAh, [published: en.wikipedia.org/wiki/AA_battery: Li-FeS2 AA 2700-3400 mAh at 50 mA]. Same two AA cells as the S3 cases
+battery_usable = 0.8  # fraction, [estimate: cold, ageing, pulse load]
+selfdischarge_pct_year = 1  # % a year, [estimate]
+reg_eff = 1.0  # fraction, [estimate: no external regulator; the chip runs from the cells and its published currents at 3 V include its own converter; the supply range was not read]
+reg_eff_rest = 1.0  # fraction, [estimate: as above]
+reg_iq_ua = 0  # uA, [estimate: no external regulator]
+# --- sleep
+rest_ua = 2.0  # uA, [published: nordicsemi.com/Products/nRF54L15: sleep modes 0.7 to 2.9 uA at 3 V, System OFF with the global RTC 0.8 uA; 2.0 is [estimate] for System OFF with a small retained block]
+module_extra_ua = 1  # uA, [estimate: leakage; no external flash]
+sensor_rest_ua = 0.1  # uA, [estimate: load switch, as on the S3]
+light_rest_ua = 2.9  # uA, [published: nordicsemi.com/Products/nRF54L15: top of the sleep range, System ON idle]. Only for the break-even line
+# --- the product (same as the S3 cases)
+measure_interval_s = 30  # s, [estimate: same as the S3 cases]
+changes_per_day = 40  # a day, [estimate]
+heartbeat_s = 600  # s, [estimate]
+# --- wake from System OFF, radio start
+wake_ms = 10  # ms, [estimate: reset, startup, hw start, read of the retained block; no boot loader]
+wake_ma = 3.0  # mA, [estimate from published: nordicsemi.com/Products/nRF54L15: 128 MHz CPU 503 CoreMark at 193 CoreMark/mA is 2.6 mA]
+radio_init_ms = 20  # ms, [estimate: Bluetooth controller and host start]
+radio_init_ma = 3.5  # mA, [estimate: CPU plus radio clocks]
+# --- measurement (same sensor as the S3 cases)
+measure_ms = 40  # ms, [estimate: as the S3 cases]
+cpu_ma = 2.6  # mA, [published: nordicsemi.com/Products/nRF54L15: 503 CoreMark / 193 CoreMark/mA, derived]
+sensor_ma = 2.2  # mA, [published: adafruit.com/product/4007, ultrasonic module, 2.2 mA typical]
+# --- waiting inside a wake
+wait_ma = 0.003  # mA, [published: nordicsemi.com/Products/nRF54L15: sleep range up to 2.9 uA; the CPU sleeps between radio bursts]
+# --- beacon
+beacon_bursts = 3  # bursts per wake, [estimate: same as the S3 cases]
+beacon_interval_ms = 20  # ms, [estimate]
+beacon_burst_ms = 2  # ms, [estimate]
+beacon_burst_ma = 4.8  # mA, [published: nordicsemi.com/Products/nRF54L15: radio TX 4.8 mA at 0 dBm, 3 V]
+# --- link session
+conn_interval_ms = 30  # ms, [estimate: chosen by the gateway]
+conn_burst_ms = 2  # ms, [estimate]
+conn_burst_ma = 4.0  # mA, [published: nordicsemi.com/Products/nRF54L15: TX 4.8 mA, RX 3.4 mA at 3 V; 4.0 is the mean, [estimate]]
+link_adv_ms = 100  # ms, [estimate: as the S3 cases]
+link_connect_ms = 150  # ms, [estimate]
+link_handshake_ms = 150  # ms, [estimate: as the S3 cases]
+link_publish_ms = 60  # ms, [estimate]
+link_call_ms = 60  # ms, [estimate]
+link_close_ms = 60  # ms, [estimate]
+# --- the wait
+bound_ms = 0  # ms, 0 = a real wake from Link (LINK-NEEDS 1)
+lswake_ms = 0.1  # ms, [estimate]
+lswake_ma = 2.6  # mA, [estimate]

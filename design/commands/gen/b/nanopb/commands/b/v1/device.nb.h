@@ -241,11 +241,11 @@ extern const pb_msgdesc_t commands_b_v1_BatchResult_msg;
 /* Maximum encoded size of messages (where known) */
 #define COMMANDS_B_V1_COMMANDS_B_V1_DEVICE_NB_H_MAX_SIZE commands_b_v1_ExecuteCommandResponse_size
 #define commands_b_v1_BatchArgs_size             112
-#define commands_b_v1_BatchReply_size            376
-#define commands_b_v1_BatchResult_size           92
+#define commands_b_v1_BatchReply_size            240
+#define commands_b_v1_BatchResult_size           58
 #define commands_b_v1_BatchStep_size             26
 #define commands_b_v1_ExecuteCommandRequest_size 114
-#define commands_b_v1_ExecuteCommandResponse_size 381
+#define commands_b_v1_ExecuteCommandResponse_size 245
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -19,7 +19,7 @@
 /** The digest d(1) of all names of the table. */
 #define DEVICE_LINK_NAMES_DIGEST 0x1c533dbdu
 /** The digest of the schema of the payload messages. */
-#define DEVICE_LINK_SCHEMA_DIGEST 0x76a78516u
+#define DEVICE_LINK_SCHEMA_DIGEST 0x59f055d0u
 /** The digests d(0)..d(1) of the first 0 to 1 names of the table. */
 extern const uint32_t device_link_prefix_digests[DEVICE_LINK_N + 1u];
 

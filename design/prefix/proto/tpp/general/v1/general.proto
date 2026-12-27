@@ -1,0 +1,49 @@
+// The general service: what a general tool and every product device both speak. Throwaway test proto of design/prefix.
+syntax = "proto3";
+
+package tpp.general.v1;
+
+service General {
+  // One call, host to device. The command is a oneof, so a new command is a new member and no new row.
+  rpc ExecuteCommand(ExecuteCommandRequest) returns (ExecuteCommandResponse);
+  // One topic, device to host (link.yaml makes it a topic). The event is a oneof.
+  rpc DeviceEvent(DeviceEventRequest) returns (DeviceEventResponse);
+}
+
+message Reboot {
+  bool hard = 1;
+}
+
+message SetLogLevel {
+  uint32 level = 1;
+}
+
+message ExecuteCommandRequest {
+  oneof command {
+    Reboot reboot = 1;
+    SetLogLevel set_log_level = 2;
+  }
+}
+
+message ExecuteCommandResponse {
+  bool accepted = 1;
+  uint32 detail = 2;
+}
+
+message Started {
+  uint32 reason = 1;
+}
+
+message BatteryLow {
+  uint32 millivolts = 1;
+}
+
+message DeviceEventRequest {
+  oneof event {
+    Started started = 1;
+    BatteryLow battery_low = 2;
+  }
+}
+
+// A topic has no reply on the wire: an empty message.
+message DeviceEventResponse {}

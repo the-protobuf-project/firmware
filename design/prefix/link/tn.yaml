@@ -1,0 +1,13 @@
+# Link rules of the world "tn", written by hand (Link's own key set, link/docs/generator.md 2.4). Own namespaces and table name, so that every world can live in one test program.
+version: v1
+max_message: 64
+services:
+  - match: "tpp.general.v1.General"
+    cpp_namespace: w_tn::general
+    file_stem: general
+methods:
+  - match: "tpp.general.v1.General.DeviceEvent"
+    kind: topic
+    direction: device_to_host
+table:
+  name: tn

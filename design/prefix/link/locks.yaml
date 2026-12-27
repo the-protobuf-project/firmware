@@ -1,0 +1,7 @@
+# Link rules used only to make the lock files; the names of the code do not matter there. Written by hand (generator.md 2.4).
+version: v1
+max_message: 64
+methods:
+  - match: "tpp.general.v1.General.DeviceEvent"
+    kind: topic
+    direction: device_to_host

@@ -1,0 +1,79 @@
+# The standard device protos (tpp.firmware.v1)
+
+Every device has one service, `Device`, with two rows in its Link table. The rows are the same in every
+product, for ever. A tool that knows only this service has a table that is a prefix of every product's table
+(see design/prefix), so its ids work with every device.
+
+| Id | Kind | Method | Input | Output |
+| --- | --- | --- | --- | --- |
+| 32 | call | `ExecuteCommand` | `ExecuteCommandRequest` | `ExecuteCommandResponse` |
+| 33 | topic, device to host | `PublishEvent` | `PublishEventRequest` | `PublishEventResponse` |
+
+The hash of a row covers the id, the kind, the name, the input and the output. So the two method names and
+the four message names never change, and no method is ever added. The service grows only by members of the
+four oneofs (`command`, `reply`, `event`, and `BatchStep.command`).
+
+## Files
+
+| File | Holds |
+| --- | --- |
+| `tpp/firmware/v1/device.proto` | the service and its four messages |
+| `info.proto`, `pins.proto`, `analog.proto`, `settings.proto`, `control.proto` | a command message and a reply message for each command (control: health, log, restart) |
+| `batch.proto` | `BatchCommand`, `BatchStep`, `BatchReply`, `BatchResult` |
+| `events.proto` | the event messages |
+| `types.proto` | enums, `SettingValue`, `LogLine`, `ResetCounts` |
+| `link.yaml` | the rule that makes `PublishEvent` a topic, and `max_message: 244` |
+| `link.lock` | the two rows. A product run starts from this file. |
+
+## The commands
+
+| Number | Member | What it does |
+| --- | --- | --- |
+| 1 | `describe` | board, chip, framework, build, firmware version, reset reason, life state, uptime |
+| 2 | `supported` | one flag for each command the device handles |
+| 3 to 8 | `pin_setup`, `pin_write` (with an optional hold), `pin_read`, `pin_watch`, `analog_read`, `pwm_write` | pins |
+| 9 to 12 | `setting_list`, `setting_read`, `setting_write`, `settings_reset` | settings, by field number |
+| 13 | `health` | counters and the crash record |
+| 14, 15 | `log_read`, `log_level` | log |
+| 16 | `restart` | restart after an optional delay |
+| 17 | `batch` | up to four steps, a result for each |
+| 20 to 23 | reserved | update_begin, update_chunk, update_finish, update_confirm: not defined yet |
+| 30 | `unknown` (reply only) | the answer to a command the device does not know |
+
+Every reply message starts with `status` (a `google.rpc.Code`, the numbers Link uses in a REPLY) and `text`
+(at most 24 bytes, for a person). A member that the device does not know decodes as "no member set": the
+device answers with `unknown` and status UNIMPLEMENTED. It cannot say which number came.
+
+Events: `pin_changed`, `log_line`, `started`, `fault`, `setting_changed`.
+
+## Settings
+
+A setting is named by its field number in the product's `Settings` message. The member of `SettingValue`
+follows the proto type of that field: `bool` is `flag`, `int32` or an enum is `signed_value`, `int64`
+(0 to 4294967295) is `unsigned_value`, `bytes` (at most 16) is `bytes_value`. Unsigned types are not used
+because the lint rule core::0141::forbidden-types refuses them.
+
+## Sizes: what a new member may cost
+
+The largest message is `ExecuteCommandResponse` with a batch of four results: 240 bytes in Link and 240 in
+nanopb, so it fits the 244 bytes of one Bluetooth LE packet. Rules for the next member:
+
+- A reply that can be a batch result has a Link bound of at most 48 bytes (`SettingReadReply`: 48).
+- Another reply has a bound of at most 240 bytes. Another command, the same.
+- In the oneofs of the largest messages use bool, enum, string, bytes with a bound, or a message. A ranged
+  `int32` is counted tighter by Link than by nanopb (nanopb counts 10 bytes); only the largest member of a
+  oneof counts, so keep a ranged number out of the member that is the largest.
+- Every string, bytes and repeated field has a `buf.validate` bound, and every number a range. Link refuses a
+  proto without them.
+
+## Use in a product
+
+1. Copy `link.lock` to the product as its lock. Run protoc-gen-link with `lock_mode=update`: the product
+   rows are appended after the two standard rows. Without this lock the rows are ordered by name and the
+   standard rows may not come first (the package `parking.v1` sorts before `tpp.firmware.v1`).
+2. Put the lines of `link.yaml` into the product's `link.yaml`. A link has one.
+3. Check: `kiln -D warnings -I .` in this folder.
+4. Generate: `protoc --plugin=protoc-gen-link=$PLUGIN -I . -I $GOOGLE_API -I $BUF_VALIDATE --link_out=$OUT
+   --link_opt=target=cpp+nanopb,config=link.yaml,lock=link.lock,lock_mode=check,api=service,role=device
+   tpp/firmware/v1/*.proto`, then nanopb with `--nanopb_opt=-I$OUT` so that it reads the `.options` files.
+   (A product uses its own `link.yaml`, its own lock and `lock_mode=update` the first time.)

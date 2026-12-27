@@ -1,0 +1,17 @@
+// A service that only test 3 uses: the tool's own other row, so that its table diverges from the device's at row 3.
+syntax = "proto3";
+
+package acme.other.v1;
+
+service Other {
+  // Calibrates something the device does not have.
+  rpc Calibrate(CalibrateRequest) returns (CalibrateResponse);
+}
+
+message CalibrateRequest {
+  uint32 steps = 1;
+}
+
+message CalibrateResponse {
+  uint32 steps = 1;
+}

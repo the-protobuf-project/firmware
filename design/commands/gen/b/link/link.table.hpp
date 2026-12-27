@@ -10,7 +10,7 @@ inline constexpr std::size_t kTableSize = 1;
 /** The names digest of the table: d(n), the digest of all n names. */
 inline constexpr std::uint32_t kNamesDigest = 0x1c533dbdu;
 /** The digest of the payload schemas of all services. */
-inline constexpr std::uint32_t kSchemaDigest = 0x76a78516u;
+inline constexpr std::uint32_t kSchemaDigest = 0x59f055d0u;
 /** The digests of the table prefixes, d(0)..d(n). */
 inline constexpr std::array<std::uint32_t, 2> kPrefixDigests{0x00000000u, 0x1c533dbdu};
 /** The names of the table as the link takes them: count, names digest and prefix digests. */
