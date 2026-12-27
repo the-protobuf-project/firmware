@@ -1,0 +1,49 @@
+//! The library of protoc-gen-firmware: the strict firmware.yaml reader, the
+//! wiring model and its checks, and the wiring table. The plugin (main.rs)
+//! and the command-line tool `fw` share it, so the tool reads firmware.yaml
+//! and prints findings with exactly the plugin's code and messages.
+//!
+//! Under kiln the API graph and the facts come with the request. Under protoc
+//! and buf the plugin runs kiln to get them, so kiln must be installed.
+
+pub mod check;
+#[cfg(test)]
+mod check_tests;
+pub mod error;
+pub mod error_text;
+pub mod generate;
+#[cfg(test)]
+mod generate_tests;
+pub mod keys;
+pub mod model;
+#[cfg(test)]
+mod model_tests;
+pub mod read;
+mod read_cx;
+mod read_part;
+#[cfg(test)]
+mod tests;
+mod yaml;
+mod yaml_lex;
+mod yaml_list;
+mod yaml_scalar;
+#[cfg(test)]
+mod yaml_tests;
+
+use kiln_abi::header;
+use kiln_abi::plugin::Options;
+
+/// The plugin's version, written in the header of each file.
+const VERSION: &str = "v0.1.0";
+
+/// The editions the plugin supports. The default is proto2 to edition 2024.
+pub fn options() -> Options {
+    Options::default()
+}
+
+/// Sets up the header of the generated files. The tests call it too, where
+/// the program is the test binary, so the header names the plugin.
+pub fn setup() {
+    header::set_tool("protoc-gen-firmware");
+    header::set_project("github.com/the-protobuf-project/firmware");
+}

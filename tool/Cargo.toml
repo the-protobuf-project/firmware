@@ -1,0 +1,10 @@
+[package]
+name = "fw"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "fw: one command that runs all generation of a firmware project"
+
+[dependencies]
+# The plugin's library: the firmware.yaml reader and the wiring checks, shared, not copied.
+protoc-gen-firmware = { path = "../plugin" }

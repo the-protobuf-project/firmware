@@ -1,0 +1,72 @@
+//! fw: the one command that runs all generation of a firmware project, so
+//! that nobody writes a generate.sh. `fw generate` makes gen/ and checks
+//! link.lock; `fw check` reads firmware.yaml and prints every finding.
+//! It drives protoc and the plugins; see README.md.
+
+mod args;
+#[cfg(test)]
+mod args_tests;
+mod check;
+mod find;
+#[cfg(test)]
+mod find_tests;
+mod fsx;
+#[cfg(test)]
+mod fsx_tests;
+mod generate;
+#[cfg(test)]
+mod generate_tests;
+mod host;
+#[cfg(test)]
+mod host_tests;
+mod link_step;
+mod run;
+mod specs;
+mod stage;
+#[cfg(test)]
+mod testutil;
+
+use args::{Cmd, USAGE, parse};
+use std::process::ExitCode;
+
+/// Reads an environment variable.
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok()
+}
+
+/// Runs fw with these arguments and returns the exit code.
+fn real_main(args: &[String]) -> u8 {
+    let a = match parse(args) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("fw: {e}\n\n{USAGE}");
+            return 2;
+        }
+    };
+    let exe = std::env::current_exe().ok();
+    let exe_dir = exe.as_deref().and_then(std::path::Path::parent);
+    let done = match a.cmd {
+        Cmd::Help => {
+            println!("{USAGE}");
+            return 0;
+        }
+        Cmd::Version => {
+            println!("fw {}", env!("CARGO_PKG_VERSION"));
+            return 0;
+        }
+        Cmd::Generate => generate::run(&a, exe_dir, &env),
+        Cmd::Check => check::run(&a, exe_dir, &env),
+    };
+    match done {
+        Ok(code) => u8::try_from(code).unwrap_or(2),
+        Err(e) => {
+            eprintln!("{e}");
+            2
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    ExitCode::from(real_main(&args))
+}

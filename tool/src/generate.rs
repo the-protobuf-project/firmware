@@ -1,0 +1,150 @@
+//! `fw generate`: reads firmware.yaml, makes everything in a staging folder,
+//! then either writes it into the project or, with `--check`, compares it.
+
+use crate::args::Args;
+use crate::find::{Tools, Where, find};
+use crate::fsx::{self, R, Scratch, io};
+use crate::stage::Job;
+use protoc_gen_firmware::generate::{Params, load};
+use std::fs;
+use std::path::Path;
+
+/// The ids of the tools that generation needs.
+pub const NEEDS: &[&str] = &[
+    "protoc",
+    "protoc-gen-link",
+    "protoc-gen-firmware",
+    "nanopb-dir",
+    "python",
+    "inc-google",
+    "inc-buf",
+    "fw-proto",
+    "runtime",
+];
+
+/// Returns the path of firmware.yaml of the project, as it is shown in messages.
+pub fn wiring_path(project: &Path) -> String {
+    project
+        .join("firmware.yaml")
+        .display()
+        .to_string()
+        .trim_start_matches("./")
+        .to_owned()
+}
+
+/// Reads and checks firmware.yaml with the plugin's code. The error is every finding, one per line.
+pub fn wiring(
+    project: &Path,
+    release: bool,
+    runtime: Option<&Path>,
+) -> Result<protoc_gen_firmware::model::Wiring, String> {
+    load(&Params {
+        wiring: wiring_path(project),
+        contract: None,
+        runtime: runtime.map(|r| r.display().to_string()),
+        release,
+    })
+}
+
+/// Makes the scratch folder (TPP_SCRATCH, or one in the temporary folder).
+fn scratch(env: &dyn Fn(&str) -> Option<String>) -> R<Scratch> {
+    let base = env("TPP_SCRATCH").map_or_else(
+        || std::env::temp_dir().join(format!("fw-{}", std::process::id())),
+        Into::into,
+    );
+    let base = std::path::absolute(base).map_err(|e| format!("fw: scratch folder: {e}"))?;
+    io(
+        "remove",
+        &base,
+        fs::remove_dir_all(&base).or_else(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(e)
+            }
+        }),
+    )?;
+    io(
+        "make the folder",
+        &base.join("stage"),
+        fs::create_dir_all(base.join("stage")),
+    )?;
+    Ok(Scratch(base))
+}
+
+/// Runs the command. Returns the exit code: 0 fine, 1 refused or stale.
+pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) -> R<i32> {
+    let w = Where {
+        project: &a.project,
+        exe_dir,
+        env,
+    };
+    let tools: Tools = find(NEEDS, &a.flags, &w)?;
+    let runtime = tools.get("runtime");
+    let wiring = match wiring(&a.project, a.release, runtime) {
+        Ok(w) => w,
+        Err(findings) => {
+            eprintln!("{findings}\nfw: firmware.yaml is refused; nothing was written.");
+            return Ok(1);
+        }
+    };
+    let scratch = scratch(env)?;
+    let stage = scratch.0.join("stage");
+    let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
+    let job = Job {
+        project: &project,
+        stage: &stage,
+        tools: &tools,
+        update_lock: a.update_lock,
+        release: a.release,
+        name: &wiring.name,
+        proto: &wiring.proto,
+    };
+    if let Err(e) = job.all() {
+        // In --check, a lock that Link's plugin refuses is a lock that is not current.
+        if a.check && e.contains("link.lock") {
+            eprintln!("{e}\nfw: link.lock is not current.");
+            return Ok(1);
+        }
+        return Err(e);
+    }
+    let (made, have) = (stage.join("gen"), project.join("gen"));
+    if a.check {
+        let stale = fsx::diff(&made, &have, "gen/")?;
+        stale.iter().for_each(|l| eprintln!("{l}"));
+        println!(
+            "{}",
+            if stale.is_empty() {
+                "fw: gen/ and link.lock are current.".to_owned()
+            } else {
+                format!(
+                    "fw: {} file(s) not current. Run `fw generate`.",
+                    stale.len()
+                )
+            }
+        );
+        return Ok(i32::from(!stale.is_empty()));
+    }
+    io(
+        "remove",
+        &have,
+        fs::remove_dir_all(&have).or_else(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(e)
+            }
+        }),
+    )?;
+    fsx::copy_tree(&made, &have)?;
+    let lock = stage.join("link.lock.out");
+    if a.update_lock {
+        io(
+            "write",
+            &project.join("link.lock"),
+            fs::copy(&lock, project.join("link.lock")),
+        )?;
+    }
+    println!("fw: wrote {} files into gen/.", fsx::files(&have)?.len());
+    Ok(0)
+}
