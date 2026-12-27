@@ -21,7 +21,7 @@ namespace gadget::v1 {
 
 /// The sizes of the link of the device, from the numbers Link generated for the service Gadget. The link is a serial line: a byte stream.
 inline constexpr tpp::link::Limits kLimits{.max_packet = 244, .mtu = 244, .channels = gadget_table::kChannelsNeeded, .max_message = link::Gadget::kMaxMessage,
-                                           .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = link::Gadget::kHandlersNeeded + gadget_table::kRetired.size(), .stream = true,
+                                           .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = link::Gadget::kHandlersNeeded, .stream = true,
                                            .stream_window = 0, .parked = 2};
 static_assert(link::Gadget::Fits(kLimits), "the limits must fit the service");
 

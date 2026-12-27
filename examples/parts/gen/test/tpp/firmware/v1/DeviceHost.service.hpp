@@ -14,11 +14,11 @@ inline constexpr std::size_t kPublishEventRequestMaxSize = 60;  ///< The largest
 
 /// Call ExecuteCommand: host to device, channel 2, acknowledged.
 /// Runs one command and returns its result.
-inline constexpr tpp::link::Method<::tpp::firmware::v1::ExecuteCommandRequest, ::tpp::firmware::v1::ExecuteCommandResponse> kExecuteCommand{.id = 34, .channel = 2};
+inline constexpr tpp::link::Method<::tpp::firmware::v1::ExecuteCommandRequest, ::tpp::firmware::v1::ExecuteCommandResponse> kExecuteCommand{.id = 32, .channel = 2};
 inline constexpr std::chrono::milliseconds kExecuteCommandDeadline{5000};  ///< The default deadline of ExecuteCommand.
 /// Topic PublishEvent: device to host, channel 1, best effort.
 /// Publishes one event of the device to the host.
-inline constexpr tpp::link::Topic<::tpp::firmware::v1::PublishEventRequest> kPublishEvent{.id = 35, .channel = 1};
+inline constexpr tpp::link::Topic<::tpp::firmware::v1::PublishEventRequest> kPublishEvent{.id = 33, .channel = 1};
 
 /// The payload codecs of Device: a witness, no data (13.1).
 struct DeviceCodecs {

@@ -14,11 +14,11 @@ inline constexpr std::size_t kAdjustDimmerRequestMaxSize = 21;  ///< The largest
 
 /// Call GetGadgetState: host to device, channel 2, acknowledged.
 /// Reads the state of the gadget.
-inline constexpr tpp::link::Method<::gadget::v1::GetGadgetStateRequest, ::gadget::v1::GadgetState> kGetGadgetState{.id = 37, .channel = 2};
+inline constexpr tpp::link::Method<::gadget::v1::GetGadgetStateRequest, ::gadget::v1::GadgetState> kGetGadgetState{.id = 35, .channel = 2};
 inline constexpr std::chrono::milliseconds kGetGadgetStateDeadline{5000};  ///< The default deadline of GetGadgetState.
 /// Call AdjustDimmer: host to device, channel 2, acknowledged.
 /// Adjusts the dimmer, from 0 to 1000 per mille, and returns the new state.
-inline constexpr tpp::link::Method<::gadget::v1::AdjustDimmerRequest, ::gadget::v1::GadgetState> kAdjustDimmer{.id = 36, .channel = 2};
+inline constexpr tpp::link::Method<::gadget::v1::AdjustDimmerRequest, ::gadget::v1::GadgetState> kAdjustDimmer{.id = 34, .channel = 2};
 inline constexpr std::chrono::milliseconds kAdjustDimmerDeadline{5000};  ///< The default deadline of AdjustDimmer.
 
 /// The payload codecs of Gadget: a witness, no data (13.1).

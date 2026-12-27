@@ -8,15 +8,15 @@
 #include "tpp/firmware/v1/device.pb.h"
 namespace tpp::firmware::v1::link {
 /// The number of table entries, removed ones included.
-inline constexpr std::size_t kTableSize = 6;
-/// The digest d(6) of all names of the table.
-inline constexpr std::uint32_t kNamesDigest = 0x5e5c967fu;
+inline constexpr std::size_t kTableSize = 4;
+/// The digest d(4) of all names of the table.
+inline constexpr std::uint32_t kNamesDigest = 0x5e72e304u;
 /// The digest of the schema of the payload messages.
 inline constexpr std::uint32_t kSchemaDigest = 0x34252fddu;
-/// The digests d(0)..d(6) of the first 0 to 6 names of the table.
-inline constexpr std::array<std::uint32_t, 7> kPrefixDigests{0x00000000u, 0xab6bb46eu, 0x4f33acebu, 0x115c939du, 0x623b6855u, 0x9aed1089u, 0x5e5c967fu};
+/// The digests d(0)..d(4) of the first 0 to 4 names of the table.
+inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0xdb33afffu, 0x5e72e304u};
 /// The removed ids: pass each to link.retire.
-inline constexpr std::array<std::uint32_t, 2> kRetired{32, 33};
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
 /// The number of channels this table needs.
 inline constexpr std::uint32_t kChannelsNeeded = 3;
 /// The largest encoded tpp.firmware.v1.ExecuteCommandRequest, in bytes.
@@ -27,10 +27,10 @@ inline constexpr std::size_t kExecuteCommandResponseMaxSize = 240;
 inline constexpr std::size_t kPublishEventRequestMaxSize = 60;
 
 /// Call ExecuteCommand: host to device, channel 2, acknowledged.
-inline constexpr tpp::link::Method<::tpp::firmware::v1::ExecuteCommandRequest, ::tpp::firmware::v1::ExecuteCommandResponse> kExecuteCommand{.id = 34, .channel = 2};
+inline constexpr tpp::link::Method<::tpp::firmware::v1::ExecuteCommandRequest, ::tpp::firmware::v1::ExecuteCommandResponse> kExecuteCommand{.id = 32, .channel = 2};
 /// The deadline of ExecuteCommand, the whole call.
 inline constexpr std::chrono::milliseconds kExecuteCommandDeadline{5000};
 
 /// Topic PublishEvent: device to host, channel 1, best effort.
-inline constexpr tpp::link::Topic<::tpp::firmware::v1::PublishEventRequest> kPublishEvent{.id = 35, .channel = 1};
+inline constexpr tpp::link::Topic<::tpp::firmware::v1::PublishEventRequest> kPublishEvent{.id = 33, .channel = 1};
 }  // namespace tpp::firmware::v1::link

@@ -6,25 +6,25 @@
 #include <tpp/link.hpp>
 namespace gadget_table {
 /** The number of table entries of all services, removed ones included. */
-inline constexpr std::size_t kTableSize = 6;
+inline constexpr std::size_t kTableSize = 4;
 /** The names digest of the table: d(n), the digest of all n names. */
-inline constexpr std::uint32_t kNamesDigest = 0x5e5c967fu;
+inline constexpr std::uint32_t kNamesDigest = 0x5e72e304u;
 /** The digest of the payload schemas of all services. */
 inline constexpr std::uint32_t kSchemaDigest = 0x34252fddu;
 /** The digests of the table prefixes, d(0)..d(n). */
-inline constexpr std::array<std::uint32_t, 7> kPrefixDigests{0x00000000u, 0xab6bb46eu, 0x4f33acebu, 0x115c939du, 0x623b6855u, 0x9aed1089u, 0x5e5c967fu};
+inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0xdb33afffu, 0x5e72e304u};
 /** The names of the table as the link takes them: count, names digest and prefix digests. */
 inline constexpr tpp::link::Names kNames{.count = kTableSize, .digest = kNamesDigest, .prefix_digests = kPrefixDigests.data()};
 /** The ids of the removed entries: every Use passes each to link.retire. */
-inline constexpr std::array<std::uint32_t, 2> kRetired{32, 33};
+inline constexpr std::array<std::uint32_t, 0> kRetired{};
 /** The channels the link needs: the highest channel of all services plus one. */
 inline constexpr std::uint32_t kChannelsNeeded = 3;
 /** The largest payload of the table, in bytes. */
 inline constexpr std::uint32_t kMaxMessage = 240;
 /** The stream_window the table needs: 1 when a live method of any service streams, else 0. */
 inline constexpr std::uint32_t kStreamWindowNeeded = 0;
-/** The handlers the role needs, in all services together (role=device: Gadget 2 + Device 1 + 2 retired ids). */
-inline constexpr std::uint32_t kHandlersNeeded = 5;
+/** The handlers the role needs, in all services together (role=device: Gadget 2 + Device 1). */
+inline constexpr std::uint32_t kHandlersNeeded = 3;
 
 /** True when limits are enough for the whole link: channels, max_message, handlers and stream_window. */
 constexpr bool Fits(const tpp::link::Limits& limits) {
