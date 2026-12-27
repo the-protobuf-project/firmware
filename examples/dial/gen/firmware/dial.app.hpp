@@ -61,9 +61,9 @@ class DialApp : public tpp::fw::AppBase<App> {
     runner.claim_by(claim);
     device.claim_by(claim);
     settings.claim_by(claim);
-    settings.on_change(tpp::fw::Hook<std::int32_t>([this](std::int32_t) {
-      (void)this;  // unused when the App has no settings_changed()
-      if constexpr (requires(App& a) { a.settings_changed(); }) { if (this->serving()) static_cast<App*>(this)->settings_changed(); }
+    settings.on_change(tpp::fw::Hook<std::int32_t>([this, &runner](std::int32_t) {
+      (void)this, (void)runner;  // unused when the App has no settings_changed()
+      if constexpr (requires(App& a) { a.settings_changed(); }) { if (tpp::fw::AppRuns(runner.life())) static_cast<App*>(this)->settings_changed(); }
     }));
     if constexpr (requires(App& a, const ::dial::Settings& s) { a.settings_allowed(s); }) {
       settings.allow_by([](void* app, const tpp::fw::NextSettings& next) -> bool { return static_cast<App*>(app)->settings_allowed(::dial::SettingsOf(next)); }, static_cast<App*>(this));

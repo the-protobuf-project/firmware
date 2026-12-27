@@ -4,7 +4,7 @@
 //! commands by field number (proto/README.md, "Settings").
 
 use crate::model::Wiring;
-use crate::settings_range::{MAX_UNSIGNED, choice, length, number};
+use crate::settings_range::{MAX_UNSIGNED, choice, flag, length, number};
 use kiln_abi::irv1;
 
 /// The most settings of a product: `tpp::fw::Settings::kMaxRows`.
@@ -58,7 +58,7 @@ fn shape(x: &irv1::Field, enums: &[&irv1::Enum]) -> Result<(Kind, i64, i64), Str
     }
     let with = |k, (min, max)| (k, min, max);
     match x.type_.as_str() {
-        "bool" => Ok((Kind::Flag, 0, 1)),
+        "bool" => flag(x).map(|r| with(Kind::Flag, r)),
         "int32" => number(x, 3, i32::MIN.into(), i32::MAX.into()).map(|r| with(Kind::Signed, r)),
         "int64" => number(x, 4, 0, MAX_UNSIGNED).map(|r| with(Kind::Unsigned, r)),
         "enum" => {
@@ -143,6 +143,17 @@ pub fn rows(w: &Wiring, file: &irv1::File) -> Result<Vec<Row>, String> {
             } else {
                 &w.proto
             }
+        ));
+    }
+    if let Some(o) = message.and_then(|m| {
+        m.node
+            .options
+            .iter()
+            .find(|o| o.name.starts_with("buf.validate."))
+    }) {
+        return Err(format!(
+            "{}: Settings: the device cannot check ({}); write settings_allowed in the application for a rule over several settings.",
+            w.proto, o.name
         ));
     }
     let inner = message.iter().flat_map(|m| &m.enums);

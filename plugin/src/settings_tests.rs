@@ -39,7 +39,7 @@ pub(crate) fn field(name: &str, number: i32, type_: &str, rules: &[u8]) -> Field
 }
 
 /// A proto file with these settings and an enum Mode of 0, 1 and 2.
-fn file(fields: Vec<Field>) -> File {
+pub(crate) fn file(fields: Vec<Field>) -> File {
     let values = [0, 1, 2].map(|number| EnumValue {
         number,
         ..EnumValue::default()

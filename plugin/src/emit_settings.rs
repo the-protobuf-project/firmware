@@ -145,7 +145,7 @@ pub fn add(mut text: String, p: &Proj, rows: &[Row], claim: bool) -> Result<Stri
         t,
         wired,
         &format!(
-            "{hold}    settings.on_change(tpp::fw::Hook<std::int32_t>([this](std::int32_t) {{\n      (void)this;  // unused when the App has no settings_changed()\n      if constexpr (requires(App& a) {{ a.settings_changed(); }}) {{ if (this->serving()) static_cast<App*>(this)->settings_changed(); }}\n    }}));\n{ask}    device.settings_by(settings);\n{wired}"
+            "{hold}    settings.on_change(tpp::fw::Hook<std::int32_t>([this, &runner](std::int32_t) {{\n      (void)this, (void)runner;  // unused when the App has no settings_changed()\n      if constexpr (requires(App& a) {{ a.settings_changed(); }}) {{ if (tpp::fw::AppRuns(runner.life())) static_cast<App*>(this)->settings_changed(); }}\n    }}));\n{ask}    device.settings_by(settings);\n{wired}"
         ),
     )?;
     Ok(text)

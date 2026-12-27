@@ -162,3 +162,12 @@ TEST(Dial, StartsWithTheDefaultsWhenTheStoreHasWhatTheAppDoesNotAllow) {
   EXPECT_EQ(sim::pwm_permille(kLamp), 295u);
   EXPECT_EQ(later.Read(setting::brightness).value.value.signed_value, 300);
 }
+
+TEST(Dial, AChangeByTheAppItselfReachesTheLampWithNoLink) {
+  auto r = New();
+  r->host.Close();
+  ASSERT_TRUE(r->RunUntil([&] { return r->runner.life() == tpp::fw::Life::LinkLost; }));
+  const tpp::fw::SettingValue most{tpp::fw::SettingKind::Signed, 1000, 0, {}};
+  ASSERT_TRUE(r->app.settings.write(setting::brightness, most).ok());
+  EXPECT_EQ(sim::pwm_permille(kLamp), 995u);
+}
