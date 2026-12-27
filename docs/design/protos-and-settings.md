@@ -391,6 +391,8 @@ The store has a CRC of its own (the Pico's record has one; NVS has one for each 
 
 **Only the fields that a writer set are in the message.** A field nobody set is absent, and its value is the default of the **running** image. So a default changed by an update reaches every device that never wrote that field. A field that was written keeps its value, even when it equals the old default. `settings_reset` is then **one erase of the key**, followed by one `settings_changed()` call.
 
+**As built** (`tpp/firmware/settings.hpp`): `setting_write` answers OK only when the value is in the flash, so a power cut never loses a change that was answered. The limit of one write a minute below is not built, and neither is `settings_allowed`.
+
 **One flash write a minute at most** [assumed]. The store does not write an equal value (PS "Put", point 2). A change that arrives less than a minute after the last write is applied at once, and written when the minute ends (the latest value wins), or before a restart or a deep sleep, whichever comes first. PS shows why: a write once a minute lasts about 5 years of sector wear on the Pico, once in 10 seconds under 1 year, and a flash write stops the processor for up to about 0.5 s [checked: PS "Wear", "What stops, and for how long"; the numbers there are estimates from a summary of a datasheet]. A host cannot wear the flash out faster. **What it costs:** a power cut inside that minute loses the last change, and the reply OK of `setting_write` means "applied", not "stored".
 
 #### The copy in the retained block (a device that sleeps deep)

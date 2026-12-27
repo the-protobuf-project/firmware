@@ -91,8 +91,10 @@ pub struct Build {
 pub struct Setting {
     /// The setting's name.
     pub name: String,
-    /// The default value.
+    /// The default value; true is 1 and false 0.
     pub default: At<i64>,
+    /// It is written as true or false.
+    pub flag: bool,
 }
 
 /// The development switches. They are off in a release build.

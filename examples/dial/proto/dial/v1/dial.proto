@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package dial.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "DialProto";
+option java_package = "com.example.dial.v1";
+
+// A lamp that shines as its settings say.
+service Dial {
+  // Reads the lamp.
+  rpc GetLamp(GetLampRequest) returns (Lamp) {
+    option (google.api.http) = {get: "/v1/{name=lamp}"};
+    option (google.api.method_signature) = "name";
+  }
+}
+
+// The lamp. It is a singleton: the device has one, so it has no id.
+message Lamp {
+  option (google.api.resource) = {
+    type: "dial.example.com/Lamp"
+    pattern: "lamp"
+    singular: "lamp"
+    plural: "lamps"
+  };
+
+  // The name of the lamp. It is always "lamp".
+  string name = 1 [
+    (google.api.field_behavior) = IDENTIFIER,
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // How much of the time the lamp is on, 0 to 1000 parts per thousand.
+  int32 ratio_permille = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 1000}
+  ];
+}
+
+// The request to read the lamp.
+message GetLampRequest {
+  // The name of the lamp. It is "lamp".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "dial.example.com/Lamp"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+}
+
+// The settings of the dial. A host reads and writes them with the setting commands of
+// tpp.firmware.v1, by field number. The defaults are in firmware.yaml.
+message Settings {
+  // What the lamp does.
+  enum Mode {
+    // Not set. It is refused.
+    MODE_UNSPECIFIED = 0;
+    // The lamp is steady.
+    MODE_STEADY = 1;
+    // The lamp is off.
+    MODE_OFF = 2;
+  }
+
+  // How bright the lamp is, 0 to 1000 parts per thousand.
+  int32 brightness = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 0, lte: 1000}
+  ];
+
+  // A correction that is added to the brightness, -50 to 50.
+  optional int32 trim = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: -50, lte: 50}
+  ];
+
+  // True for a tenth of the brightness.
+  bool night = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // What the lamp does.
+  Mode mode = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+
+  // How long the lamp may run, in seconds, 1 to 4294967295.
+  int64 run_limit = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int64 = {gte: 1, lte: 4294967295}
+  ];
+
+  // A name for people, at most 12 bytes.
+  bytes label = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).bytes.max_len = 12
+  ];
+
+  // The code that pairs the lamp with its remote control, 4 to 16 bytes. INPUT_ONLY makes
+  // it a secret: a host can write it, and the device never sends it back.
+  bytes pairing_code = 7 [
+    (google.api.field_behavior) = INPUT_ONLY,
+    (buf.validate.field).bytes = {min_len: 4, max_len: 16}
+  ];
+}

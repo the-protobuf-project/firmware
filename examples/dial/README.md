@@ -1,0 +1,18 @@
+# Dial
+
+A dimmed lamp that shines as its **settings** say, and a button that gives the claim up. It shows how a product gets settings: write a message `Settings` in the proto, the
+defaults in `firmware.yaml`, and `device_service: true`. A host then lists, reads, writes and resets them with the setting commands of `tpp.firmware.v1.Device`, by field number.
+
+- The range of a setting is its `buf.validate` rule. The device checks it: a value outside is refused and nothing is written.
+- `setting_write` answers OK when the value is in the flash. The device then calls `settings_changed()` of `app/app.hpp`.
+- `pairing_code` has `INPUT_ONLY`: it is a secret, and the device never sends it back.
+- Setting 19000 is the library's own: how long the button must be held to give the claim up, in milliseconds.
+
+> **Status: draft.** Tested on a computer, on the simulated chip over Link's memory wire. **Nothing here has run on a board**, and there is no ESP-IDF entry.
+
+`gen/` is made by `fw generate --project .` and is committed.
+
+```sh
+cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> [-DTPP_SANITIZE=ON]
+cmake --build BUILD && ctest --test-dir BUILD --output-on-failure
+```

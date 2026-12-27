@@ -66,7 +66,7 @@ A backend calls the LED with gRPC, and the gateway makes the same call to the de
 | --- | --- | --- |
 | [`docs/`](docs) | The design. [`docs/design.md`](docs/design.md) is the index. | Yes |
 | [`proto/`](proto) | The standard device service: information, commands, pins, settings, health and log. | Yes |
-| [`examples/`](examples) | What a user's project contains. `blink` is complete: app, `firmware.yaml`, proto, `gen/`, a computer build with tests, `blink_ctl` (the program for the computer) with an end-to-end test over pseudo-terminals, `gateway/` (gRPC to Link, for a backend) and an ESP-IDF entry (Link on UART0, console on USB Serial/JTAG). `parking` is protos and `firmware.yaml` only. | Yes |
+| [`examples/`](examples) | What a user's project contains. `blink` is complete: app, `firmware.yaml`, proto, `gen/`, a computer build with tests, `blink_ctl` (the program for the computer) with an end-to-end test over pseudo-terminals, `gateway/` (gRPC to Link, for a backend) and an ESP-IDF entry (Link on UART0, console on USB Serial/JTAG). `dial` shows a product's settings. `parking` is protos and `firmware.yaml` only. | Yes |
 | [`plugin/`](plugin) | `protoc-gen-firmware`, in Rust, on kiln's plugin template: reads `firmware.yaml`, checks the wiring, writes the wiring table, the application base and the entries. One service per proto. | Yes |
 | [`tool/`](tool) | The command `fw`, in Rust: generate, check, build, flash (with a dry run) and watch. `flash` has only met fake vendor programs. | Yes |
 | [`design/`](design) | Sketches that run on a computer. About half of the files are generated. | No, thrown away after the build starts |

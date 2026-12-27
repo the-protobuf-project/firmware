@@ -68,6 +68,17 @@ follows the proto type of that field: `bool` is `flag`, `int32` or an enum is `s
 (0 to 4294967295) is `unsigned_value`, `bytes` (at most 16) is `bytes_value`. Unsigned types are not used
 because the lint rule core::0141::forbidden-types refuses them.
 
+A field with `INPUT_ONLY` (`google.api.field_behavior`) is a secret: `setting_write` takes it, `setting_read` answers PERMISSION_DENIED,
+`setting_list` gives its number with no value, and no event tells it.
+
+The library has one setting of its own: **number 19000**, the time that the button of the claim must be held to give the claim up, in
+milliseconds (`unsigned_value`, 1000 to 60000, default 5000). It is there when the device has a claim. Protobuf keeps the
+numbers 19000 to 19999 for itself, so no field of a `Settings` can have it. Whether a device is claimed is no setting.
+
+`setting_write` answers OK when the value is in the flash. NOT_FOUND: no such number. INVALID_ARGUMENT: no value, or the wrong member. OUT_OF_RANGE:
+outside the range. RESOURCE_EXHAUSTED: the store is full. INTERNAL: the store failed. In each of these the old value holds. A read answers
+DATA_LOSS with the default when the stored values are damaged; the next write or `settings_reset` repairs them.
+
 ## Sizes: what a new member may cost
 
 The largest message is `ExecuteCommandResponse` with a batch of four results: 240 bytes in Link and 240 in

@@ -3,7 +3,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/messages.cmake")
 set(bench_device "$ENV{TPP_RUNTIME_CPP}/firmware/device")
 set(bench_cpp "${bench_root}/gen/firmware/bench.app_main.cpp")
-foreach(bench_name device_commands device_events device_pins device_service)
+foreach(bench_name device_commands device_events device_pins device_service device_settings)
   list(APPEND bench_cpp "${bench_device}/src/${bench_name}.cpp")
 endforeach()
 idf_component_register(SRCS ${bench_cpp} ${bench_messages}

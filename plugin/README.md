@@ -80,11 +80,18 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 
 - `device_service: true` in `firmware.yaml` (default false): the application base also holds the standard
   device service. One more file, `NAME.device.hpp`, has the description of the device, whether its transports are
-  a radio, and the pin table of the board as two sets, read from `firmware/boards/BOARD/pins.yaml` of `runtime=`
+  a radio, and the pin table of the board as sets (the pins it has, those that are refused, those with an ADC or a PWM), read from `firmware/boards/BOARD/pins.yaml` of `runtime=`
   (required then). With this key `proto:` may be left out: the project has the standard service only
   (`examples/bench`), and no `NAME.codec.hpp`.
 
-**Comes next:** the settings glue, the build check of the wired pins against the board's pin table (refused and
+- The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and
+  writes by field number. One more file, `NAME.settings.hpp`, has their table; the range comes from `buf.validate`, the default from the block
+  `settings:` of `firmware.yaml` (every field needs one but `bytes`, which start empty), and `INPUT_ONLY` makes a setting a secret. The application base gets the
+  member `settings` and calls `settings_changed()` of the owner's class, if it has one, after a change. A field of another type, a rule the
+  device cannot check, a missing or wrong default, and more than 63 settings or 234 bytes are errors. With `claim:` the hold time of the button is a
+  setting too, also in a project with no `Settings`. A `settings:` block without `device_service: true` is read and not used.
+
+**Comes next:** the build check of the wired pins against the board's pin table (refused and
 strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the
 `max_hold_ms` column of the wiring table.
 
@@ -105,6 +112,7 @@ src/generate.rs     the parameters, the loading and the wiring table
 src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
 src/model.rs        the typed wiring: build, parts, settings, switches
 src/read*.rs        firmware.yaml into the model, with the shape errors
+src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
 src/check.rs        the build checks of safety-and-faults.md, part 9

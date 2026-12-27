@@ -20,8 +20,8 @@
 
 namespace bench {
 
-/// The pin table of the board esp32s3 as sets, bit 0 for pin 0: the pins the chip has, and those that no command may reach.
-inline constexpr tpp::fw::BoardPins kBoardPins{.exist = 0x1fffffc3fffffu, .refused = 0x783ffc1e0009u};
+/// The pin table of the board esp32s3 as sets, bit 0 for pin 0: the pins the chip has, and those that no command may reach. Then the pins with an ADC, and those that can carry a PWM.
+inline constexpr tpp::fw::BoardPins kBoardPins{.exist = 0x1fffffc3fffffu, .refused = 0x783ffc1e0009u, .adc = 0x1ffffeu, .pwm = 0x187c00021fff6u};
 /// How a peer reaches the device when the caller of bind does not say: the transports of firmware.yaml have no radio.
 inline constexpr tpp::fw::Reach kReach = tpp::fw::Reach::Cable;
 
