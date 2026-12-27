@@ -5,6 +5,8 @@ use crate::emit_model::Proj;
 use crate::model::{Level, Part};
 use std::fmt::Write;
 
+/// The highest PWM frequency a dimmer may ask for, in Hz: TPP_HW_PWM_MAX_HZ of tpp/hw_analog.h in the runtime (a test compares the two when TPP_RUNTIME_CPP is set).
+pub const MAX_PWM_HZ: u32 = 40_000;
 /// The PWM frequency of a dimmer that does not say one, in Hz.
 pub const DEFAULT_PWM_HZ: u32 = 1000;
 /// The settling time of a button that does not say one, in ms.

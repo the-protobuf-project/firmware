@@ -164,6 +164,46 @@ fn the_real_pin_table_of_the_esp32s3_is_read() {
 }
 
 #[test]
+fn a_pwm_frequency_above_the_limit_is_refused_when_generating() {
+    let at = |hz: u32| {
+        let y = format!(
+            "{HEAD}  fan:\n    part: dimmer\n    pin: 4\n    safe: \"off\"\n    pwm_hz: {hz}\n"
+        );
+        check(&read("t.yaml", &y).expect("reads"), &Rules::default())
+    };
+    assert!(at(crate::emit_parts::MAX_PWM_HZ).is_empty());
+    let e = at(crate::emit_parts::MAX_PWM_HZ + 1);
+    assert_eq!(e.len(), 1, "{e:?}");
+    let t = e[0].to_string();
+    assert!(
+        t.contains("wiring.fan.pwm_hz") && t.contains("1 to 40000 Hz") && t.contains("40001"),
+        "{t}"
+    );
+}
+
+/// With TPP_RUNTIME_CPP set, the limit of the generator is the limit of the device library.
+#[test]
+fn the_limit_is_the_one_of_the_device_library() {
+    let Ok(root) = std::env::var("TPP_RUNTIME_CPP") else {
+        return;
+    };
+    let h = std::fs::read_to_string(format!("{root}/firmware/include/tpp/hw_analog.h"))
+        .expect("header");
+    let line = h
+        .lines()
+        .find(|l| l.starts_with("#define TPP_HW_PWM_MAX_HZ"))
+        .expect("define");
+    let n: u32 = line
+        .split_whitespace()
+        .nth(2)
+        .expect("value")
+        .trim_end_matches('u')
+        .parse()
+        .expect("number");
+    assert_eq!(n, crate::emit_parts::MAX_PWM_HZ);
+}
+
+#[test]
 fn a_dimmer_pin_that_cannot_carry_a_pwm_is_refused_from_the_pin_table() {
     assert!(
         pins(
