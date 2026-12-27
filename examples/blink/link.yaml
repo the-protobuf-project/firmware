@@ -8,6 +8,6 @@ methods:
   - match: "tpp.firmware.v1.Device.PublishEvent"
     kind: topic
     direction: device_to_host
-# Keep "table:" the LAST block: regen.sh cuts the file there to make the host's copy (gen/test/link.host.yaml).
+# Keep "table:" the LAST block: fw generate cuts the file there to make the host's copy (gen/test/link.host.yaml).
 table:
   name: blink

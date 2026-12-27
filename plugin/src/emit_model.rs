@@ -1,0 +1,151 @@
+//! What the four application files need to know, read from kiln's graph of
+//! the project's proto file, from Link's contract and from the wiring. Nothing
+//! of one project is written here.
+
+use crate::model::{Pin, Role, Wiring};
+use kiln_abi::irv1;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// One method of the service.
+pub struct Method {
+    /// The name of the method, as the proto has it (GetLed).
+    pub name: String,
+    /// The short name of the request message.
+    pub input: String,
+    /// The short name of the reply message.
+    pub output: String,
+}
+
+/// One part that the app base holds.
+pub struct PartDecl {
+    /// The C++ type: tpp::fw::Led, tpp::fw::RgbLed or tpp::fw::Button.
+    pub ty: &'static str,
+    /// The member name.
+    pub name: String,
+    /// The index of its row in kWiring.
+    pub row: usize,
+}
+
+/// The project, as the generated files see it.
+pub struct Proj {
+    /// The project name (firmware.yaml): the namespace of the wiring and the file stem.
+    pub name: String,
+    /// The proto file, as protoc names it.
+    pub source: String,
+    /// The C++ namespace of the messages (blink::v1).
+    pub ns: String,
+    /// The C prefix nanopb gives the messages (blink_v1).
+    pub cprefix: String,
+    /// The name of the service.
+    pub service: String,
+    /// The path of Link's service header.
+    pub service_header: String,
+    /// The methods.
+    pub methods: Vec<Method>,
+    /// Every top-level message of the file, in order.
+    pub messages: Vec<String>,
+    /// The messages that a method takes or gives, in order.
+    pub used: Vec<String>,
+    /// Singleton resources: message name to the pattern (a pattern with no variable).
+    pub singletons: BTreeMap<String, String>,
+    /// The messages that have a field "name".
+    pub named: BTreeSet<String>,
+    /// The largest payload of the whole link (the contract's max_message).
+    pub max_message: u32,
+    /// The parts.
+    pub parts: Vec<PartDecl>,
+}
+
+/// The last segment of a dotted name.
+fn short(n: &str) -> String {
+    n.rsplit('.').next().unwrap_or(n).to_owned()
+}
+
+/// Reads the first number after `"key":` in the contract text.
+fn number(text: &str, key: &str) -> Option<u32> {
+    let rest = text.split(&format!("\"{key}\":")).nth(1)?;
+    rest.trim_start()
+        .split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
+/// Builds the project from the graph of its file, the contract text and the wiring.
+pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, String> {
+    let [svc] = f.services.as_slice() else {
+        return Err(format!(
+            "{}: the proto must declare exactly one service, it has {}.",
+            f.node.name,
+            f.services.len()
+        ));
+    };
+    let service = short(&svc.node.name);
+    let (mut used, mut singletons, mut named) = (Vec::new(), BTreeMap::new(), BTreeSet::new());
+    let methods: Vec<Method> = svc
+        .methods
+        .iter()
+        .map(|m| Method {
+            name: short(&m.node.name),
+            input: short(&m.input),
+            output: short(&m.output),
+        })
+        .collect();
+    for m in &f.messages {
+        let n = short(&m.node.name);
+        if let Some(p) = m
+            .resource
+            .as_ref()
+            .and_then(|r| r.patterns.first())
+            .filter(|p| !p.contains('{'))
+        {
+            singletons.insert(n.clone(), p.clone());
+        }
+        if m.fields.iter().any(|x| short(&x.node.name) == "name") {
+            named.insert(n);
+        }
+    }
+    for m in f.messages.iter().map(|m| short(&m.node.name)) {
+        if methods.iter().any(|x| x.input == m || x.output == m) {
+            used.push(m);
+        }
+    }
+    let max_message = number(contract, "max_message").ok_or("the contract has no max_message")?;
+    let ident = |s: &str| s.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+    let rows = w
+        .parts
+        .iter()
+        .filter(|p| matches!(p.pin.as_ref().map(|p| &p.value), Some(Pin::Number(_))));
+    let parts = rows
+        .enumerate()
+        .filter_map(|(row, p)| {
+            let ws = p.kind.as_ref().is_some_and(|k| k.value == "ws2812");
+            let ty = match p.role {
+                Role::Output if ws => "tpp::fw::RgbLed",
+                Role::Output => "tpp::fw::Led",
+                Role::Input => "tpp::fw::Button",
+                Role::Sensor => return None,
+            };
+            Some(PartDecl {
+                ty,
+                name: ident(&p.name),
+                row,
+            })
+        })
+        .collect();
+    Ok(Proj {
+        name: w.name.clone(),
+        source: f.node.name.clone(),
+        ns: f.package.replace('.', "::"),
+        cprefix: f.package.replace('.', "_"),
+        service_header: format!("{}/{service}.service.hpp", f.package.replace('.', "/")),
+        service,
+        methods,
+        messages: f.messages.iter().map(|m| short(&m.node.name)).collect(),
+        used,
+        singletons,
+        named,
+        max_message,
+        parts,
+    })
+}

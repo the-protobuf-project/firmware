@@ -3,6 +3,7 @@
 #include "rig.hpp"
 
 using blink_test::kLedPin;
+using blink_test::LedLit;
 using blink_test::Rig;
 using tpp::link::Rpc;
 namespace sim = tpp::fw::sim;
@@ -12,13 +13,12 @@ TEST(Blink, TheLedIsAtItsSafeLevelBeforeTheFirstMessage) {
   Rig r;
   ASSERT_TRUE(r.Start());
   EXPECT_TRUE(sim::is_output(kLedPin));
-  EXPECT_EQ(sim::level(kLedPin), 0);
+  EXPECT_EQ(LedLit(), false);
   ASSERT_GE(sim::action_count(), 1u);
   EXPECT_EQ(sim::action_at(0).kind, sim::Kind::Setup);  // the very first thing the chip was asked
   EXPECT_EQ(sim::action_at(0).pin, kLedPin);
   EXPECT_EQ(sim::action_at(0).level, 0);
-  for (std::size_t i = 0; i < sim::action_count(); ++i) {  // and nothing else yet: only setups of the LED pin at the safe level (Boot, then the part's own start)
-    EXPECT_EQ(sim::action_at(i).kind, sim::Kind::Setup) << i;
+  for (std::size_t i = 0; i < sim::action_count(); ++i) {  // and nothing else yet: only the LED pin, and only its safe state (Boot, then the part's own start)
     EXPECT_EQ(sim::action_at(i).pin, kLedPin) << i;
     EXPECT_EQ(sim::action_at(i).level, 0) << i;
   }
@@ -42,7 +42,7 @@ TEST(Blink, TheHostSwitchesTheLedOnAndOffAndReadsItBack) {
   EXPECT_EQ(r.host.answer.status, Rpc::Ok);
   EXPECT_TRUE(r.host.answer.on);
   EXPECT_STREQ(r.host.answer.name, "led");
-  EXPECT_EQ(sim::level(kLedPin), 1);
+  EXPECT_EQ(LedLit(), true);
   ASSERT_TRUE(r.host.get_led(r.now).ok());
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_TRUE(r.host.answer.on);
@@ -51,7 +51,7 @@ TEST(Blink, TheHostSwitchesTheLedOnAndOffAndReadsItBack) {
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_EQ(r.host.answer.status, Rpc::Ok);
   EXPECT_FALSE(r.host.answer.on);
-  EXPECT_EQ(sim::level(kLedPin), 0);
+  EXPECT_EQ(LedLit(), false);
 }
 
 TEST(Blink, SwitchingTheLedTwiceTheSameWayLeavesItThere) {
@@ -63,7 +63,7 @@ TEST(Blink, SwitchingTheLedTwiceTheSameWayLeavesItThere) {
     ASSERT_TRUE(r.host.switch_led(true, r.now).ok());
     ASSERT_TRUE(r.RunAnswer());
     EXPECT_TRUE(r.host.answer.on);
-    EXPECT_EQ(sim::level(kLedPin), 1);
+    EXPECT_EQ(LedLit(), true);
   }
 }
 
@@ -77,5 +77,5 @@ TEST(Blink, ALedWithAnotherNameIsRefusedAndThePinIsNotTouched) {
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_EQ(r.host.answer.status, Rpc::InvalidArgument);
   EXPECT_EQ(sim::action_count(), actions);
-  EXPECT_EQ(sim::level(kLedPin), 0);
+  EXPECT_EQ(LedLit(), false);
 }

@@ -6,7 +6,10 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # (README.md, "Stack"): the longest chain of our code and Link is about 1.9 KB by the compiler's own numbers; ESP-IDF's UART driver, FreeRTOS and nanopb add an
 # allowance, and with no board to measure on the figure is doubled. Lower it after a high-water mark has been read on a board.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
-# Link's serial line is UART1 (Link's Kconfig: GPIO 17 transmit, GPIO 18 receive; its default). The console stays on UART0 (ESP-IDF's default), so the log and
-# Link never share a UART. Set the pins of your board in menuconfig, "Link", or here:
-CONFIG_TPP_LINK_UART1=y
-CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# Link's serial line is UART0, opened as "uart0" (Link's Kconfig: GPIO 43 transmit, 44 receive, its defaults: the pins that the usual USB-serial bridge of a
+# board is wired to). The console and the log go to the chip's USB Serial/JTAG, so Link and the log never share a UART, and one cable is enough on most boards.
+# Set the pins of your board in menuconfig, "Link", or here.
+CONFIG_TPP_LINK_UART0=y
+CONFIG_TPP_LINK_UART1=n
+CONFIG_ESP_CONSOLE_UART_DEFAULT=n
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

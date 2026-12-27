@@ -6,9 +6,7 @@ proto: proto/blink/v1/blink.proto
 build:
   board: esp32s3        # the name of Link's board folder
   framework: esp-idf
-  transports: [serial]  # Link's UART on the board. QUESTION for the next worker: the console must not share it. Link's board defaults to
-                        # UART1 (its pins are Kconfig values); ESP-IDF's console is UART0 unless the image says otherwise. Which UART and
-                        # which GPIOs of the owner's board, and where the log goes, is not decided. The pins are not known.
+  transports: [serial]  # as in firmware.yaml
 wiring:
   led:
     part: led           # a part: the LED

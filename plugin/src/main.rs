@@ -8,9 +8,9 @@
 //!
 //! The code is in the library (lib.rs), which the tool `fw` shares.
 
-use protoc_gen_firmware::{generate, options, setup};
+use protoc_gen_firmware::{emit_run, options, setup};
 
 fn main() {
     setup();
-    options().run(generate::generate);
+    options().run(emit_run::generate);
 }

@@ -9,8 +9,8 @@ $ kiln --emit=firmware=gen
 $ protoc --firmware_out=gen api.proto
 ```
 
-Today it reads `firmware.yaml`, checks the wiring and writes the wiring table; it does not need kiln's API graph yet. kiln sends the request. The plugin
-reads the graph only when a later half needs it; the rest of the pipeline
+It reads `firmware.yaml`, checks the wiring and writes the wiring table. With `contract=` it also reads kiln's API graph and writes the codec lines, the application base and the two entries: five files in all. kiln sends the request. The plugin
+reads the graph only for those four; the rest of the pipeline
 (`protoc` and `buf` users, too) runs kiln for that, so kiln must be installed
 there, or `KILN` must name it.
 
@@ -30,6 +30,12 @@ does not run kiln again. The cache holds at most 256 MiB; the entries used
 longest ago go first. `KILN_PLUGIN_CACHE=off` turns it off, and
 `KILN_PLUGIN_CACHE=DIR` keeps it in DIR.
 
+<p align="center">
+  <img src="../docs/assets/plugin.svg" alt="protoc-gen-firmware reads firmware.yaml, the proto's API graph, Link's contract and the runtime-cpp checkout, and writes five files under gen/firmware/." width="900">
+</p>
+
+It reads four inputs and writes five files; the wiring table needs only `firmware.yaml`.
+
 ## What it does
 
 `protoc-gen-firmware` is the generator of the firmware layer. It reads the
@@ -39,10 +45,9 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 **Real now** (written, tested on this computer, not run on a board):
 
 - The parameters `wiring=PATH` (firmware.yaml), `contract=PATH` (Link's
-  contract JSON), `runtime=PATH` (the runtime-cpp checkout) and
+  contract JSON, which switches on the four files that follow), `runtime=PATH` (the runtime-cpp checkout) and
   `release=true`. A file that is missing or unreadable is an error that names
-  the parameter and the path. `contract=` is only checked for being readable
-  today: the half that writes the application base will read it.
+  the parameter and the path.
 - A strict reader for the subset of YAML that `firmware.yaml` uses (maps by
   indentation, scalars, quoted strings, flow lists, comments). Tabs, anchors,
   tags, block scalars, block lists, flow maps and several documents are
@@ -58,8 +63,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   It includes `<tpp/firmware/wiring.hpp>`, where the device library defines
   the row type.
 
-**Comes next:** the application base (`NAME.app.hpp`), the codec lines
-(`NAME.codec.hpp`), the settings glue, the board's pin table (refused and
+- With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
+  codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
+  for a computer) and `NAME.app_main.cpp` (the entry for ESP-IDF).
+
+**Comes next:** the settings glue, the board's pin table (refused and
 strapping pins, wake pins), the build files of each framework, and the
 `max_hold_ms` column of the wiring table.
 

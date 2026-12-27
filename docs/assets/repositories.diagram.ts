@@ -1,5 +1,5 @@
 // Which repository holds what: the firmware repository, runtime-cpp and a project.
-import { box, INK, line, SOURCE, save, svg, text, zone } from "./kit/diagram.ts";
+import { box, INK, line, SOURCE, svg, text, zone } from "./kit/diagram.ts";
 
 /** An arrow through corners; the kit's line() only joins aligned points or S-curves. */
 const route = (pts: Array<[number, number]>, arrow = true): string =>
@@ -32,7 +32,7 @@ const mine: Array<[string, string]> = [
   ["app/", "your code"],
 ];
 
-const out = svg(
+export default svg(
   1120,
   612,
   "Which repository holds what. The firmware repository holds docs, the standard protos, the plugin protoc-gen-firmware, the tool fw, the template, examples, vectors and compat.yaml. The firmware tool and plugin write gen/ in your project. Your project compiles runtime-cpp at the commit of compat.yaml. runtime-cpp holds link and firmware: firmware uses link, and link never includes firmware.",
@@ -65,4 +65,3 @@ const out = svg(
     text(750, 308, "compat.yaml", "label") +
     text(20, 596, "No file of the firmware repository is compiled into a device.", "note", "start"),
 );
-save(import.meta.dirname + "/repositories.svg", out);

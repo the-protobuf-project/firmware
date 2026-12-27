@@ -13,6 +13,12 @@ The hash of a row covers the id, the kind, the name, the input and the output. S
 the four message names never change, and no method is ever added. The service grows only by members of the
 four oneofs (`command`, `reply`, `event`, and `BatchStep.command`).
 
+<p align="center">
+  <img src="../docs/assets/device-service.svg" alt="The standard device service has two rows: ExecuteCommand, a call whose command is one of five groups, and PublishEvent, a topic from the device to the host that carries events." width="900">
+</p>
+
+The first row carries the commands in five groups; the second carries the events.
+
 ## Files
 
 | File | Holds |

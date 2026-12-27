@@ -12,6 +12,11 @@ namespace blink_test {
 
 inline constexpr std::uint32_t kLedPin = ::blink::kWiring[0].pin;  ///< The pin of the part "led", from the wiring file of the build.
 
+/// True when the LED is lit, whatever its kind: the last colour of an RGB LED, else the level of its pin (the wiring of Blink is active high).
+inline bool LedLit() {
+  return tpp::fw::sim::rgb_written(kLedPin) ? tpp::fw::sim::rgb(kLedPin) != 0 : tpp::fw::sim::level(kLedPin) == 1;
+}
+
 /// The device and the host on one wire. The wire states a byte stream (ORDERED only), as a serial line does: the device's limits ask for that.
 struct Rig {
   tpp::link::memory::Wire<244> wire{TPP_LINK_T_ORDERED};  ///< The wire.
@@ -26,7 +31,7 @@ struct Rig {
   explicit Rig(const tpp::fw::RunnerOptions& options = tpp::fw::RunnerOptions{}) : runner(options) {}
   /// Opens the device's end of the wire and binds the app to it and to the runner. Nothing has run: the life is Boot. False when any of it failed.
   bool Bind() {
-    if (!wire.status()) return false;
+    if (!wire.status() || !app.wire(runner)) return false;
     auto made = tpp::link::memory::Connect(store, wire.a(), blink::v1::LinkConfig());
     if (!made) return false;
     device = made.value();

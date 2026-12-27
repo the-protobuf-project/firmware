@@ -1,5 +1,5 @@
 // One wake of the parking sensor. Time runs left to right; the two branches start at decide.
-import { box, INK, line, MESSAGING, save, svg, text, zone } from "./kit/diagram.ts";
+import { box, INK, line, MESSAGING, svg, text, zone } from "./kit/diagram.ts";
 
 /** An arrow through corners; the kit's line() only joins aligned points or S-curves. */
 const route = (pts: Array<[number, number]>): string =>
@@ -8,7 +8,7 @@ const route = (pts: Array<[number, number]>): string =>
 /** A step that happens only if the owner chooses it. */
 const optional = (b: string): string => b.replace('class="node ink"', 'class="node ink dash"');
 
-const out = svg(
+export default svg(
   1330,
   648,
   "One wake of the parking sensor. Deep sleep ends at an alarm. Boot reads the retained block, puts kept back and runs started(). The sensor measures both levels and decides. With no change it may send a beacon, saves and sleeps. On a change or the heartbeat it turns Bluetooth on, opens a session, sends ReportBay, takes a pending setting_write, closes the session, saves and sleeps.",
@@ -61,4 +61,3 @@ const out = svg(
     text(20, 604, "One session takes about 580 ms, an estimate. Defaults: measure every 30 s, heartbeat every 900 s; both are settings.", "note", "start") +
     text(20, 624, "Deep sleep ends in Boot: the application is built again, and only kept comes back.", "note", "start"),
 );
-save(import.meta.dirname + "/wake.svg", out);

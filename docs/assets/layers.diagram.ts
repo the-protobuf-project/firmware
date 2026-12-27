@@ -1,10 +1,10 @@
 // The layers of the firmware. Calls go down only.
-import { box, INK, line, SOURCE, save, svg, text, zone } from "./kit/diagram.ts";
+import { box, INK, line, SOURCE, svg, text, zone } from "./kit/diagram.ts";
 
 const fw = ["hw/esp-idf", "hw/arduino", "hw/pico", "hw/sim", "hw/zephyr"];
 const later = box(832, 622, 130, INK, "hw/zephyr", "later").replace('class="node ink"', 'class="node ink dash"');
 
-const out = svg(
+export default svg(
   1000,
   720,
   "The layers of the firmware. Calls go down only: app/ calls services and parts, they call tpp/hw.h, and tpp/hw.h calls one hw layer per framework.",
@@ -37,4 +37,3 @@ const out = svg(
     line(600, 194, 666, 318) +
     text(20, 30, "Calls go down only.", "note", "start"),
 );
-save(import.meta.dirname + "/layers.svg", out);

@@ -1,4 +1,4 @@
-//! The generation steps, in the order of regen.sh. Everything is made in a
+//! The generation steps, in the order of the old shell script. Everything is made in a
 //! staging folder (the scratch folder's `stage/`), never in the project, so a
 //! failed run leaves gen/ as it was and `--check` has something to compare.
 //! Every program runs with the project as its working folder, so the paths in
@@ -10,7 +10,7 @@ use crate::run::run;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The wrapper text of regen.sh's `protoc-gen-nanopb`: runs nanopb's plugin entry with the given Python.
+/// The wrapper text of `protoc-gen-nanopb`: runs nanopb's plugin entry with the given Python.
 const WRAPPER: &str = "#!/bin/sh\nexec \"PY\" -B -c 'import sys; sys.path.insert(0,\"NANO/generator\"); from nanopb_generator import main_plugin; main_plugin()'\n";
 
 /// What one generation needs to know.

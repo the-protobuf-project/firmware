@@ -41,8 +41,6 @@ endif()
 # Our files: the warnings of Link, as errors.
 add_library(blink_warnings INTERFACE)
 target_compile_options(blink_warnings INTERFACE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
-# WORKAROUND, see README.md ("library findings"): tpp/firmware/app.hpp captures "app" in three lambdas that do not use it when the App has no started(), link_up() or link_lost().
-target_compile_options(blink_warnings INTERFACE $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wno-unused-lambda-capture>)
 
 # The messages, as nanopb's generator wrote them (gen/nanopb).
 add_library(blink_messages STATIC gen/nanopb/blink/v1/blink.pb.c)
@@ -74,3 +72,19 @@ add_executable(blink_test test/blink_test.cpp test/life_test.cpp test/bad_test.c
 target_include_directories(blink_test PRIVATE test gen/test "${TPP_RUNTIME_CPP}")
 target_link_libraries(blink_test PRIVATE blink_app tpp::firmware_hw_sim tpp_link_memory ${blink_gtest} Threads::Threads blink_warnings)
 add_test(NAME blink_test COMMAND blink_test)
+
+# The program of the computer: blink_ctl PORT get|on|off (a stand-in for the later fwctl), and the end-to-end test: the real device and the real blink_ctl on a
+# pair of pseudo-terminals that pty_wire joins (test/e2e.sh). Not on a platform without pseudo-terminals.
+add_executable(blink_ctl host/blink_ctl.cpp)
+target_include_directories(blink_ctl PRIVATE gen/test)
+target_link_libraries(blink_ctl PRIVATE blink_app tpp_link_serial blink_warnings)
+add_executable(pty_wire test/pty_wire.c)
+target_compile_options(pty_wire PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME blink_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:blink_device> $<TARGET_FILE:blink_ctl> $<TARGET_FILE:pty_wire>)
+set_tests_properties(blink_e2e PROPERTIES TIMEOUT 120)
+
+# The bridge to a backend: gRPC on one side, Link on the other. Needs gRPC for C++, so it is off unless asked for.
+option(BLINK_GATEWAY "Build gateway/: blink_gateway, blink_device_udp and their end-to-end test" OFF)
+if(BLINK_GATEWAY)
+  add_subdirectory(gateway)
+endif()

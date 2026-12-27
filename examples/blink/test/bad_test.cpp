@@ -2,7 +2,7 @@
 #include "rig.hpp"
 
 using blink_test::CountersOf;
-using blink_test::kLedPin;
+using blink_test::LedLit;
 using blink_test::Raw;
 using blink_test::Rig;
 using tpp::link::Rpc;
@@ -37,7 +37,7 @@ TEST(Bad, TheRawBytesOfAGoodRequestWork) {  // the control of the tests below: a
   ASSERT_TRUE(r.host.call_raw(Bytes(good), r.now).ok());
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_EQ(r.host.answer.status, Rpc::Ok);
-  EXPECT_EQ(sim::level(kLedPin), 1);
+  EXPECT_EQ(LedLit(), true);
 }
 
 TEST(Bad, AnIdThatIsNotInTheTableIsRefusedBeforeAnythingIsSent) {
@@ -85,7 +85,7 @@ TEST(Bad, BytesThatAreNotTheRequestAreRefusedAndTheMethodDoesNotRun) {
     ASSERT_TRUE(r.RunAnswer());
     EXPECT_EQ(r.host.answer.status, Rpc::InvalidArgument);
     EXPECT_EQ(sim::action_count(), actions);  // SwitchLed did not run: no pin was written
-    EXPECT_EQ(sim::level(kLedPin), 0);
+    EXPECT_EQ(LedLit(), false);
   }
   EXPECT_TRUE(r.Alive());
 }
@@ -99,6 +99,6 @@ TEST(Bad, TheStandardServiceThisBuildDoesNotHaveIsAnsweredNotImplementedAndTouch
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_EQ(r.host.answer.status, Rpc::Unimplemented);  // measured: this is what the host sees
   EXPECT_EQ(sim::action_count(), actions);
-  EXPECT_EQ(sim::level(kLedPin), 0);
+  EXPECT_EQ(LedLit(), false);
   EXPECT_TRUE(r.Alive());
 }

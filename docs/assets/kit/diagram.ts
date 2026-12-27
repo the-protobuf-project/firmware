@@ -1,24 +1,25 @@
 /**
- * The Protobuf Project diagram kit. TypeScript, no dependencies.
+ * The Protobuf Project diagram kit. TypeScript, no dependencies; Node 22.18 or
+ * newer runs it directly.
  *
- * Run a script that imports it with Node 22.18 or newer, which executes
- * TypeScript directly:
+ * A diagram is a source file next to the SVG it makes,
+ * docs/assets/<name>.diagram.ts, whose default export is the SVG text:
  *
- *   import { AGENTS, box, INK, line, save, SOURCE, svg } from "<kit>/diagram.ts";
+ *   import { AGENTS, box, INK, line, SOURCE, svg } from "./kit/diagram.ts";
  *
- *   save(
- *     "docs/assets/flow.svg",
- *     svg(
- *       720,
- *       140,
- *       "A schema is compiled into MCP tools.",
- *       box(20, 40, 200, SOURCE, "library.proto", "the schema you author") +
- *         line(220, 68, 258, 68, "compile") +
- *         box(260, 40, 200, INK, "protoc-gen-mcp") +
- *         line(460, 68, 498, 68) +
- *         box(500, 40, 200, AGENTS, "MCP tools"),
- *     ),
+ *   export default svg(
+ *     720,
+ *     140,
+ *     "A schema is compiled into MCP tools.",
+ *     box(20, 40, 200, SOURCE, "library.proto", "the schema you author") +
+ *       line(220, 68, 258, 68, "compile") +
+ *       box(260, 40, 200, INK, "protoc-gen-mcp") +
+ *       line(460, 68, 498, 68) +
+ *       box(500, 40, 200, AGENTS, "MCP tools"),
  *   );
+ *
+ * render.ts writes <name>.svg from it, and with --check fails when the SVG
+ * in the repository is not what the source makes.
  *
  * The look follows the website's design guideline: square corners, mono type
  * for anything that is a name from the project, sans for us talking about it,
@@ -75,15 +76,31 @@ export function svg(width: number, height: number, label: string, body: string):
   return `${open}<title>${esc(label)}</title>${CSS}${marker}${body}</svg>\n`;
 }
 
+/** Units per character of a name (13px mono) and of a note (12px sans). */
+const NAME_ADVANCE = 7.8;
+const NOTE_ADVANCE = 6.2;
+/** Where a box's text starts, and the space it keeps on the right. */
+const TEXT_LEFT = 40;
+const TEXT_RIGHT = 8;
+
+/** The narrowest box that holds a name and a note without touching its edge. */
+export function boxWidth(name: string, note = ""): number {
+  return Math.ceil(TEXT_LEFT + Math.max(name.length * NAME_ADVANCE, note.length * NOTE_ADVANCE) + TEXT_RIGHT);
+}
+
 /**
  * Draws a node: a square box with a hue marker, a name, and an optional second
  * line.
  *
  * The name is set in mono, so it should be a name: a repository, a file, a
- * command, a stage. Budget about 7.9 units per name character and 6.4 per
- * second-line character, plus 52.
+ * command, a stage. It throws when the text would touch the box's edge; size
+ * the box with boxWidth.
  */
 export function box(x: number, y: number, width: number, hue: Hue, name: string, note = "", height = 56): string {
+  const need = boxWidth(name, note);
+  if (need > width) {
+    throw new Error(`box "${name}" is ${width} wide; its text needs ${need}`);
+  }
   const cy = y + height / 2;
   const ink = hue === INK;
   const stroke = ink ? "" : ` stroke="${hue}"`;
@@ -118,6 +135,17 @@ export function line(x1: number, y1: number, x2: number, y2: number, label = "",
   const path = `<path class="ln${options.dash ? " dash" : ""}" d="${d}" marker-end="url(#a)"/>`;
   if (!label) return path;
   return `${path}<text class="l" x="${options.labelX ?? mid}" y="${labelY}" text-anchor="middle">${esc(label)}</text>`;
+}
+
+/**
+ * Draws a return path: from (x1, y) down by depth, back across, and up to
+ * (x2, y), dashed. Use it under a row of boxes for "repeat".
+ */
+export function loop(x1: number, x2: number, y: number, depth: number, label = ""): string {
+  const d = `M${x1} ${y}C${x1} ${y + depth} ${x2} ${y + depth} ${x2} ${y}`;
+  const path = `<path class="ln dash" d="${d}" marker-end="url(#a)"/>`;
+  if (!label) return path;
+  return `${path}<text class="l" x="${(x1 + x2) / 2}" y="${y + depth * 0.75 + 16}" text-anchor="middle">${esc(label)}</text>`;
 }
 
 /** Draws a dashed boundary around the nodes that belong to one system. */
@@ -176,6 +204,26 @@ export function bar(
 export function logo(name: string, body: string): string {
   const style = "<style>.ir{fill:#222121}@media (prefers-color-scheme:dark){.ir{fill:#f4f5f5}}</style>";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img"><title>${esc(name)}</title>${style}${body}</svg>\n`;
+}
+
+/**
+ * Checks that every shape and text of a diagram is inside its canvas. Returns
+ * one line per problem; render.ts fails on any.
+ */
+export function outside(svgText: string): string[] {
+  const view = svgText.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+  if (!view) return ["no viewBox"];
+  const [w, h] = [Number(view[1]), Number(view[2])];
+  const problems: string[] = [];
+  for (const m of svgText.matchAll(/<rect [^>]*?x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"(?![^>]*transform)/g)) {
+    const [x, y, rw, rh] = m.slice(1, 5).map(Number);
+    if (x < 0 || y < 0 || x + rw > w || y + rh > h) problems.push(`rect at ${x},${y} (${rw}x${rh}) leaves the ${w}x${h} canvas`);
+  }
+  for (const m of svgText.matchAll(/<text [^>]*?x="(-?[\d.]+)" y="(-?[\d.]+)"/g)) {
+    const [x, y] = m.slice(1, 3).map(Number);
+    if (x < 0 || y < 0 || x > w || y > h) problems.push(`text at ${x},${y} leaves the ${w}x${h} canvas`);
+  }
+  return problems;
 }
 
 /** Writes a file, creating its directory. */

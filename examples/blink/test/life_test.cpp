@@ -3,6 +3,7 @@
 #include "rig.hpp"
 
 using blink_test::kLedPin;
+using blink_test::LedLit;
 using blink_test::Rig;
 using tpp::fw::Life;
 using tpp::link::Rpc;
@@ -35,7 +36,7 @@ bool Reach(Rig& r, Life state) {
     case Life::Boot: return r.Bind() && r.runner.life() == Life::Boot;  // nothing has run
     case Life::Check: return r.Bind() && r.runner.boot(r.now).ok() && r.runner.life() == Life::Check;
     case Life::LinkWait: return r.Start(false) && r.app.parts.led.set(true) == 0 && r.runner.life() == Life::LinkWait;
-    case Life::Running: return r.Start() && r.RunOpen() && r.host.switch_led(true, r.now).ok() && r.RunAnswer() && sim::level(kLedPin) == 1;
+    case Life::Running: return r.Start() && r.RunOpen() && r.host.switch_led(true, r.now).ok() && r.RunAnswer() && LedLit();
     case Life::LinkLost:
       if (!Reach(r, Life::Running)) return false;
       r.host.Close();
@@ -70,12 +71,12 @@ TEST(Life, AfterAPowerLossFromEveryStateTheDeviceStartsSafeFirstAndIsUseful) {
     ExpectSafeFirst();
     EXPECT_EQ(after.runner.boot_info().reason, TPP_HW_RESET_POWER_ON);
     EXPECT_EQ(after.runner.life(), Life::LinkWait) << tpp::fw::LifeName(state);  // also from Safe: a power loss is a clean start
-    EXPECT_EQ(sim::level(kLedPin), 0) << tpp::fw::LifeName(state);
+    EXPECT_EQ(LedLit(), false) << tpp::fw::LifeName(state);
     ASSERT_TRUE(after.RunOpen()) << tpp::fw::LifeName(state);
     ASSERT_TRUE(after.host.switch_led(true, after.now).ok());
     ASSERT_TRUE(after.RunAnswer());
     EXPECT_EQ(after.host.answer.status, Rpc::Ok) << tpp::fw::LifeName(state);
-    EXPECT_EQ(sim::level(kLedPin), 1);
+    EXPECT_EQ(LedLit(), true);
   }
 }
 
@@ -92,7 +93,7 @@ TEST(Life, AfterACrashFromEveryStateTheDeviceStartsSafeFirstAndCountsIt) {
     ExpectSafeFirst();
     EXPECT_EQ(after.runner.boot_info().reason, TPP_HW_RESET_CRASH);
     EXPECT_EQ(after.runner.life(), Life::LinkWait) << tpp::fw::LifeName(state);
-    EXPECT_EQ(sim::level(kLedPin), 0) << tpp::fw::LifeName(state);
+    EXPECT_EQ(LedLit(), false) << tpp::fw::LifeName(state);
   }
 }
 
@@ -107,16 +108,16 @@ TEST(Life, InSafeTheLinkAnswersButTheLedIsNeverSwitched) {
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_EQ(r.host.answer.status, Rpc::Unimplemented);
   EXPECT_EQ(sim::action_count(), actions);
-  EXPECT_EQ(sim::level(kLedPin), 0);
+  EXPECT_EQ(LedLit(), false);
 }
 
 TEST(Life, ALostLinkLeavesTheLedAsItWasAndTheDeviceGoesOnForAHostThatComesBack) {
   sim::reset();
   Rig r;
   ASSERT_TRUE(Reach(r, Life::LinkLost));
-  EXPECT_EQ(sim::level(kLedPin), 1);
+  EXPECT_EQ(LedLit(), true);
   r.RunFor(20000);  // longer than safe_after (5 s): the LED does not need the link, so it is not switched off
-  EXPECT_EQ(sim::level(kLedPin), 1);
+  EXPECT_EQ(LedLit(), true);
   EXPECT_EQ(r.runner.life(), Life::LinkLost);
   ASSERT_TRUE(r.host.Reopen());
   ASSERT_TRUE(r.RunOpen());
@@ -126,5 +127,5 @@ TEST(Life, ALostLinkLeavesTheLedAsItWasAndTheDeviceGoesOnForAHostThatComesBack) 
   EXPECT_TRUE(r.host.answer.on);
   ASSERT_TRUE(r.host.switch_led(false, r.now).ok());
   ASSERT_TRUE(r.RunAnswer());
-  EXPECT_EQ(sim::level(kLedPin), 0);
+  EXPECT_EQ(LedLit(), false);
 }

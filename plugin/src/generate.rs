@@ -1,21 +1,17 @@
-//! The generator. It reads firmware.yaml, checks the wiring and writes the
-//! wiring table, gen/firmware/NAME.wiring.hpp. It needs no proto: the
-//! parameters wiring=, contract=, runtime= and release= say what to read.
+//! The wiring half of the generator: the parameters, firmware.yaml with its
+//! checks, and the wiring table NAME.wiring.hpp. The other four files are in
+//! emit_run.rs. The parameters wiring=, contract=, runtime= and release= say
+//! what to read; without contract= only the wiring table is written.
 //!
-//! The row type that the table uses is defined by the device library, in
-//! <tpp/firmware/wiring.hpp>. Until it exists, this is the shape the emitter
-//! expects (change `wiring_hpp` below if the library's differs):
+//! The row type that the table uses is the device library's `tpp::fw::Wire`,
+//! in <tpp/firmware/wiring.hpp>:
 //!
 //! ```text
-//! namespace tpp::fw {
-//! enum class PinRole { Output, Input, Sensor };
-//! enum class Level { Low, High, None };   // None: no safe level (not an output)
-//! struct WiredPin {
-//!   const char* part; std::uint8_t pin; PinRole role;
-//!   Level active; Level safe; bool needs_link;
-//! };
-//! }
+//! struct Wire { const char* part; std::uint32_t pin; Role role; Active active;
+//!               std::uint8_t safe; bool needs_link; };
 //! ```
+//!
+//! `safe` is the pin LEVEL (0 or 1) the part is given at start, not "on" or "off".
 
 use crate::check::{self, Rules, safe_level};
 use crate::error::Error;
@@ -24,7 +20,6 @@ use crate::keys::nearest;
 use crate::model::{Level, Part, Pin, Role, Wiring};
 use crate::read;
 use kiln_abi::header::{self, Info};
-use kiln_abi::plugin::{Gen, GenResult};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::PathBuf;
@@ -88,7 +83,7 @@ pub fn params(map: &BTreeMap<String, String>) -> Result<Params, Error> {
 }
 
 /// Reads a file that a parameter names, or says which parameter and path failed.
-fn read_file(name: &str, path: &str) -> Result<String, Error> {
+pub(crate) fn read_file(name: &str, path: &str) -> Result<String, Error> {
     std::fs::read_to_string(path).map_err(|e| {
         param_err(name, format!("cannot read `{path}`: {e}. Give a path that exists, relative to where the tool runs."))
     })
@@ -128,14 +123,17 @@ fn row(out: &mut String, p: &Part) -> std::fmt::Result {
         Role::Input => "Input",
         Role::Sensor => "Sensor",
     };
-    let lv = |l: Level| if l == Level::High { "High" } else { "Low" };
-    let safe = safe_level(p).map_or("None", lv);
+    let active = if p.active == Level::High {
+        "High"
+    } else {
+        "Low"
+    };
+    // A part without a safe value (an input) has level 0.
+    let safe = u8::from(safe_level(p) == Some(Level::High));
     writeln!(
         out,
-        "    {{.part = \"{}\", .pin = {pin}, .role = tpp::fw::PinRole::{role}, .active = tpp::fw::Level::{}, .safe = tpp::fw::Level::{safe}, .needs_link = {}}},",
-        p.name,
-        lv(p.active),
-        p.needs_link.value
+        "    {{.part = \"{}\", .pin = {pin}, .role = tpp::fw::Role::{role}, .active = tpp::fw::Active::{active}, .safe = {safe}, .needs_link = {}}},",
+        p.name, p.needs_link.value
     )
 }
 
@@ -148,9 +146,9 @@ pub fn wiring_hpp(w: &Wiring, head: &str) -> Result<String, std::fmt::Error> {
     );
     out.push_str("/// The wired pins of the project, from firmware.yaml.\n");
     if w.parts.is_empty() {
-        out.push_str("inline constexpr const tpp::fw::WiredPin* kWiring = nullptr;\n");
+        out.push_str("inline constexpr const tpp::fw::Wire* kWiring = nullptr;\n");
     } else {
-        out.push_str("inline constexpr tpp::fw::WiredPin kWiring[] = {\n");
+        out.push_str("inline constexpr tpp::fw::Wire kWiring[] = {\n");
         w.parts.iter().try_for_each(|p| row(&mut out, p))?;
         out.push_str("};\n");
     }
@@ -174,11 +172,4 @@ pub fn render(map: &BTreeMap<String, String>) -> Result<(String, String), String
     };
     let text = wiring_hpp(&w, &header::render("//", &info)).map_err(|e| e.to_string())?;
     Ok((format!("gen/firmware/{}.wiring.hpp", w.name), text))
-}
-
-/// Writes the wiring table of the project.
-pub fn generate(g: &Gen) -> GenResult {
-    let (name, text) = render(&g.params())?;
-    g.write(name, text);
-    Ok(())
 }

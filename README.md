@@ -2,11 +2,16 @@
 
 **What runs on the device: board, framework, parts and your application, on top of Link and Buffers.**
 
-> **Status: the first build is in progress. The Blink image for the ESP32-S3 compiles
-> and links; it has not been flashed.** This repository holds the design, the protos,
-> the generator and the tool, one complete project (`examples/blink`) and small
-> sketches. **Nothing has run on a board:** nothing was flashed, and the LED pin of the
-> owner's board is not known (the build refuses `pin: unknown`).
+> **Status: the first build works on a computer and has never run on a board.** The app of
+> `examples/blink` answers calls from a terminal and from a gRPC client, over a serial line and over
+> UDP, on the simulated chip. Its image for the ESP32-S3 compiles and links. Set the LED pin of your
+> board first: the build refuses `pin: unknown`.
+
+<p align="center">
+  <img src="docs/assets/hero.svg" alt="blink.proto and firmware.yaml go through the generators into generated code; with your app and the device library it becomes one image for the ESP32-S3, and Link over a USB cable joins it to blink_ctl on the computer." width="900">
+</p>
+
+Your proto and wiring file are generated into code, which is built with your app and the device library into one image that a computer reaches over Link.
 
 Firmware is the third embedded layer. It uses the two below it, and neither knows about it.
 
@@ -39,6 +44,15 @@ struct App : blink::v1::BlinkApp<App> {
 
 ## Where to start
 
+Read [One LED, from a proto to a backend](docs/led-story.md) first: it follows one gRPC call through the
+gateway, Link and the firmware to the LED, and says where Buffers fits.
+
+<p align="center">
+  <img src="docs/assets/led-backend.svg" alt="A backend calls blink_gateway with gRPC; the gateway makes the same call to the ESP32-S3 over Link, by serial or UDP, and the answer comes back the same way." width="900">
+</p>
+
+A backend calls the LED with gRPC, and the gateway makes the same call to the device over Link.
+
 1. [`examples/blink/app/app.hpp`](examples/blink/app/app.hpp): the application above, in the real project.
 2. [`examples/blink`](examples/blink): its proto, its `firmware.yaml`, its tests and its commands ([README](examples/blink/README.md)).
 3. [`docs/design.md`](docs/design.md): every decision in one table, with links to the details.
@@ -50,8 +64,8 @@ struct App : blink::v1::BlinkApp<App> {
 | --- | --- | --- |
 | [`docs/`](docs) | The design. [`docs/design.md`](docs/design.md) is the index. | Yes |
 | [`proto/`](proto) | The standard device service: information, commands, pins, settings, health and log. | Yes |
-| [`examples/`](examples) | What a user's project contains. `blink` is complete: app, `firmware.yaml`, proto, `gen/`, a computer build with tests and an ESP-IDF entry. `parking` is protos and `firmware.yaml` only. | Yes |
-| [`plugin/`](plugin) | `protoc-gen-firmware`, in Rust, on kiln's plugin template: reads `firmware.yaml`, checks the wiring, writes the wiring table. The application base comes next. | Yes |
+| [`examples/`](examples) | What a user's project contains. `blink` is complete: app, `firmware.yaml`, proto, `gen/`, a computer build with tests, `blink_ctl` (the program for the computer) with an end-to-end test over pseudo-terminals, `gateway/` (gRPC to Link, for a backend) and an ESP-IDF entry (Link on UART0, console on USB Serial/JTAG). `parking` is protos and `firmware.yaml` only. | Yes |
+| [`plugin/`](plugin) | `protoc-gen-firmware`, in Rust, on kiln's plugin template: reads `firmware.yaml`, checks the wiring, writes the wiring table, the application base and the entries. One service per proto. | Yes |
 | [`tool/`](tool) | The command `fw`, in Rust: generate, check, build, flash (with a dry run) and watch. `flash` has only met fake vendor programs. | Yes |
 | [`design/`](design) | Sketches that run on a computer. About half of the files are generated. | No, thrown away after the build starts |
 | [`LINK-NEEDS.md`](LINK-NEEDS.md) | What firmware needs from Link. | Until Link has it |
@@ -60,9 +74,15 @@ struct App : blink::v1::BlinkApp<App> {
 
 The shared code that runs is not kept here. It goes in the runtime repositories, as Link's does.
 
+<p align="center">
+  <img src="docs/assets/repositories.svg" alt="Which repository holds what. The firmware repository holds docs, the standard protos, the plugin protoc-gen-firmware, the tool fw, the template, examples, vectors and compat.yaml. The firmware tool and plugin write gen/ in your project. Your project compiles runtime-cpp at the commit of compat.yaml. runtime-cpp holds link and firmware: firmware uses link, and link never includes firmware." width="900">
+</p>
+
+The firmware repository, the runtime-cpp checkout and your project are three separate places.
+
 | Code | Repository | Exists today? |
 | --- | --- | --- |
-| Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | On a local branch (`feat/firmware`), not pushed. 93 tests ran on a computer |
+| Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | On the branch `feat/firmware`. 99 tests ran on a computer |
 | Clients for the other end | `runtime-kotlin`, `runtime-go`, `runtime-rs`, folder `firmware/` | No |
 | Generator and command-line tool `fw` | here: `plugin/`, `tool/` | Yes, in part (see the table above) |
 | Project template | here: `template/` | No |

@@ -1,6 +1,6 @@
 //! The table of what fw needs from outside: each tool or folder, the flag and
 //! the environment variable that name it, and the usual places to look.
-//! The variable names are those of regen.sh, so a shell set up for it works.
+//! The variable names are those of the old shell script, so a shell set up for it works.
 
 use crate::specs_build::BUILD_SPECS;
 

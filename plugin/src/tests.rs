@@ -10,12 +10,12 @@ fn cases() {
     crate::setup();
     for c in plugintest::cases("testdata") {
         let req = plugintest::request(&c.protos, &c.param);
-        let got = plugintest::generate(&crate::options(), &req, crate::generate::generate);
+        let got = plugintest::generate(&crate::options(), &req, crate::emit_run::generate);
         golden::check(&c.golden, &got);
         // A second run must write the same.
         golden::same(
             &got,
-            &plugintest::generate(&crate::options(), &req, crate::generate::generate),
+            &plugintest::generate(&crate::options(), &req, crate::emit_run::generate),
         );
     }
 }

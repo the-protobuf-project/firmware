@@ -1,116 +1,75 @@
 # Blink
 
-A device with one LED that a computer switches over Link. It is the first complete project of this repository: the owner writes `app/app.hpp` (12 lines of code) and
-`firmware.yaml`; everything else is generated or is a build file. **The same app source builds for a computer and for the ESP32-S3.**
-Status: it builds and its tests pass on a computer (Debug, Release, AddressSanitizer with UndefinedBehaviorSanitizer); the ESP32-S3 image compiles and links.
-**Nothing has run on a board.** The LED pin of your board is not known: see "The pin".
+A device with one LED that a computer switches over Link. The owner writes `app/app.hpp` (two handlers), `firmware.yaml` and `proto/`; `gen/` is generated and is
+committed. **The same app source builds for a computer and for the ESP32-S3.** The LED of `firmware.yaml` is the board's built-in addressable RGB LED (`kind: ws2812`).
 
-## What is in the folder
+**Nothing has run on a board.** On this computer the tests pass and the device program talks to `blink_ctl` over a pseudo-terminal; the ESP32-S3 image compiles and links.
 
-| Path | What it is | Who writes it | Edit by hand? |
-| --- | --- | --- | --- |
-| `firmware.yaml` | the board, the framework, the transport and the wiring of the LED. Its pin is `unknown` | the owner | yes: set the pin |
-| `firmware.test-pin.yaml` | the same wiring with a TEST pin (2), only to prove that the project builds, links and runs | us | no |
-| `link.yaml` | Link's rules for this product: the standard service's rules, then the table name | the owner | yes |
-| `proto/blink/v1/blink.proto` | the service `Blink` (`GetLed`, `SwitchLed`) and its three messages | the owner | yes |
-| `app/app.hpp` | the application: two handlers on `parts.led`. Names no framework and no pin | the owner | yes |
-| `link.lock` | the table of ids: the wire contract of devices in the field. **Committed, never edited** | Link's plugin | never |
-| `gen/` | everything generated. **Committed here, never edited** (below) | `fw generate` | never |
-| `CMakeLists.txt`, `cmake/wiring.cmake` | the build for a computer; the wiring check that every build does first | us | no |
-| `test/` | the tests: the real App on the simulated chip, a host on Link's memory wire | us | no |
-| `esp-idf/` | the build for the ESP32-S3: `CMakeLists.txt`, `main/CMakeLists.txt`, `sdkconfig.defaults` (the default partition table is enough) | us | settings only |
-| `regen.sh` | the old steps that make `gen/` except `gen/firmware/` (it keeps that folder). **Stays until `fw generate --check` agrees with all of `gen/`** (see "Not there yet"), then it is removed | us | until `fw` agrees |
-| `.gitignore` | names `build/` (the build output of `fw`) | us | yes |
+<p align="center">
+  <img src="../../docs/assets/blink-run.svg" alt="From boot to a switched LED: the device sets its outputs safe, the link opens and the handshake runs; then blink_ctl on switches the LED and the device answers." width="900">
+</p>
 
-| In `gen/` | What it is | Made by |
-| --- | --- | --- |
-| `protos/tpp/firmware/v1/` | the standard protos, copied byte for byte from the repository's `proto/` | `fw generate` |
-| `link/` | the table unit `blink.table.hpp`, the service headers of `Blink` and of the standard `Device`, the contract `link.link.json`, the nanopb `.options` files | Link's plugin, role=device |
-| `test/` | the same headers for the host (other names, so that device and host fit in one program), and `link.host.yaml` | Link's plugin, role=host |
-| `nanopb/` | the C structs of `blink.proto` | nanopb 0.4.9.3 |
-| `firmware/blink.wiring.hpp` | the wiring table, in the library's own row type `tpp::fw::Wire` | protoc-gen-firmware (**by hand for now**) |
-| `firmware/blink.codec.hpp` | the nanopb types under the proto's names, the service header, then Link's `TPP_LINK_NANOPB_CODEC_FOR` lines | protoc-gen-firmware (**by hand for now**) |
-| `firmware/blink.app.hpp` | the application base `BlinkApp<App>`: the sizes of the link, the parts, the binding of each method to the member of `App` of the same name | protoc-gen-firmware (**by hand for now**) |
-| `firmware/blink.main.cpp` | the entry of the computer build: the device program on a serial line (a tty or a pseudo-terminal) | protoc-gen-firmware (**by hand for now**) |
-| `firmware/blink.app_main.cpp` | the entry of the ESP-IDF build: `app_main` | protoc-gen-firmware (**by hand for now**) |
+The device makes its outputs safe and opens the link; then `blink_ctl` shakes hands, asks for the LED on and gets the answer.
 
-The first line of each file in `gen/firmware/` says that it was written by hand. `gen/firmware/blink.wiring.hpp` is made for the TEST pin (it says so); `fw generate`
-makes it from the wiring file of the project, and a build refuses a table whose pin is not the wiring file's.
+## Files
 
-## The pin
+| Path | What it is |
+| --- | --- |
+| `firmware.yaml` | board, framework, transport and the wiring of the LED. **Its pin is `unknown`: set it** |
+| `firmware.test-pin.yaml` | the same with a TEST pin (2), only to prove build, link and tests |
+| `proto/blink/v1/blink.proto`, `link.yaml`, `link.lock` | the service `Blink` (`GetLed`, `SwitchLed`), Link's rules, the table of ids (never edited) |
+| `app/app.hpp` | the application; names no framework and no pin |
+| `gen/` | generated: Link's code (`link/`, `test/`), nanopb structs, and `firmware/` (written by `protoc-gen-firmware`) |
+| `host/blink_ctl.cpp` | the program for the computer: `blink_ctl PORT get|on|off` (stand-in for the later `fwctl`) |
+| `gateway/` | gRPC for a backend: `blink_gateway` turns each gRPC call into the same call over Link ([README](gateway/README.md)). Built with `-DBLINK_GATEWAY=ON` |
+| `test/` | unit tests on the simulated chip; `e2e.sh` and `pty_wire.c` for the end-to-end test |
+| `esp-idf/` | the ESP-IDF project: Link on UART0 (GPIO 43 and 44), the console on USB Serial/JTAG |
 
-`firmware.yaml` keeps `pin: unknown`. **A build refuses it**: `fw check` says "wiring.led.pin is not set", and so do the CMake files of both builds, with the same
-words. Nothing guesses a number. Set the GPIO of your board's LED in `firmware.yaml`, run `fw generate`, and build. To prove size and link without a board,
-every build takes the wiring file as a variable and the project has `firmware.test-pin.yaml` (pin 2, "TEST PIN, not a real board"):
+## Set the pin
+
+A build refuses `pin: unknown`. ESP32-S3-DevKitC-1 boards use GPIO 48 (first version) or 38 (v1.1) as far as we know; check the print on your board. Put the number in
+`firmware.yaml`, run `fw generate --project .` (`gen/` must follow the wiring file; there is no ready-made file per pin), and build. Without a board, build with
+`-DTPP_WIRING=firmware.test-pin.yaml`: the pin is only a test value.
+
+## Build and test on the computer
+
+`TPP_RUNTIME_CPP` is the runtime-cpp checkout (it holds `link/` and `firmware/`), `TPP_NANOPB_DIR` a nanopb 0.4 folder. Nothing is downloaded.
 
 ```sh
--DTPP_WIRING=firmware.test-pin.yaml      # the computer's CMake: a -D variable. The ESP-IDF build also reads the environment variable TPP_WIRING.
-```
-
-## The three commands
-
-The paths are yours; nothing is downloaded. `TPP_RUNTIME_CPP` is the runtime-cpp checkout (it holds `link/` and `firmware/`), `TPP_NANOPB_DIR` is a nanopb 0.4 folder.
-
-```sh
-# 1. Generate (needs fw and the tools of tool/README.md: protoc, Link's plugin, protoc-gen-firmware, nanopb with Python, kiln, the include folders).
-fw generate --project .                  # writes gen/; "fw generate --check --project ." writes nothing and says what is not current
-
-# 2. Build for the computer and test (out of tree: nothing is written into this folder)
-cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> -DTPP_WIRING=firmware.test-pin.yaml [-DCMAKE_BUILD_TYPE=Release] [-DTPP_SANITIZE=ON]
+cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> -DTPP_WIRING=firmware.test-pin.yaml [-DTPP_SANITIZE=ON]
 cmake --build BUILD && ctest --test-dir BUILD --output-on-failure
-BUILD/blink_device /dev/ttyXXX           # optional: the device program on a tty or the slave side of a pseudo-terminal (never a board's port, here)
-
-# 3. Build for the ESP32-S3 with ESP-IDF 6.1 (what was run: cmake + ninja to the ELF, offline, then esptool 4.11 by hand for the .bin, because ESP-IDF 6.1's own
-#    image step needs esptool 5.x, which was not on the machine; "idf.py" itself was not run)
-export TPP_RUNTIME_CPP=<runtime-cpp> TPP_NANOPB_DIR=<nanopb> TPP_WIRING=firmware.test-pin.yaml
-idf.py -C esp-idf -B BUILD-IDF set-target esp32s3 build          # the same CMake project; or: fw build (tool/), which is another worker's
 ```
 
-`TPP_SANITIZE=ON` builds the project, the library and Link with AddressSanitizer and UndefinedBehaviorSanitizer. The tests use googletest when it is installed, else
-Link's small stand-in. Warnings are errors (`-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`) on our files, with one exception: see "Library findings".
+`blink_test` runs the real App on the simulated chip with a host on Link's memory wire. `blink_e2e` runs the real `blink_device` and the real `blink_ctl` on two
+pseudo-terminals: get, on, get, off, get; the same after boot text on the line; and a clear failure when nobody answers or the port does not exist.
+By hand: `pty_wire` prints two ports; run `BUILD/blink_device PORT_A` and `BUILD/blink_ctl PORT_B on`.
 
-## What was tested, and where
+## Build for the ESP32-S3
 
-On a computer, in Debug, Release and AddressSanitizer+UndefinedBehaviorSanitizer, **13 tests pass** (`test/`): the real `App` on the simulated chip (`tpp::firmware_hw_sim`) and a
-host on the other end of Link's memory wire (stated as a byte stream, as a serial line is, with the same limits as the device):
+ESP-IDF 6.1, offline. The wiring file must be the one `gen/` was made from.
 
-- the LED pin is an output at its safe level, and nothing else was done to the chip, before the first message; the host switches the LED on and off and reads it back;
-  a LED with another name is refused;
-- a power loss, and a crash, in each life state (Boot, Check, LinkWait, Running, LinkLost, and for the power loss Safe too): the first action of the new start is the
-  LED's safe setup, the LED is off, and the device is useful again; in Safe the link opens, every command is "not implemented" and no pin is written;
-- a lost link: the LED stays as the owner's code set it (the LED does not need the link), the device goes on, a returning host reads it;
-- bad commands, each measured on the link counters and on the pin: an unknown id (refused by Link before anything is sent), a payload one byte longer than the device
-  announced (refused by Link on the host), bytes that are not the request (a cut field, noise, a name over the proto's 8 bytes: the answer is InvalidArgument and no pin
-  is written), and a call to row 32 of the standard service, which this build does not implement: the host sees **Unimplemented**.
+```sh
+export TPP_RUNTIME_CPP=<runtime-cpp> TPP_NANOPB_DIR=<nanopb> TPP_WIRING=firmware.test-pin.yaml
+idf.py -C esp-idf -B BUILD-IDF set-target esp32s3 build
+```
 
-`blink_device` was started on a pseudo-terminal made for the test: it stays alive and sends Link's first packet. That is all it was run for.
-**Not tested:** anything on a board, the real UART, the real GPIO, timing, the watchdog on silicon, the stack high-water mark (see the ESP-IDF numbers in the report).
+The image compiles and links. It was not run on a board.
 
-## Library findings (what the device library made harder than it should be)
+## Flash and switch the LED
 
-1. `tpp/firmware/app.hpp`: three lambdas capture `app` and do not use it when the App has none of `started()`, `link_up()`, `link_lost()`: Clang with `-Werror` refuses it.
-   Blink's App has none. The computer build adds `-Wno-unused-lambda-capture` for Clang (`CMakeLists.txt`) until the library is fixed; GCC (the ESP-IDF build) has no such warning.
-2. `tpp::fw::Wire` has no `active` field, so the active level is written twice: once in `firmware.yaml` and the generator must repeat it in `Parts` (`Led{wire, Active::High}`).
-3. `Runner::wire()` is called from the generated `bind(conn, runner)`, which needs the Link connection; so a program cannot call `Runner::boot()` ("the first act") before
-   it has opened the link. Blink's entries open the link first and `start()` calls `boot()`.
-4. The standard service is not served, so the generated limits use the service's own sizes (`Blink::kMaxMessage` 12, `kHandlersNeeded` 2) and not the table's
-   (`blink_table::kMaxMessage` 240, `kHandlersNeeded` 3). The generator has to know that. `Limits::stream` must follow the transport (`serial`: true).
-5. The singleton name (`led`) is checked and filled in by the base; the library has no helper for it, so each generated base repeats `strcmp` and `memcpy`.
+Flashing needs **esptool 5.x**, which ESP-IDF 6.1 brings: `idf.py -B BUILD-IDF -p PORT flash`. Nobody has flashed this image. With the board's USB-serial bridge on UART0
+(GPIO 43 and 44), the same cable carries Link; the console is on the chip's USB Serial/JTAG. Other boards: change the pins in menuconfig, "Link".
 
-## The table
+```sh
+BUILD/blink_ctl PORT on       # led on
+BUILD/blink_ctl PORT get      # led on
+BUILD/blink_ctl PORT off      # led off
+```
 
-`link.lock` started from the standard lock (`proto/link.lock` of the repository), so the standard rows come first, for ever:
-32 `tpp.firmware.v1.Device.ExecuteCommand`, 33 `...Device.PublishEvent`, then Blink's 34 `blink.v1.Blink.GetLed`, 35 `blink.v1.Blink.SwitchLed`.
-The standard protos are in the same run. The device does **not** implement the standard service in build 1: no handler is registered for id 32, so Link
-answers it as a known id with no handler (Unimplemented; from Link's documents, not run for this project). Nothing of the standard service is compiled: the headers `gen/link/tpp/firmware/v1/Device.*.hpp`
-and `gen/test/tpp/...` are generated and not included, and no nanopb code of the standard messages is made here. What the rows cost the table:
-`kTableSize` 2 to 4, `kMaxMessage` 12 to 240 (the largest standard reply), `kHandlersNeeded` 2 to 3. Use `Blink::Fits` (12 bytes), not the table's
-`Fits`, when the link is to be small.
+`blink_ctl` waits up to 8 s for the handshake (a board may print boot text and reset when the port opens), then calls with a 3 s deadline. It exits 0, or 1 with one sentence
+when the port cannot be opened, nothing answers, or the call fails.
 
 ## Not there yet
 
-- `regen.sh` is not removed, because the condition is not met: protoc-gen-firmware does not write `gen/firmware/`: the files are by hand. `fw generate --check` on a copy with the test pin agrees byte for byte on `protos/`, `link/`, `test/`
-  and `nanopb/`, and reports the five files of `gen/firmware/` (the plugin's wiring row is still its own `WiredPin`, not the library's `Wire`).
-- A board: nothing has run on one. The LED pin is `unknown`.
-- **Question:** Link's serial transport and the console must not share one UART. The image puts Link on UART1 (GPIO 17 and 18, Link's Kconfig defaults) and leaves the console on
-  UART0. Which UART and pins your board gives Link is yours to decide (`menuconfig`, "Link").
+- A board: no run on one; the LED pin is `unknown`.
+- The standard `Device` service is not served: Link answers its ids as Unimplemented.

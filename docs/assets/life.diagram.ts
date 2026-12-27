@@ -1,5 +1,5 @@
 // The life of a device.
-import { box, INK, line, save, svg, text } from "./kit/diagram.ts";
+import { box, INK, line, svg, text } from "./kit/diagram.ts";
 
 /** An arrow through corners; the kit's line() only joins aligned points or S-curves. */
 const route = (pts: Array<[number, number]>, dash = false): string =>
@@ -8,7 +8,7 @@ const route = (pts: Array<[number, number]>, dash = false): string =>
 const unclaimed = box(400, 260, 230, INK, "Unclaimed", "only with the claim option").replace('class="node ink"', 'class="node ink dash"');
 const lbl = (x: number, y: number, v: string, a: "start" | "middle" | "end" = "middle") => text(x, y, v, "label", a);
 
-const out = svg(
+export default svg(
   1310,
   480,
   "The life of a device: Boot, Check, LinkWait, Running, with LinkLost and Updating below Running, Unclaimed below Check and Safe below Boot.",
@@ -54,4 +54,3 @@ const out = svg(
     route([[890, 428], [20, 428], [20, 148], [80, 148]]) +
     lbl(455, 420, "verified, restart"),
 );
-save(import.meta.dirname + "/life.svg", out);

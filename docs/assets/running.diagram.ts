@@ -1,11 +1,11 @@
 // One task. It sleeps until something happens.
-import { box, INK, line, save, svg, text, zone } from "./kit/diagram.ts";
+import { box, INK, line, svg, text, zone } from "./kit/diagram.ts";
 
 /** An arrow through corners; the kit's line() only joins aligned points or S-curves. */
 const route = (pts: Array<[number, number]>, dash = false): string =>
   `<path class="ln${dash ? " dash" : ""}" d="M${pts.map((p) => p.join(" ")).join("L")}" marker-end="url(#a)"/>`;
 
-const out = svg(
+export default svg(
   1336,
   430,
   "One task. It sleeps until something happens: an interrupt or another task posts to a queue, a transport gets bytes, and either wakes the runner task, which runs what is due and goes back to sleep.",
@@ -34,4 +34,3 @@ const out = svg(
     line(700, 76, 700, 245, "due", { labelX: 718, labelY: 170 }) +
     text(918, 405, "Nothing due: nothing runs.", "note"),
 );
-save(import.meta.dirname + "/running.svg", out);

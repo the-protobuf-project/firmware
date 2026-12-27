@@ -44,6 +44,14 @@ fn part<'a>(p: &'a Part, used: &mut BTreeMap<u32, &'a str>, out: &mut Vec<Error>
             hint,
         });
     }
+    if p.kind.as_ref().is_some_and(|k| k.value == "ws2812") && p.active == Level::Low {
+        out.push(Error::BadValue {
+            at: p.at.clone(),
+            path: format!("{path}.active"),
+            want: "high for kind ws2812 (an addressable LED has no active level)".into(),
+            got: "low".into(),
+        });
+    }
     match &p.pin {
         Some(pin) => match pin.value {
             Pin::Number(n) => {
