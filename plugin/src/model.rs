@@ -67,6 +67,12 @@ pub struct Part {
     pub needs_link: At<bool>,
     /// The longest hold time of a write, in ms.
     pub max_hold_ms: Option<At<u32>>,
+    /// The pull resistor inside the chip for a button: up, down or none.
+    pub pull: Option<At<String>>,
+    /// The settling time of a button, in ms.
+    pub debounce_ms: Option<At<u32>>,
+    /// The PWM frequency of a dimmer, in Hz.
+    pub pwm_hz: Option<At<u32>>,
 }
 
 /// The build: block.

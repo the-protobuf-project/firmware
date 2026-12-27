@@ -16,17 +16,19 @@ pub(crate) fn part(cx: &Cx, e: &Entry) -> Result<Part, Error> {
         e.pos,
         &format!("{path}."),
         "part",
-        "Write the part type: led, output, button, input or distance.",
+        "Write the part type: led, output, dimmer, button, input, analog or distance.",
     )?;
     let part_type = cx.word(
         ty,
         &format!("{path}.part"),
-        &["led", "output", "button", "input", "distance"],
+        &[
+            "led", "output", "dimmer", "button", "input", "analog", "distance",
+        ],
     )?;
     let role = match part_type {
-        "led" | "output" => Role::Output,
+        "led" | "output" | "dimmer" => Role::Output,
         "button" | "input" => Role::Input,
-        _ => Role::Sensor,
+        _ => Role::Sensor, // analog and distance
     };
     let get = |k: &str| find(map, k).map(|n| (n, format!("{path}.{k}")));
     let pin = get("pin").map(|(n, p)| -> Result<_, Error> {
@@ -64,6 +66,20 @@ pub(crate) fn part(cx: &Cx, e: &Entry) -> Result<Part, Error> {
             .map(|v| cx.at(v, n))
             .map_err(|_| cx.bad(n, &p, "a number of milliseconds"))
     });
+    let number = |k: &str, want: &str| {
+        get(k).map(|(n, p)| {
+            let v = cx.number(n, &p, want)?;
+            u32::try_from(v)
+                .ok()
+                .filter(|v| *v > 0)
+                .map(|v| cx.at(v, n))
+                .ok_or_else(|| cx.bad(n, &p, want))
+        })
+    };
+    let pull = get("pull").map(|(n, p)| {
+        cx.word(n, &p, &["up", "down", "none"])
+            .map(|w| cx.at(w.to_owned(), n))
+    });
     let nl = get("needs_link").map(|(n, p)| cx.flag(n, &p).map(|v| cx.at(v, n)));
     Ok(Part {
         name: e.key.clone(),
@@ -82,5 +98,8 @@ pub(crate) fn part(cx: &Cx, e: &Entry) -> Result<Part, Error> {
             at: cx.loc(e.pos),
         }),
         max_hold_ms: hold.transpose()?,
+        pull: pull.transpose()?,
+        debounce_ms: number("debounce_ms", "a number of milliseconds, above 0").transpose()?,
+        pwm_hz: number("pwm_hz", "a frequency in Hz, above 0").transpose()?,
     })
 }

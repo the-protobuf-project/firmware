@@ -1,0 +1,99 @@
+// parts_test.cpp: the gadget on a computer: the owner's real App on the GENERATED base, over the simulated chip, with a host on Link's memory wire. The button reaches the
+// app's methods, the sensor's millivolts reach GetGadget, SetDim sets the dimmer, and a lost link brings the dimmer to its safe value.
+#include "rig.hpp"
+
+using gadget_test::kButtonPin;
+using gadget_test::kDimmerPin;
+using gadget_test::kSensorPin;
+using gadget_test::Rig;
+using tpp::link::Rpc;
+namespace sim = tpp::fw::sim;
+
+TEST(Gadget, TheDimmerIsAtItsSafeValueBeforeTheFirstMessage) {
+  sim::reset();
+  Rig r;
+  ASSERT_TRUE(r.Start());
+  ASSERT_GE(sim::action_count(), 2u);
+  EXPECT_EQ(sim::action_at(0).kind, sim::Kind::Setup);  // Boot: the pin is a low output first
+  EXPECT_EQ(sim::action_at(0).pin, kDimmerPin);
+  EXPECT_EQ(sim::action_at(0).level, 0);
+  EXPECT_TRUE(sim::pwm_active(kDimmerPin));
+  EXPECT_EQ(sim::pwm_permille(kDimmerPin), 0u);
+  EXPECT_EQ(sim::pwm_hz(kDimmerPin), 20000u);  // pwm_hz of firmware.yaml
+  EXPECT_EQ(sim::level(kButtonPin), 1);        // pull: up
+  EXPECT_EQ(r.app.presses, 0u);
+}
+
+TEST(Gadget, PressAndReleaseReachTheMethodsOfTheApp) {
+  sim::reset();
+  Rig r;
+  ASSERT_TRUE(r.Start());
+  ASSERT_TRUE(r.RunOpen());
+  sim::set_input(kButtonPin, 0);  // down, with a bounce
+  sim::set_input(kButtonPin, 1);
+  sim::set_input(kButtonPin, 0);
+  r.RunFor(10);
+  EXPECT_EQ(r.app.presses, 0u);  // debounce_ms: 30 has not passed
+  r.RunFor(60);
+  EXPECT_EQ(r.app.presses, 1u);
+  EXPECT_EQ(r.app.releases, 0u);
+  sim::set_input(kButtonPin, 1);
+  r.RunFor(60);
+  EXPECT_EQ(r.app.presses, 1u);
+  EXPECT_EQ(r.app.releases, 1u);
+  ASSERT_TRUE(r.host.get(r.now).ok());
+  ASSERT_TRUE(r.RunAnswer());
+  EXPECT_EQ(r.host.answer.status, Rpc::Ok);
+  EXPECT_EQ(r.host.answer.presses, 1u);
+  EXPECT_EQ(r.host.answer.releases, 1u);
+}
+
+TEST(Gadget, TheMillivoltsOfTheSensorReachTheMethod) {
+  sim::reset();
+  sim::set_adc_mv(kSensorPin, 1650);
+  Rig r;
+  ASSERT_TRUE(r.Start());
+  ASSERT_TRUE(r.RunOpen());
+  ASSERT_TRUE(r.host.get(r.now).ok());
+  ASSERT_TRUE(r.RunAnswer());
+  EXPECT_EQ(r.host.answer.status, Rpc::Ok);
+  EXPECT_EQ(r.host.answer.sensor_mv, 1650u);
+  sim::set_adc_mv(kSensorPin, 2400);
+  ASSERT_TRUE(r.host.get(r.now).ok());
+  ASSERT_TRUE(r.RunAnswer());
+  EXPECT_EQ(r.host.answer.sensor_mv, 2400u);
+}
+
+TEST(Gadget, ACallSetsTheDimmerAndATooLargeValueIsRefused) {
+  sim::reset();
+  Rig r;
+  ASSERT_TRUE(r.Start());
+  ASSERT_TRUE(r.RunOpen());
+  ASSERT_TRUE(r.host.set_dim(600, r.now).ok());
+  ASSERT_TRUE(r.RunAnswer());
+  EXPECT_EQ(r.host.answer.status, Rpc::Ok);
+  EXPECT_EQ(r.host.answer.dim_permille, 600u);
+  EXPECT_EQ(sim::pwm_permille(kDimmerPin), 600u);
+  ASSERT_TRUE(r.host.set_dim(1001, r.now).ok());
+  ASSERT_TRUE(r.RunAnswer());
+  EXPECT_EQ(r.host.answer.status, Rpc::InvalidArgument);
+  EXPECT_EQ(sim::pwm_permille(kDimmerPin), 600u);  // as it was
+}
+
+TEST(Gadget, AfterALostLinkTheDimmerGoesToItsSafeValueAndNotBefore) {
+  sim::reset();
+  tpp::fw::RunnerOptions o;
+  o.safe_after_ms = 2000;
+  Rig r(o);
+  ASSERT_TRUE(r.Start());
+  ASSERT_TRUE(r.RunOpen());
+  ASSERT_TRUE(r.host.set_dim(800, r.now).ok());
+  ASSERT_TRUE(r.RunAnswer());
+  ASSERT_EQ(sim::pwm_permille(kDimmerPin), 800u);
+  r.host.Close();
+  ASSERT_TRUE(r.RunUntil([&r] { return r.runner.life() == tpp::fw::Life::LinkLost; }, 60000));
+  r.RunFor(1900);
+  EXPECT_EQ(sim::pwm_permille(kDimmerPin), 800u);  // not before safe_after
+  ASSERT_TRUE(r.RunUntil([] { return sim::pwm_permille(kDimmerPin) == 0; }, 1000));
+  EXPECT_EQ(r.app.parts.dimmer.value(), 0u);
+}

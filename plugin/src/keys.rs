@@ -34,6 +34,9 @@ pub const PART: &[&str] = &[
     "external_pull",
     "needs_link",
     "max_hold_ms",
+    "pull",
+    "debounce_ms",
+    "pwm_hz",
 ];
 /// Keys of the power: block.
 pub const POWER: &[&str] = &["deepest", "deep_sleep_min_ms", "bound_ms"];

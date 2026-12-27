@@ -52,6 +52,21 @@ fn part<'a>(p: &'a Part, used: &mut BTreeMap<u32, &'a str>, out: &mut Vec<Error>
             got: "low".into(),
         });
     }
+    if let Some(hz) = p
+        .pwm_hz
+        .as_ref()
+        .filter(|h| h.value > crate::emit_parts::MAX_PWM_HZ)
+    {
+        out.push(Error::BadValue {
+            at: hz.at.clone(),
+            path: format!("{path}.pwm_hz"),
+            want: format!(
+                "a frequency from 1 to {} Hz, the most the chip's PWM accepts",
+                crate::emit_parts::MAX_PWM_HZ
+            ),
+            got: hz.value.to_string(),
+        });
+    }
     match &p.pin {
         Some(pin) => match pin.value {
             Pin::Number(n) => {
@@ -127,6 +142,9 @@ pub fn check(w: &Wiring, rules: &Rules) -> Vec<Error> {
                 looked,
             });
         }
+    }
+    if let Some(root) = &rules.runtime {
+        crate::check_pins::check(w, root, &mut out);
     }
     let mut used = BTreeMap::new();
     for p in &w.parts {

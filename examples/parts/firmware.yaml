@@ -1,0 +1,26 @@
+# The gadget, as the owner writes it: a button, an analog sensor and a dimmed output. The generator and the build's wiring check read this file; the owner writes only app/app.hpp.
+firmware: v1
+name: gadget
+proto: proto/gadget/v1/gadget.proto
+build:
+  board: esp32s3
+  framework: esp-idf
+  transports: [serial]
+wiring:
+  button:
+    part: button
+    pin: 9              # GPIO 9 is usable on the ESP32-S3 (boards/esp32s3/pins.yaml)
+    active: low         # pressed when the pin is low: the button goes to ground
+    pull: up            # the chip's own pull-up holds it high
+    debounce_ms: 30
+  sensor:
+    part: analog
+    pin: 4              # GPIO 4 is on ADC1
+  dimmer:
+    part: dimmer
+    pin: 5              # GPIO 5 can carry a PWM
+    pwm_hz: 20000       # above hearing: right for a motor driver's enable pin
+    safe: "off"         # off (0 per mille) at Boot, in Safe and after a lost link
+    needs_link: true    # it must not stay on without the host
+    external_pull: down # the board holds the enable pin low while the chip is not driving it
+    max_hold_ms: 5000
