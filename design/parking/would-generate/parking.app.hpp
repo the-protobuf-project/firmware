@@ -61,11 +61,13 @@ class ParkingApp : public tpp::fw::AppBase<App> {
     if (!service_->status()) return service_->status();
     if (!standard.status()) return standard.status();
     tpp::link::Status st = service_->GetBay().Serve([app](const GetBayRequest& request, tpp::link::Reply<Bay> reply) -> tpp::link::Status {
+      app->runner().traffic();  // R21 d: a request keeps the session up
       Bay bay = parking_v1_Bay_init_zero;
       const bool ours = std::strcmp(request.name, kBayName) == 0;
       return Answer(reply, ours ? app->GetBay(request, bay) : tpp::link::Rpc::InvalidArgument, bay);
     });
     if (st) st = standard.ExecuteCommand().Serve([app](const commands::Request& request, tpp::link::Reply<commands::Response> reply) -> tpp::link::Status {
+      app->runner().traffic();
       commands::Response response = tpp_firmware_v1_ExecuteCommandResponse_init_zero;
       commands::Execute(*app, request, response);
       return Answer(reply, tpp::link::Rpc::Ok, response);
@@ -77,13 +79,21 @@ class ParkingApp : public tpp::fw::AppBase<App> {
       static_assert(sizeof(Kept) <= tpp::fw::kKeptMax, "kept must be at most 128 bytes (R20 a)");
       if (st) st = runner.keep(&app->kept, sizeof(Kept));
     }
+    // R20 h: the decoded settings are saved with it and put back before started(); at power on they stay the defaults of the constructor (the store is not in this sketch).
+    static_assert(std::is_trivially_copyable_v<Settings> && sizeof(Settings) <= tpp::fw::kSettingsMax, "the settings must fit the copy in the retained block (R20 h)");
+    if (st) st = runner.keep_settings(&settings, sizeof(Settings));
     if (st) st = runner.add(parts.upper);
     if (st) st = runner.add(parts.lower);
     return st ? this->bind_runner(conn, runner) : st;
   }
 
-  /// Publishes a report at the time of the runner's latest round. Best effort: WouldBlock or NotOpen is the status when it cannot go, and nothing is kept.
-  tpp::link::Status ReportBay(const ReportBayRequest& report) { return service_->ReportBay().Send(report, this->runner().now()); }
+  /// Publishes a report at the time of the runner's latest round. Best effort: WouldBlock or NotOpen is the status when it cannot go, and nothing is kept here: the application keeps
+  /// what it owes (R21 c). A report that went keeps the session up a little longer (R21 d).
+  tpp::link::Status ReportBay(const ReportBayRequest& report) {
+    const tpp::link::Status st = service_->ReportBay().Send(report, this->runner().now());
+    if (st.ok()) this->runner().traffic();
+    return st;
+  }
 
  private:
   /// Sends the answer: reply.ok, or reply.fail when rc is not Ok. The method has already run when a reply is refused, so the base asks Link to keep the reply

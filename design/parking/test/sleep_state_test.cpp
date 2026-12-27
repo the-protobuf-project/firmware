@@ -39,7 +39,7 @@ TEST(Sleep, ADifferentReadingInAnotherWakeBreaksTheRun) {
   EXPECT_EQ(Report(r, 2).bay.lower.state, pv::kStateOccupied);
 }
 
-// (5) The report number goes on after a wake, and the start report is not sent again: each wake opens a new session (the link_up of the application runs each time).
+// (5) The report number goes on after a wake, and the start report is not sent again: each report opens a new session (the link_up of the application runs each time).
 TEST(Sleep, ReportNumberGoesOnAndTheStartReportIsNotSentAgain) {
   SleepRig r;
   ASSERT_TRUE(r.PowerOn());
@@ -55,8 +55,8 @@ TEST(Sleep, ReportNumberGoesOnAndTheStartReportIsNotSentAgain) {
   EXPECT_EQ(Report(r, 2).sequence, 3);  // the number went on over three restarts
   EXPECT_EQ(Report(r, 2).reason, pv::kReasonChange);
   EXPECT_EQ(r.app().kept.sequence, 3);
-  EXPECT_TRUE(r.app().kept.start_sent);
-  EXPECT_EQ(r.host.opens, 7u);  // seven sessions, one start report
+  EXPECT_EQ(r.app().kept.owed, pv::kReasonNone);  // nothing is owed
+  EXPECT_EQ(r.host.opens, 3u);  // a session only for each report (start, two changes): the other wakes asked for none, one start report
   EXPECT_TRUE(NumbersGoOn(r));
 }
 

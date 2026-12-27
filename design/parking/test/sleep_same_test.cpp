@@ -70,7 +70,9 @@ TEST(Sleep, TheSameScenarioWithoutSleepGivesTheSameReports) {
     EXPECT_GE(da, -1);
   }
   EXPECT_EQ(awake.rig.runner.rounds() > 0, true);
-  EXPECT_EQ(asleep.rig.boots, 108u);  // the second chip really restarted at every alarm: power on and 107 wakes; two heartbeats came a few ms after a wake, and it waited for them awake
-  EXPECT_EQ(asleep.rig.napped, 2u);
+  EXPECT_EQ(asleep.rig.boots, 108u);  // the second chip really restarted at every alarm: power on and 107 wakes; some alarms came less than 5 s after a wake, and it waited for them awake
+  EXPECT_EQ(asleep.rig.napped, 4u);
+  EXPECT_EQ(asleep.rig.wants, 8u);   // and it asked for the link once for each of the 8 reports, no more: the other 100 wakes had nothing to send
   EXPECT_EQ(a.opens, 1u);            // the first never closed its session
+  EXPECT_EQ(asleep.host().opens, 8u);  // the second opened one for each report
 }

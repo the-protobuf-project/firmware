@@ -35,7 +35,8 @@ TEST(Sleep, NothingIsReportedOverManyWakesWithoutAChange) {
   EXPECT_EQ(r.reads(true), 28u);
   EXPECT_EQ(r.reads(false), 28u);
   EXPECT_EQ(r.boots, 29u);
-  EXPECT_EQ(r.host.opens, 29u);          // a new session at each boot
+  EXPECT_EQ(r.host.opens, 2u);           // no new session at a boot: only the start report and the change opened one
+  EXPECT_EQ(r.wants, 2u);                // and the device asked for the link twice, no more
   EXPECT_EQ(r.host.report_count, 2u);    // the start report and the change, nothing else
   EXPECT_TRUE(NumbersGoOn(r));
 }
@@ -46,17 +47,17 @@ TEST(Sleep, HeartbeatFiresAcrossSleepsOnce) {
   SleepRig r;
   ASSERT_TRUE(SettledAsleep(r));  // the change report at about 91100: the heartbeat is due 900 s after it
   ASSERT_TRUE(r.CycleTo(kHeartbeat - 500));
-  EXPECT_EQ(r.host.report_count, 2u);  // the wake at 961000 is the last before it
-  ASSERT_TRUE(r.CycleTo(kHeartbeat + 500));
+  EXPECT_EQ(r.host.report_count, 2u);  // the wake at 961000 is the last before it (the change report went out half a second after the change, so the heartbeat is due about then)
+  ASSERT_TRUE(r.CycleTo(kHeartbeat + 2000));
   ASSERT_EQ(r.host.report_count, 3u);
   EXPECT_EQ(Report(r, 2).reason, pv::kReasonHeartbeat);
   EXPECT_EQ(Report(r, 2).sequence, 3);
   EXPECT_EQ(Report(r, 2).bay.upper.state, pv::kStateFree);
-  EXPECT_GE(Report(r, 2).bay.upper.state_age.seconds, 899);  // free since the change, 900 s before (a few ms of boot time may cut the second)
-  EXPECT_LE(Report(r, 2).bay.upper.state_age.seconds, 900);
+  EXPECT_GE(Report(r, 2).bay.upper.state_age.seconds, 899);  // free since the change, 900 s before (the report is sent after the wake and the connect: a second may be added)
+  EXPECT_LE(Report(r, 2).bay.upper.state_age.seconds, 901);
   ASSERT_TRUE(r.CycleTo(kHeartbeat + 800000));  // 27 more sleeps: the same heartbeat does not fire again
   EXPECT_EQ(r.host.report_count, 3u);
-  ASSERT_TRUE(r.CycleTo(kHeartbeat + 900500));
+  ASSERT_TRUE(r.CycleTo(kHeartbeat + 903000));
   ASSERT_EQ(r.host.report_count, 4u);
   EXPECT_EQ(Report(r, 3).reason, pv::kReasonHeartbeat);
   EXPECT_TRUE(NumbersGoOn(r));

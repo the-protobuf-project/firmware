@@ -34,12 +34,13 @@ struct Box {
 
 }  // namespace
 
-// The block is plain bytes and small: at most 256 in all (R20 f), of which the application's "kept" may take 128. The parking sensor keeps far less.
+// The block is plain bytes and small: at most 512 in all (R20 f, replaced), of which "kept" may take 128 and the copy of the settings 32. The parking sensor keeps far less.
 TEST(Retained, BlockIsPlainAndSmall) {
-  EXPECT_LE(sizeof(RetainedBlock), 256u);
+  EXPECT_LE(sizeof(RetainedBlock), 512u);
   EXPECT_LE(sizeof(App::Kept), 128u);
   EXPECT_LE(sizeof(App::Kept), 64u);
-  EXPECT_EQ(sizeof(RetainedBlock), 16u + 4 * 8 + 4 * 8 + 128);  // header, due times, periods, kept
+  EXPECT_EQ(sizeof(RetainedBlock), 16u + 4 * 8 + 4 * 8 + 128 + 32);  // header, due times, periods, kept, settings
+  EXPECT_LE(sizeof(parking::v1::Settings), 32u);                      // five int32: 20 bytes
 }
 
 // A block that nothing wrote, and a block with one bit changed anywhere, fail the check; the one that save_retained wrote passes.

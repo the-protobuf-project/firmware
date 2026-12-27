@@ -8,31 +8,30 @@
 #include "fw/decider.hpp"
 #include "parking.app.hpp"
 
-/// The owner's application: it measures both levels on an alarm, decides, reports a change, and answers GetBay.
+/// The owner's application: it measures both levels on an alarm, decides, reports a change, and answers GetBay. A report it cannot send waits in "kept" (R21 c).
 struct App : parking::v1::ParkingApp<App> {
   static constexpr std::uint32_t kFailLimit = 10;  ///< Failed readings in a row after which a level is Unknown (a decision of the design, not a setting).
 
   /// What must survive a deep sleep (R20): all zero at power on. Everything else of the App is lost at a wake. Plain data: it is saved as bytes.
   struct Kept {
     tpp::fw::Decider upper, lower;  ///< The two levels.
-    std::int32_t sequence = 0;      ///< The number of the last report.
+    std::int32_t sequence = 0;      ///< The number of the last report that was sent.
     bool began = false;             ///< The levels have been made (not at a wake).
-    bool start_sent = false;        ///< The start report went out.
+    parking::v1::Reason owed = parking::v1::kReasonNone;  ///< The reason of the report that is owed and not sent yet (R21 c); unspecified: none.
   };
   Kept kept;
 
   /// The device started, at power on or at a wake: the two alarms are armed, always the same two in the same order (a wake gives them their due times back).
-  /// Only at power on are both levels Unknown from now.
+  /// Only at power on are both levels Unknown from now, and the start report is owed. A report that is owed from before the sleep is tried again now.
   void started() {
-    if (!kept.began) kept = Kept{tpp::fw::Decider(runner().now()), tpp::fw::Decider(runner().now()), 0, true, false};
+    if (!kept.began) kept = Kept{tpp::fw::Decider(runner().now()), tpp::fw::Decider(runner().now()), 0, true, parking::v1::kReasonStart};
     arm_measure();
     arm_heartbeat();
+    send_owed();
   }
 
-  /// The link opened: the start report goes out, once, never again after a wake. If it cannot go now, the next time the link opens it goes.
-  void link_up() {
-    if (!kept.start_sent) kept.start_sent = report(parking::v1::kReasonStart).ok();
-  }
+  /// The link opened: the report that is owed goes out (the start report at power on, or what a wake found), once.
+  void link_up() { send_owed(); }
 
   /// A setting was written and stored: both alarms follow the new values.
   void settings_changed() {
@@ -56,7 +55,21 @@ struct App : parking::v1::ParkingApp<App> {
     const tpp::fw::Thresholds limits = thresholds();
     const bool upper_changed = kept.upper.feed(parts.upper.read_mm(), limits, now);
     const bool lower_changed = kept.lower.feed(parts.lower.read_mm(), limits, now);
-    if (upper_changed || lower_changed) report(parking::v1::kReasonChange);
+    if (upper_changed || lower_changed) owe(parking::v1::kReasonChange);
+    send_owed();
+  }
+
+  /// Owes a report. One reason wins over another by rank: start, then change, then heartbeat. The report carries the state of that time, so one report pays all debts.
+  void owe(parking::v1::Reason reason) {
+    static constexpr int kRank[] = {0, 2, 1, 3};  // by the number of the reason: unspecified, change, heartbeat, start
+    kept.owed = kRank[reason] > kRank[kept.owed] ? reason : kept.owed;
+  }
+
+  /// Sends what is owed, if anything: at once when the session is open, else it asks for the link and tries again at the next wake or alarm (R21 b, c).
+  void send_owed() {
+    if (kept.owed == parking::v1::kReasonNone) return;
+    if (report(kept.owed).ok()) kept.owed = parking::v1::kReasonNone;
+    else runner().want_link();
   }
 
   /// The two distances and the confirm count of the settings, and the limit of failures, as the decider takes them.
@@ -66,17 +79,16 @@ struct App : parking::v1::ParkingApp<App> {
             static_cast<std::uint32_t>(settings.confirm_count), kFailLimit};
   }
 
-  /// Sends the bay with its reason and the next number (used up even when the report cannot go: the host then sees a gap).
-  /// Every report restarts the count to the heartbeat.
+  /// Sends the bay with its reason and the next number. The number is taken, and the count to the heartbeat restarted, only when the report is really sent.
   tpp::link::Status report(parking::v1::Reason reason) {
     parking::v1::ReportBayRequest request = parking_v1_ReportBayRequest_init_zero;
     request.has_bay = true;
     fill(request.bay, runner().now());
     request.reason = reason;
-    kept.sequence = (kept.sequence == INT32_MAX) ? 1 : kept.sequence + 1;
-    request.sequence = kept.sequence;
-    arm_heartbeat();
-    return ReportBay(request);
+    request.sequence = (kept.sequence == INT32_MAX) ? 1 : kept.sequence + 1;
+    const tpp::link::Status sent = ReportBay(request);
+    if (sent.ok()) (kept.sequence = request.sequence, arm_heartbeat());
+    return sent;
   }
 
   /// Sets the measuring alarm to the interval of the settings, in place of the old one.
@@ -90,7 +102,7 @@ struct App : parking::v1::ParkingApp<App> {
   void arm_heartbeat() {
     runner().cancel(heartbeat_alarm_);
     const std::uint64_t when = runner().now() + 1000ull * static_cast<std::uint64_t>(settings.heartbeat_s);
-    const auto beat = [this](std::uint64_t) { report(parking::v1::kReasonHeartbeat); };
+    const auto beat = [this](std::uint64_t) { (arm_heartbeat(), owe(parking::v1::kReasonHeartbeat), send_owed()); };  // armed again in its own step: it keeps its row
     heartbeat_alarm_ = runner().once(when, beat).value_or(0);
   }
 

@@ -159,9 +159,10 @@ beacon:                       # PROPOSAL: the whole block. Link's own advertisin
   bursts: 3                   # [estimate: power.md]
   interval_ms: 20             # between two bursts [estimate: power.md]
   format: 1                   # byte 0 of the payload; the layout is in parking.md, section 7
-link:                         # PROPOSAL: the place of these two values
+link:                         # PROPOSAL: the place of these three build values
   idle_close_s: 30            # a session with no accepted call for this long is closed by the device (R9) [assumed]
-  session_grace_ms: 200       # how long the device keeps a session open after its report, so the host can write a setting [assumed]
+  link_wait_s: 5              # R21 b: at most this long awake while waiting for a session to open after want_link() [assumed]
+  link_quiet_ms: 300          # R21 d: the session ends this long after the application's last send; the host's setting_write fits in it [assumed]
 dev_open_radio: false         # development switch, off. On: anyone in range can write settings. A release build refuses it
 dev_identity: false           # development switch, off. On: the chip's own unique id, no keys, calibration defaults
 pins: wired                   # development value would be "open". A release build refuses "open"
@@ -188,7 +189,7 @@ No part of the design defines these. They are listed here and in the report to t
 | `wiring.NAME.kind` | The sensor is open. `kind` names the code for one chip. `unknown` stands until the chip is chosen. | `fw check` should refuse `kind: unknown` as it refuses `pin: unknown`. How `kind` finds a class in `parts/` is not designed (part 8 below). |
 | `power:` with `deepest`, `deep_sleep_min_ms`, `bound_ms` | PW names the three values (decision 3, and the parameter `bound_ms`). FB says where they are written is not decided [checked: FB:642]. | The place only. `27000` is [estimate: PW, S3 on ESP-IDF]. |
 | `beacon:` with `when`, `bursts`, `interval_ms`, `format` | PW has the numbers (`beacon_bursts`, `beacon_interval_ms`). No file says how a project asks for a beacon. | A new block. The owner's choice of `when` is R5 and is open (part 7). |
-| `link:` with `idle_close_s`, `session_grace_ms` | `idle_close_s` is a build value named by R9 and US 13.3 (30 s [assumed]). The grace time is new: after its report the device must hold the session open for a moment, or the host cannot write (part 7). | The place for the first. A new value, 200 ms [assumed], for the second. |
+| `link:` with `idle_close_s`, `link_wait_s`, `link_quiet_ms` | The three are build values named by R9 (30 s) and R21 (5 s and 300 ms, all [assumed]). No file says where a build value is written. | The place only. |
 
 ### What the file says about the defaults
 
@@ -223,54 +224,59 @@ No part of the design defines these. They are listed here and in the report to t
 
 ## 5. From power-on to the first message, and one ordinary wake
 
-**Decision.** The walk follows the life states of SH part 4 and the cycle of PW. The application is written once for every chip. Deep sleep ends in Boot, so the application object is built again at every wake. What must survive is one plain struct `Kept` (R20). The rest of the object is lost.
+**Decision.** The walk follows the life states of SH part 4 and the cycle of PW. The application is written once for every chip. Deep sleep ends in Boot, so the application object is built again at every wake. What must survive is one plain struct `Kept` (R20). The rest of the object is lost. The device keeps no session between reports: it asks for one when it owes a report (R21).
 
-### The rule of R20, as it applies here
+### The rules of R20 and R21, as they apply here
 
-| | the rule | in the parking sensor |
+| rule | what it says | in the parking sensor |
 |---|---|---|
-| (a) | An application that must remember something through a deep sleep declares one plain struct `Kept` and a member `kept`. The generated base saves it in the retained block before a deep sleep and puts it back before `started()`. At power on, and when the retained block fails its check, it is all zero. It must be trivially copyable and at most 128 bytes (a `static_assert` in the base). | `Kept` holds the two deciders (state, run of equal readings, failures in a row, last distance, time of the state), the report sequence, and two flags. On this Mac, with the sketch's `Kept` of 2 deciders (24 bytes each), a 4-byte sequence and 2 flags: 56 bytes, trivially copyable [measured: a 12-line program with `g++ -std=c++20`, 64-bit; the S3 was not compiled]. |
-| (b) | `started()` runs at every Boot. It arms the alarms, always the same ones in the same order, and does not reset `kept`. | Two alarms, in this order: 1 the measure alarm (every `measure_interval_s`), 2 the heartbeat alarm (once, `heartbeat_s` after the last report). A zero `kept` is the sign of a power on: only then are both levels made Unknown. |
-| (c) | The runner keeps the alarm table (due time and period, in the order of arming) in the retained block. At a wake an alarm armed in `started()` takes over the due time of the entry with the same order number. A due alarm fires right after `started()`. | "Every 30 s" keeps its beat through restarts. The heartbeat keeps its due time, so a wake does not push it away. |
-| (d) | The clock goes on through a deep sleep (the hw implementation adds the retained offset). | The time of a state and the age sent in `state_age` stay right. |
-| (e) | On a chip whose deepest mode keeps RAM, nothing is restored. | Nothing differs for the application. |
-| (f) | The retained block is at most 256 bytes in all. | `Kept` is under half of the 128 bytes it may use. The block also holds the alarm table, the clock offset, a part of the crash record and a check value [estimate: R20]. |
-| (g) | The Link session does not survive. After a wake the device opens a new session when it has something to send (PW). | Only a change, the heartbeat and the start report open one. |
+| R20 (a) | An application that must remember something through a deep sleep declares one plain struct `Kept` and a member `kept`. The generated base saves it in the retained block before a deep sleep and puts it back before `started()`. At power on, and when the block fails its check, it is all zero. It must be trivially copyable and at most 128 bytes (a `static_assert` in the generated base). | `Kept` holds the two deciders (state, run of equal readings, failures in a row, last distance, time of the state), the number of the last report sent, a flag `began`, and `owed`: the reason of the report that is owed and not sent. {{KEPTSIZE}} |
+| R20 (b) | `started()` runs at every Boot. It arms the alarms, always the same ones in the same order, and does not reset `kept`. | Two alarms, in this order: row 0 the measure alarm (every `measure_interval_s`), row 1 the heartbeat alarm (once, `heartbeat_s` after the last report that was sent). `began` false is the sign of a power on: only then are both levels made Unknown and the start report owed. |
+| R20 (c) | The runner keeps the alarm table (due time and period, in the order of arming) in the retained block. At a wake an alarm armed in `started()` takes the due time of the row with the same order number. A due alarm fires right after `started()`. **Added:** an alarm cancelled and armed again in the same step keeps its row. | "Every 30 s" keeps its beat through restarts. The added rule is needed here: the heartbeat is armed again by every report, and both alarms by every setting. |
+| R20 (d), (e) | The clock goes on through a deep sleep. A chip that keeps RAM restores nothing. | Times in `kept` and `state_age` stay right. The same source runs on both. |
+| R20 (f) | The retained block is at most 512 bytes: a check value, the clock offset, the alarm table, `kept` (at most 128), the settings copy, the crash record and the fault counters. A `static_assert` fails the build when a product's pieces do not fit. | The sketch's block is 240 bytes without the clock offset, the crash record and the counters [checked: SKP README, "Deep sleep"]. With those (about 8, 32 and 32 bytes [estimate]) it is about 312 of 512. |
+| R20 (g) | The Link session does not survive. | A new session is opened only when the application asks (R21). |
+| R20 (h) | The settings live in the store (flash). A copy of the decoded `Settings` is in the retained block, so a wake reads no flash. The store is read at power on and when the block fails its check. A `setting_write` writes the store and the copy. | The five settings are 20 bytes in memory (15 encoded). The sketch has no store: its settings are the defaults at power on [checked: SKP README, "What they do not show"]. |
+| R21 (a) | At a wake the transports are not started. Nothing is sent and no radio is on unless the application asks. | A wake that measures and finds nothing runs no radio. |
+| R21 (b) | The application asks with `runner().want_link()`. The runner starts the transport (Bluetooth: connectable advertising), holds a keep awake for at most `link_wait_s` (5 s [assumed]), and calls `link_up()` when the session opens. With no session in that time the device may sleep. | `send_owed()` calls it when a report cannot go. |
+| R21 (c) | A report made with no open session is not sent. The application keeps what it owes in `kept` and sends it in `link_up()`, or at once when a session is open. The report number is taken only when a report is sent. | `owed` is one reason. Start wins over change, change over heartbeat. One report pays every debt, because it carries both levels as they are when it goes. |
+| R21 (d) | The session ends when the host closes it, or when nothing has arrived for `link_quiet_ms` (300 ms [assumed]) after the application's last send. That window is where the host sends a `setting_write` it has ready. | A report sent and a request served keep the session up. |
+| R21 (e) | On a chip that keeps RAM and holds a session open, `want_link()` does nothing and the same source works. | Same source. |
 
-**Rejected.** Keeping the whole application object in the retained block. **Why.** It could hold pointers, lambdas and the alarm ids, which mean nothing after a restart. A plain struct of at most 128 bytes can be saved as bytes and checked by a `static_assert`.
+**Rejected.** Keeping the whole application object in the retained block. **Why.** It could hold pointers, lambdas and alarm ids, which mean nothing after a restart. A plain struct of at most 128 bytes can be saved as bytes and checked by a `static_assert`.
 
 ### Power on to the first message
 
-Each step has the life state, what happens, and the test that shows it. "Not shown" means no test shows it. The tests ran on this computer, on Link's memory wire, with a clock that each test moves; none ran on a board (part 6).
+Each step has the life state, what happens, and the test that shows it. "Not shown" means no test shows it. The tests ran on this computer, on Link's memory wire, with a clock that each test moves and a simulated gateway; none ran on a board (part 6).
 
 | # | state | what happens | shown by |
 |---|---|---|---|
-| 1 | **Boot** | Power on. The first act is to put every wired pin at its safe value; the parking sensor wires none. The runner starts the two distance parts: each `start()` puts its chip in a safe state. The reset reason is "power on". The retained block fails its check, so `kept` is all zero, the alarm table is empty and the clock offset is 0. | Not shown. The sketch has no Boot. The simulated part counts its starts. |
-| 2 | **Check** | Storage is readable. The settings record is missing on a new device, so every field takes its default from `firmware.yaml` (30, 900, 600, 900, 3). Each part answers; a part that fails is marked faulty and the device goes on. There is no claim option, so the device does not enter Unclaimed. | The defaults: `SettingOutOfRangeIsRefusedAndNothingChanges` reads 30, 900, 600, 900, 3. The store and the faulty-part mark are not in the sketch (the settings live in RAM). |
-| 3 | on leaving Check | `started()` runs. `kept.began` is false, so both deciders are made Unknown at the time now. Then the two alarms are armed: 1 the measure alarm, 2 the heartbeat alarm. | `StartReportGoesOutOnceWhenTheLinkOpens` (both levels Unknown). |
-| 4 | **LinkWait** | The runner opens the Bluetooth transport. The device has a start report to send, so it advertises and waits for the gateway. The sketch has no radio. **Open:** how long the device advertises for the start report before it gives up and sleeps is not designed. | Not shown. The memory wire is open from the first round. |
-| 5 | **Running** | The gateway connects. Link's handshake ends in Open [estimate: five dependent packets, 150 ms: PW]. `link_up()` runs: `kept.start_sent` is false, so the start report goes out: sequence 1, reason START, both levels Unknown, distance 0. When the link takes it, `start_sent` becomes true. | `StartReportGoesOutOnceWhenTheLinkOpens`; `StartReportIsNotSentAgainWhenTheLinkReopens` (no second START after a new session). |
-| 6 | **Running** | The host reads: the device information, `GetBay`, the settings (PS 7.6). It may write the interval. | `GetBayAnswersTheSameState`; `NewIntervalTakesEffect`. |
-| 7 | **Running** | The session ends (the device closes it after `session_grace_ms`, or `idle_close_s` ends it). A local close raises no Lost (SH part 4). Nothing is due for 30 s. | Not shown: no test closes a session from the device. |
-| 8 | sleep | The runner chooses the depth: no hold, no open session, the next due time (30 s) is above `deep_sleep_min_ms` (27 s [estimate]). It saves `kept`, the alarm table and the clock offset in the retained block and starts a deep sleep that ends by time. | Not shown. The sketch has no deep sleep (SKP README, "Not checked"). |
-| 9 | wake | 30 s later: part B below. The first measuring is one interval after the start, so the first change report comes after `confirm_count` equal readings, 90 s after the start [checked: SKP README, "Open"]. | `ChangeIsReportedOnce`: the report comes at the third equal reading, not the second. |
+| 1 | **Boot** | Power on. The first act is to put every wired pin at its safe value; the parking sensor wires none. The runner starts the two distance parts: each `start()` puts its chip in a safe state. The reset reason is "power on". The retained block fails its check, so `kept` is all zero, the alarm table is empty and the clock offset is 0. | `Retained.PowerOnMakesKeptZero`. The rest is not shown: the sketch has no Boot. |
+| 2 | **Check** | Storage is readable. The store is read for the settings: a new device has no record, so every field takes its default from `firmware.yaml` (30, 900, 600, 900, 3). The checked copy goes in the retained block (R20 h). Each part answers; a part that fails is marked faulty and the device goes on. There is no claim option, so the device does not enter Unclaimed. | The defaults: `SettingOutOfRangeIsRefusedAndNothingChanges` reads 30, 900, 600, 900, 3. The store and the faulty-part mark are not in the sketch; `DamagedBlockGivesTheDefaultsHereAndTheStoreWouldGiveTheWrittenValue` shows the gap. |
+| 3 | on leaving Check | `started()` runs. `kept.began` is false, so both deciders are made Unknown at the time now and the start report is owed. The two alarms are armed: row 0 the measure alarm, row 1 the heartbeat alarm. Then `send_owed()` tries to send the start report. No session is open, so it calls `want_link()`. | `StartReportGoesOutOnceWhenTheLinkOpens` (number 1, START, both levels Unknown); `Link.NoGatewayTheWaitEndsAndTheReportIsStillOwed`. |
+| 4 | **LinkWait** | The runner starts the Bluetooth transport: connectable advertising, with the beacon first (part 7). It keeps the chip awake for at most `link_wait_s`, 5 s. No gateway in that time: the radio goes off, the device sleeps, and the start report is still owed. It is asked for again at the next wake. | `Link.NoGatewayTheWaitEndsAndTheReportIsStillOwed`: awake exactly 5000 ms, the report goes once, as number 1, when the gateway comes back. The radio itself is not in the sketch. |
+| 5 | **Running** | The gateway connects. Link's handshake ends in Open [estimate: five dependent packets, 150 ms: PW]. `link_up()` runs and calls `send_owed()`: the start report goes out (number 1, reason START). The number is taken, `owed` is cleared and the heartbeat is armed again, 900 s later. | `StartReportGoesOutOnceWhenTheLinkOpens`; `StartReportIsNotSentAgainWhenTheLinkReopens` (no second START after a new session). |
+| 6 | **Running** | The host reads: the device information, `GetBay`, the settings (PS 7.6). A `setting_write` that it has ready is served in the same session, and its answer keeps the session 300 ms more. | `GetBayAnswersTheSameState`; `NewIntervalTakesEffect`; `Sleep.SettingWriteIsTakenWithAReportAndHoldsAfterTheNextSleep`. |
+| 7 | **Running** | `link_quiet_ms` after the last traffic the runner closes the session. A local close raises no Lost (SH part 4). Nothing is due for 30 s. | `Link.ChangeFoundAtAWakeIsReportedWhenTheSessionOpens` (the session ends by the quiet time). A close by the host or by the device's own idle rule: not shown. |
+| 8 | sleep | The runner chooses the depth: no hold, no open session, the next due time (30 s) is above `deep_sleep_min_ms` (27 s [estimate]). It saves `kept`, the settings copy, the alarm table and the clock offset in the retained block and starts a deep sleep that ends by time. | The save and the restart are simulated by `SleepRig`: it deletes the application, the runner and the device's link, and builds them again. A real deep sleep is not shown. |
+| 9 | wake | 30 s later: the walk below. The first measuring is one interval after the start, so the first change report comes after `confirm_count` equal readings, 90 s after the start [checked: SKP README, "Open"]. | `ChangeIsReportedOnce`: the report comes at the third equal reading, not the second. |
 
 ### One ordinary wake
 
-The wake that measures and finds nothing new. It is the case of 2,880 wakes a day, less 136 [estimate: PW].
+The wake that measures and finds nothing new. It is the case of about 2,740 of the 2,880 wakes a day [estimate: PW, 136 sessions a day].
 
 | # | state | what happens | shown by |
 |---|---|---|---|
-| 1 | wake | The clock ends the deep sleep. The chip restarts. | Not shown. |
-| 2 | **Boot** | Every wired pin is put at its safe value (none are wired). The reset reason is "wake from deep sleep". The check value of the retained block is right, so Boot trusts it: it reads the clock offset and adds it to the clock, loads the alarm table, and puts `kept` back. No flash is read (PW decision 4). | Not shown. |
-| 3 | **Check** | Short: no store read, no settings read. The two parts start again. The settings come from the same record as at power on: they are not in the retained block. **Open:** reading them needs the store, a flash read at every wake. PW says "a wake must not read flash". PW's list puts the measure interval and the counts in the retained block; `Settings` is not part of `Kept` in the sketch. How a wake gets the five settings without a flash read is not decided. A proposal: the settings glue puts its checked `Settings` (15 bytes encoded, 5 times 4 bytes in memory [measured: PS R15; arithmetic]) in the retained block beside `Kept`, so a wake restores it and the store is read only at power on. Until then the sketch's `settings` member would start again at its defaults after every wake. | Not shown. |
-| 4 | on leaving Check | `started()` runs. `kept.began` is true, so `kept` is not touched. The same two alarms are armed in the same order. Each takes the due time of the table entry with its order number (R20 c). | Not shown. The sketch's tests do not restart the application. |
-| 5 | **Running**, no session | The measure alarm is due and fires: `measure(now)` reads the upper part, then the lower, and feeds each decider. One failed reading changes nothing; ten in a row make the level Unknown. No level changed, so nothing is reported. About 40 ms [estimate: PW]. | `NothingIsReportedWithoutAChange`: 25 readings that move inside one state, the parts are read each time, the host hears nothing. |
-| 6 | sleep | The same decision as step 8 above. The heartbeat is not due. The wake lasted about 0.25 s of 30 s [estimate: PW]. | `HeartbeatFires`: exactly 900 s after the last report. |
+| 1 | wake | The clock ends the deep sleep. The chip restarts. The alarm is a little late (100 ms in the rig). | `Sleep.MeasuringAlarmKeepsItsBeatOverTenSleeps`: ten sleeps, each planned for 1000 + k x 30000 ms exactly, no drift. |
+| 2 | **Boot** | Every wired pin is put at its safe value (none are wired). The reset reason is "wake from deep sleep". The check value of the retained block is right, so Boot trusts it: it adds the clock offset to the clock, loads the alarm table, and puts `kept` and the settings copy back. No flash is read (PW decision 4; R20 h). The transport is not started (R21 a). | `Retained.SettingsCopyComesBack`; `Retained.AlarmsTakeTheDueTimesOfTheirOrderNumbers`. |
+| 3 | **Check** | Short: no store read. The two parts start again. | Not shown. |
+| 4 | on leaving Check | `started()` runs. `kept.began` is true, so `kept` is not touched. The same two alarms are armed in the same order. Each takes the due time of the row with its number. Nothing is owed, so `send_owed()` does nothing. | `Sleep.NothingIsReportedOverManyWakesWithoutAChange`. |
+| 5 | **Running**, no session | The measure alarm is due and fires: `measure(now)` reads the upper part, then the lower, and feeds each decider. One failed reading changes nothing; ten in a row make the level Unknown. No level changed, so nothing is owed and nothing asks for the link. About 40 ms [estimate: PW]. | `NothingIsReportedWithoutAChange`; `Link.RadioStaysOffWithoutAChangeUntilTheHeartbeat`: 25 wakes, the radio time and the packets of the link do not move. |
+| 6 | sleep | The same decision as step 8 above. The heartbeat is not due. The wake lasted about 0.25 s of 30 s [estimate: PW]. | `HeartbeatFires`; `Sleep.HeartbeatFiresAcrossSleepsOnce`: 900 s after the last report that was sent. |
 
-**A wake with a change.** At step 5 the third equal reading changes a level. `report(CHANGE)` takes the next sequence number, restarts the heartbeat, and needs a session. The device sends the beacon (part 7), advertises as connectable, the gateway connects, Link opens, the report goes out, the host may write a setting, the device closes, and the sleep follows. The same path serves the heartbeat (reason HEARTBEAT) and the tenth failed reading (a change to Unknown). `HeartbeatCountsFromTheLastReport` and `TenthFailureReportsUnknownOnce` show the rules on the memory wire.
+**A wake with a change.** At step 5 the third equal reading changes a level. `measure()` owes a CHANGE report and calls `send_owed()`. No session is open, so `want_link()` runs. The runner sends the beacon (part 7), advertises as connectable, and keeps the chip awake for at most 5 s. The gateway connects, Link opens, `link_up()` sends the report (the number is taken now), the host may write a setting, the quiet time of 300 ms ends the session, and the sleep follows. The heartbeat and the tenth failed reading take the same path; two debts at once are one report. `Link.ChangeFoundAtAWakeIsReportedWhenTheSessionOpens`, `Link.TwoDebtsAreOneReportWithTheHigherReason` and `TenFailedReadingsInTenWakesMakeTheLevelUnknownOnce` show it on the memory wire.
 
-**Open: the sketch has no "ask for a session".** On the memory wire the link is open from the first round, so `report()` calls `ReportBay` and drops the report when the link refuses it ("best effort: nothing is kept"). On a real device, a wake that finds a change has no session. PW and R20 (g) say that the device opens one. No function of the application API does that today. A proposal, not decided: `Kept` gets one more byte, the reason of the report not yet sent; `report()` sets it and asks the runner to open a session; `link_up()` sends it and clears it. That is about 6 more lines in `app/parking.hpp` and one call in the runner [estimate]. Without it a report lost between two wakes is repaired only by the next heartbeat.
+**What the walk does not show.** A real deep sleep, a real clock offset, a real radio, and the store. The rig lets the gateway connect 100 ms after the device asks, and the handshake takes about 400 ms there, so a report is heard about 500 ms after the ask [checked: SKP README, "What they do not show"].
 
 ## 6. What the tests on the computer show
 
@@ -291,8 +297,9 @@ The wake that measures and finds nothing new. It is the case of 2,880 wakes a da
 | kind | non-connectable advertising, 3 bursts [estimate: PW] | connectable advertising, restarted when a connection ends [checked: lk:docs/api.md:1803-1804] |
 | data | the state, 4 bytes of payload (below) | Flags and the 128-bit service UUID, 21 bytes of 31, and the name in the scan response [checked: lk:docs/api.md:1786-1792, 1803] |
 | who owns it | the firmware, through `bluetooth::Use` | `bluetooth::Connect` owns it; `Use` leaves it to the application, with no call and no example for it [checked: LN 4] |
-| when | on a wake that reports (or on every wake: R5) | only when the device has something to send |
-| how long | 3 bursts, 20 ms apart, 2 ms each [estimate: PW] | until the gateway connects, 100 ms [estimate: PW] |
+| who asks for it | the application, with a call that does not exist yet (proposal below) | the application, with `runner().want_link()` (R21 b) |
+| when | on a wake that owes a report (or on every wake: R5) | only when the device owes a report |
+| how long | 3 bursts, 20 ms apart, 2 ms each [estimate: PW] | until the gateway connects: 100 ms [estimate: PW], and at most `link_wait_s`, 5 s [assumed] (R21 b) |
 
 **The payload of the beacon** (a proposal; the beacon's own owner decides, SF part 11). Bluetooth legacy advertising holds 31 bytes [checked: lk:docs/api.md:1786]. The beacon is manufacturer-specific data: 2 bytes of header, 2 bytes of company number, then the payload. The company number is not decided.
 
@@ -302,6 +309,8 @@ The wake that measures and finds nothing new. It is the case of 2,880 wakes a da
 | 1 | bits 0 and 1: the upper level; bits 2 and 3: the lower level (0 unknown, 1 free, 2 occupied) |
 | 2 | the health byte of SF part 11: life state, crash seen, part faulty, store failed, output forced safe |
 | 3 | the low byte of the report sequence, so a gateway sees a missed report |
+
+**The call for the beacon (proposal).** R21 gives the application `want_link()` and nothing for a beacon. A proposal, not decided: `runner().beacon(payload)`. The runner starts the radio, sends the bursts and stops it. It is a separate call, so that a beacon never opens a session. Without it the every-wake case has no way to send.
 
 The distances are not in the beacon. `GetBay` gives them. If the same bytes shared the connectable advertisement, 10 bytes are left after the 21 of Link, so 6 bytes of payload would fit [arithmetic: 31 - 21 - 4]. The health byte is part of a decision that depends on LN 4 (SF part 11, "Open").
 
@@ -319,7 +328,7 @@ The distances are not in the beacon. `GetBay` gives them. If the same bytes shar
 | what the gateway hears | the state every 30 s | the state on a change, and every 900 s | the same |
 | a lost sensor is noticed | within about 30 s | within about 900 s | the same |
 
-The middle column is arithmetic on PW: 136 beacons of 0.654 mA*s add 1.2 uA, which takes 445 to 442 days. The grace time of the session (below) adds about 2 uA and takes the on-change cases to about 439 and 441 days [estimate: 140 ms more at 7.6 mA, 136 times a day]. PW's session count has a call of 60 ms in every session, so only the part of the grace above 60 ms is extra.
+The middle column is arithmetic on PW: 136 beacons of 0.654 mA*s add 1.2 uA, which takes 445 to 442 days. The quiet time of 300 ms (R21 d) adds about 2.5 uA more: 180 ms beyond PW's call and close (120 ms), at 7.6 mA, 136 times a day. That takes the on-change cases to about 438 days (beacon separate) and 440 days (beacon in the session's advertising) [estimate: arithmetic on PW].
 
 What the numbers rest on:
 
@@ -330,13 +339,17 @@ What the numbers rest on:
 
 **Cost of the choice.** The first choice gives a proof of life every wake. The second gives silence between heartbeats. The year is settled by the owner, and only the second reaches it by the estimate. The file `firmware.yaml` shows `when: on_change` for that reason. It is **not** the owner's decision (part 10).
 
-### 7.3 Energy: what a stranger costs
+### 7.3 Energy: when the gateway is away, and what a stranger costs
 
-A session that nobody closes is closed by the device after `idle_close_s` (30 s [assumed]; R9). A stranger who connects and says nothing holds the sensor awake: 30 s at 7.6 mA is 63 uAh, about 48 times the 1.3 uAh of a normal session [estimate: PW's mean session current]. It is about 1% of the 5.4 mAh that the sensor uses in a day. Connectable advertising is on the air about 136 times a day, 100 ms each time [estimate]. Anyone in range can connect in that window, and the gateway cannot, while the one connection is held (US 13.7).
+**A gateway that does not answer.** A device that owes a report advertises for at most 5 s (R21 b). With no gateway it sleeps and the debt stays in `kept`. The sketch asks again at the next wake, so every 30 s: the wake runs `started()`, which calls `send_owed()` [checked: SKP `app/parking.hpp`; test `Link.NoGatewayTheWaitEndsAndTheReportIsStillOwed`]. At the mean current of PW's step 1 (10.9 mA for the advertising) one attempt of 5 s costs 54.5 mA*s, 15 uAh at the load and about 18 uAh at the battery [estimate: arithmetic on PW]. One attempt at every wake is about 51 mAh a day against the 5.4 mAh of a normal day. That is 2% of the usable battery each day. With the gateway away for good the battery lasts about 42 days [estimate]. A gateway that is down for 10 days costs about 94 days of life [estimate].
+
+**Open:** R21 b says "the application tries again at its next report". The sketch tries at every wake. A back-off (try at the heartbeat, or double the wait after each failure, with the count in `kept`) is not designed (part 10).
+
+**A stranger.** A session that nobody closes is closed by the device after `idle_close_s` (30 s [assumed]; R9). A stranger who connects and says nothing holds the sensor awake: 30 s at 7.6 mA is 63 uAh, about 48 times the 1.3 uAh of a normal session [estimate: PW's mean session current]. It is about 1% of the 5.4 mAh that the sensor uses in a day. Connectable advertising is on the air about 136 times a day, 100 ms each time [estimate]. Anyone in range can connect in that window, and the gateway cannot, while the one connection is held (US 13.7).
 
 ### 7.4 The cost in time: a new interval waits
 
-**What happens.** The device keeps no standing session. The host can reach it only when the device opens a session. The device opens one for the start report, for a change, and for the heartbeat. Nothing else. So a new interval waits for the next change or the next heartbeat.
+**What happens.** The device keeps no standing session. The host can reach it only when the device opens a session. The device opens one for the start report, for a change, and for the heartbeat. Nothing else: `want_link()` is called only for an owed report. So a new interval waits for the next change or the next heartbeat.
 
 | case | when the host can write |
 |---|---|
@@ -351,7 +364,7 @@ After the write is accepted, `settings_changed()` arms the alarms again, so the 
 **What the host must do.**
 
 1. Keep the write ready: one pending `setting_write` for each device, queued until it is accepted.
-2. Send it as the first call after Link's Open, without waiting for the device's report. The device holds the session for `session_grace_ms` (200 ms [assumed]) after its report, then closes it.
+2. Send it as the first call after Link's Open, without waiting for the device's report. The session ends `link_quiet_ms` (300 ms [assumed]) after the application's last send. A request that the device serves keeps it 300 ms more, so a write that arrives in that window is answered in the same session (R21 d) [checked: SKP README, R21 d].
 3. Read the setting back (`setting_read`) to see that it was applied. A repeat is safe: a value equal to the current one answers OK with no callback and no flash write (PS 8.4).
 4. Expect PERMISSION_DENIED (7) over Bluetooth, unless `dev_open_radio` is on or Link has encryption (R13). The wait above applies only after that.
 5. Treat a missing heartbeat, 900 s plus a margin, as a lost sensor.
@@ -362,7 +375,7 @@ After the write is accepted, `settings_changed()` arms the alarms again, so the 
 
 | the beacon costs the session | the session costs the beacon |
 |---|---|
-| About 40 ms of the radio before a session (3 bursts, 20 ms apart) and 1.2 uA, 3 days of 445 [estimate]. | Link restarts connectable advertising when a connection ends [checked: lk:docs/api.md:1803-1804]. The sleep must follow the close at once, or the radio keeps advertising. |
+| About 40 ms of the radio before a session (3 bursts, 20 ms apart) and 1.2 uA, 3 days of 445 [estimate]. | Link restarts connectable advertising when a connection ends [checked: lk:docs/api.md:1803-1804]. So the runner must stop the transport when the wish for a session is over (R21 b), and the sleep must follow, or the radio keeps advertising. `Connect` starts, owns and stops the stack [checked: lk:docs/api.md:1803]. |
 | A beacon can be forged. A gateway can trust a session more than a beacon, once Link has keys (US 13.6). | One connection at a time [checked: lk:docs/api.md:1709]: by the decision above no beacon is sent while a session is open. A device with two things to say says them one after the other. |
 | It needs `Use` and an advertising call that does not exist yet (LN 4). | In the every-wake case a session pays no second radio start, because the beacon started the radio on that wake [estimate: PW counts one radio start for each wake]. |
 

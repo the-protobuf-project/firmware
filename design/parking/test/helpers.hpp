@@ -61,13 +61,19 @@ inline Setting ReadSetting(Rig& r, std::int32_t number) {
   return s;
 }
 
-/// Writes the setting number by the standard command setting_write; member is the member of SettingValue (the signed one is the right one).
-inline Setting WriteSetting(Rig& r, std::int32_t number, std::int32_t value, pb_size_t member = tpp_firmware_v1_SettingValue_signed_value_tag) {
+/// The standard command setting_write for the setting number; member is the member of SettingValue (the signed one is the right one).
+inline CommandRequest SettingWrite(std::int32_t number, std::int32_t value, pb_size_t member = tpp_firmware_v1_SettingValue_signed_value_tag) {
   CommandRequest q = Member(tpp_firmware_v1_ExecuteCommandRequest_setting_write_tag);
   q.command.setting_write.number = number;
   q.command.setting_write.has_value = true;
   q.command.setting_write.value.which_value = member;
   q.command.setting_write.value.value.signed_value = value;
+  return q;
+}
+
+/// Writes the setting number through the rig and reads what the device answered.
+inline Setting WriteSetting(Rig& r, std::int32_t number, std::int32_t value, pb_size_t member = tpp_firmware_v1_SettingValue_signed_value_tag) {
+  const CommandRequest q = SettingWrite(number, value, member);
   Setting s;
   if (!r.Command(q) || r.host.command_answer.status != Rpc::Ok) return s;
   const auto& reply = r.host.command_answer.result;

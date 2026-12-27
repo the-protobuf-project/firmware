@@ -61,13 +61,16 @@ class Host {
       if (e.code == tpp::link::Ev::Open) ++opens;
     });
     const tpp::link::Status sub = parking_->ReportBay().Subscribe([this](const parking::v1::ReportBayRequest& report) {
-      if (report_count < kReports) reports[report_count] = report;
+      if (report_count < kReports) (reports[report_count] = report, heard_at[report_count] = heard_);
       ++report_count;
     });
     return parking_->status().ok() && device_->status().ok() && sub.ok();
   }
   /// Runs the link at time now; returns when to come back (UINT64_MAX: only an event).
-  std::uint64_t pump(std::uint64_t now) const { return conn_.pump(now); }
+  std::uint64_t pump(std::uint64_t now) {
+    heard_ = now;
+    return conn_.pump(now);
+  }
   /// Calls GetBay for the bay called name. The reply lands in bay_answer.
   tpp::link::Status get_bay(const char* name, std::uint64_t now) {
     parking::v1::GetBayRequest request = parking_v1_GetBayRequest_init_zero;
@@ -95,10 +98,12 @@ class Host {
   CommandAnswer command_answer;                               ///< What the last ExecuteCommand got.
   std::array<parking::v1::ReportBayRequest, kReports> reports{};  ///< The reports, in the order they came.
   std::size_t report_count = 0;                               ///< How many came.
+  std::array<std::uint64_t, kReports> heard_at{};             ///< The time of the pump in which each report came.
   bool opened = false;                                        ///< The session was opened (Ev::Open was seen).
   std::uint32_t opens = 0;                                    ///< How many times a session opened.
 
  private:
+  std::uint64_t heard_ = 0;                   ///< The time of the latest pump.
   tpp::link::Storage<kHostLimits> store_;     ///< All the memory of the host's link.
   tpp::link::Connection conn_;                ///< The link.
   std::optional<hp::Parking> parking_;        ///< The product service on the link.

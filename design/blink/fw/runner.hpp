@@ -1,6 +1,7 @@
 // runner.hpp: the runner owns the one wait of the program and calls the application. It keeps no clock: run_due(now) takes the time, and only run() reads it.
 // Fixed arrays, no heap. The application sets alarms (a time it asked to be called at) and parts register to be started; the runner pumps Link's Connection.
-// Deep sleep (R20): save_retained writes the alarm table and the application's "kept" bytes into a RetainedBlock; start_from puts them back before started() runs.
+// Deep sleep (R20): save_retained writes the alarm table, the application's "kept" bytes and its settings into a RetainedBlock; start_from puts them back before started() runs.
+// Session on demand (R21): want_link starts the transport and keeps the chip awake (linkwant.hpp); a chip that keeps a session open never needs it.
 #ifndef TPP_FW_RUNNER_HPP_
 #define TPP_FW_RUNNER_HPP_
 
@@ -11,6 +12,7 @@
 
 #include "fw/alarms.hpp"
 #include "fw/hook.hpp"
+#include "fw/linkwant.hpp"
 #include "fw/parts.hpp"
 #include "fw/retained.hpp"
 #include "link/drivers/conn/conn.hpp"
@@ -47,25 +49,35 @@ class Runner {
   /// hook takes the due time of the row with its order number. When it is not valid the start is clean, as at power on; restored() says which.
   link::Status start_from(const RetainedBlock& b, std::uint64_t now) { return begin(now, &b); }
   /// Says where the application's "kept" struct is (at most kKeptMax bytes); call before start. InvalidArgument for a size of 0 or too big.
-  link::Status keep(void* where, std::size_t size) {
-    if (where == nullptr || size == 0 || size > kKeptMax) return link::Status::InvalidArgument;
-    kept_ = where;
-    kept_size_ = size;
-    return link::Status();
-  }
-  /// Writes the retained block before a deep sleep: the rows of the alarms, the bytes of "kept", the check value.
+  link::Status keep(void* where, std::size_t size) { return place(kept_, where, size, kKeptMax); }
+  /// Says where the application's decoded settings are (at most kSettingsMax bytes, R20 h); call before start. Put back at a wake, so the defaults stay at power on.
+  link::Status keep_settings(void* where, std::size_t size) { return place(settings_, where, size, kSettingsMax); }
+  /// Writes the retained block before a deep sleep: the rows of the alarms, the bytes of "kept" and of the settings, the check value.
   void save_retained(RetainedBlock& out) const {
     std::memset(&out, 0, sizeof out);
     out.magic = kMagic;
     alarms_.save(out);
-    out.kept_size = static_cast<std::uint32_t>(kept_size_);
-    if (kept_size_ != 0) std::memcpy(out.kept, kept_, kept_size_);
+    out.kept_size = static_cast<std::uint16_t>(kept_.size);
+    out.settings_size = static_cast<std::uint16_t>(settings_.size);
+    if (kept_.size != 0) std::memcpy(out.kept, kept_.where, kept_.size);
+    if (settings_.size != 0) std::memcpy(out.settings, settings_.where, settings_.size);
     out.check = retained_check(out);
   }
   /// True when the last start put a retained block back; false at power on and after a block that failed its check.
   bool restored() const { return restored_; }
   /// The due time of the alarm that comes first (UINT64_MAX: none): when a deep sleep should wake the chip.
   std::uint64_t next_alarm() const { return alarms_.next(); }
+
+  /// The chip says the transport runs only on demand (R21): call before start. Without it the transport always runs and want_link does nothing.
+  void link_on_demand(bool on) { link_.on_demand(on); }
+  /// The application has a report to send and no session: start the transport and keep awake for at most LinkWant::kWaitMs (R21 b). link_up() runs when a session opens.
+  void want_link() { link_.want(now_); }
+  /// The application sent something or served a request: the session stays up LinkWant::kQuietMs more (R21 d).
+  void traffic() { link_.touch(now_); }
+  /// True while the transport is asked for: the radio is on.
+  bool link_wanted() const { return link_.wanted(); }
+  /// The time before which the chip must not sleep deep because of the link (0: no reason): a wait for a session, or the quiet time of one.
+  std::uint64_t awake_until() const { return link_.awake_until(); }
 
   /// Asks to be called once at time when (the runner's milliseconds). WouldBlock when kMaxAlarms are set.
   template <class F>
@@ -96,9 +108,14 @@ class Runner {
     rounds_.fetch_add(1, std::memory_order_relaxed);
     for (Record r; take(r);) record_(r);
     alarms_.run(now);
-    std::uint64_t next = conn_.pump(now);
+    std::uint64_t next = link_.pumping() ? conn_.pump(now) : UINT64_MAX;
+    if (link_.done(conn_.open() && conn_->state() == link::State::Open, now) && conn_.open()) {  // quiet, ended, or none in time: the device closes (R21 d)
+      conn_->close(0, now);
+      next = conn_.pump(now);  // the CLOSE goes out
+    }
     alarms_.end_step();
     next = next < alarms_.next() ? next : alarms_.next();
+    next = next < link_.deadline() ? next : link_.deadline();
     return head_.load(std::memory_order_acquire) != tail_.load(std::memory_order_relaxed) ? now : next;
   }
   /// The only place that reads the clock and sleeps: run_due(tpp_os_now_ms()), then one wait until the time it gives, until stop(). The wait is Link's own when the transport has one, else the signal of post.
@@ -123,9 +140,10 @@ class Runner {
   /// Starts the parts and the start hook; b is the retained block to start from, or null for a clean start.
   link::Status begin(std::uint64_t now, const RetainedBlock* b) {
     now_ = now;
-    restored_ = b != nullptr && retained_valid(*b) && b->kept_size == kept_size_;
-    if (restored_ && kept_size_ != 0) std::memcpy(kept_, b->kept, kept_size_);
-    if (!restored_ && kept_size_ != 0) std::memset(kept_, 0, kept_size_);
+    restored_ = b != nullptr && retained_valid(*b) && b->kept_size == kept_.size && b->settings_size == settings_.size;
+    if (restored_ && kept_.size != 0) std::memcpy(kept_.where, b->kept, kept_.size);
+    if (restored_ && settings_.size != 0) std::memcpy(settings_.where, b->settings, settings_.size);
+    if (!restored_ && kept_.size != 0) std::memset(kept_.where, 0, kept_.size);  // the settings keep what the application made them at its start: the defaults
     int32_t first = 0;
     for (std::size_t i = 0; i < nparts_; ++i) {
       const int32_t rc = parts_[i]->start();
@@ -135,6 +153,12 @@ class Runner {
     start_(now);
     alarms_.end_boot();
     return link::Status::from_c(first);
+  }
+  /// Remembers a place to save; InvalidArgument for no place, a size of 0 or more than max.
+  static link::Status place(Keep& k, void* where, std::size_t size, std::size_t max) {
+    if (where == nullptr || size == 0 || size > max) return link::Status::InvalidArgument;
+    k = Keep{where, size};
+    return link::Status();
   }
   /// Takes the oldest posted record.
   bool take(Record& r) {
@@ -147,8 +171,8 @@ class Runner {
   Part* parts_[kMaxParts]{};                ///< The parts to start.
   std::size_t nparts_ = 0;                  ///< How many.
   AlarmTable alarms_;                       ///< The alarms.
-  void* kept_ = nullptr;                    ///< The application's "kept" struct, if it has one.
-  std::size_t kept_size_ = 0;               ///< Its size in bytes.
+  Keep kept_, settings_;                    ///< The application's "kept" struct and its decoded settings, if it has them.
+  LinkWant link_;                           ///< The wish for a session (R21).
   bool restored_ = false;                   ///< The last start put a retained block back.
   Record ring_[kMaxPosted];                 ///< The posted records.
   std::atomic<std::uint32_t> head_{0}, tail_{0};  ///< Where post writes and where run_due reads.
