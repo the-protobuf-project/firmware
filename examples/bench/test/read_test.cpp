@@ -45,7 +45,8 @@ TEST(Supported, SaysWhatTheDeviceDoesAndEachFlagIsTrue) {
   ASSERT_EQ(a.which_reply, tpp_firmware_v1_ExecuteCommandResponse_supported_tag);
   const tpp_firmware_v1_SupportedCommands c = a.reply.supported.commands;
   EXPECT_TRUE(c.describe && c.supported && c.pin_setup && c.pin_write && c.pin_read && c.pin_watch && c.health && c.log_read && c.log_level && c.restart && c.batch);
-  EXPECT_FALSE(c.analog_read || c.pwm_write || c.setting_list || c.setting_read || c.setting_write || c.settings_reset);
+  EXPECT_TRUE(c.analog_read && c.pwm_write);
+  EXPECT_FALSE(c.setting_list || c.setting_read || c.setting_write || c.settings_reset);  // this program has no settings: settings_test.cpp has one that does
 }
 
 TEST(NotSupportedHere, ACommandOfTheProtoAnswersInItsOwnMember) {
@@ -56,8 +57,6 @@ TEST(NotSupportedHere, ACommandOfTheProtoAnswersInItsOwnMember) {
     EXPECT_EQ(reply(a).status, google_rpc_Code_UNIMPLEMENTED);
     EXPECT_STREQ(reply(a).text, "not supported here");
   };
-  check(tpp_firmware_v1_ExecuteCommandRequest_analog_read_tag, [](const Response& a) { return a.reply.analog_read; });
-  check(tpp_firmware_v1_ExecuteCommandRequest_pwm_write_tag, [](const Response& a) { return a.reply.pwm_write; });
   check(tpp_firmware_v1_ExecuteCommandRequest_setting_list_tag, [](const Response& a) { return a.reply.setting_list; });
   check(tpp_firmware_v1_ExecuteCommandRequest_setting_read_tag, [](const Response& a) { return a.reply.setting_read; });
   check(tpp_firmware_v1_ExecuteCommandRequest_setting_write_tag, [](const Response& a) { return a.reply.setting_write; });
