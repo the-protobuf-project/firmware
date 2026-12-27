@@ -97,10 +97,11 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         )?,
         "wiring",
     )?;
-    let parts = wiring
+    let parts: Vec<_> = wiring
         .iter()
         .map(|e| part(&cx, e))
         .collect::<Result<_, _>>()?;
+    let claim = crate::claim::read(&cx, map, &parts)?;
     let mut settings = Vec::new();
     for e in find(map, "settings").map_or(Ok(&[][..]), |n| cx.map(n, "settings"))? {
         let v = cx.number(&e.node, &format!("settings.{}", e.key), "a whole number")?;
@@ -139,6 +140,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         language,
         build,
         parts,
+        claim,
         settings,
         switches,
         find: crate::read_find::read(&cx, map)?,

@@ -10,6 +10,9 @@ pub mod check;
 mod check_pins;
 #[cfg(test)]
 mod check_tests;
+pub mod claim;
+#[cfg(test)]
+mod claim_tests;
 pub mod emit;
 pub mod emit_c;
 #[cfg(test)]

@@ -119,6 +119,9 @@ message SupportedCommands {
 
   // True when the device handles batch.
   bool batch = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // True when the device handles claim.
+  bool claim = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // The input of supported. It has no fields.

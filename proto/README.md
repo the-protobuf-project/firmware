@@ -26,6 +26,7 @@ The first row carries the commands in five groups; the second carries the events
 | `tpp/firmware/v1/device.proto` | the service and its four messages |
 | `info.proto`, `pins.proto`, `analog.proto`, `settings.proto`, `control.proto` | a command message and a reply message for each command (control: health, log, restart) |
 | `batch.proto` | `BatchCommand`, `BatchStep`, `BatchReply`, `BatchResult` |
+| `claim.proto` | `ClaimCommand`, `ClaimReply` |
 | `events.proto` | the event messages |
 | `types.proto` | enums, `SettingValue`, `LogLine`, `ResetCounts` |
 | `link.yaml` | the rule that makes `PublishEvent` a topic, and `max_message: 244` |
@@ -43,6 +44,7 @@ The first row carries the commands in five groups; the second carries the events
 | 14, 15 | `log_read`, `log_level` | log |
 | 16 | `restart` | restart after an optional delay |
 | 17 | `batch` | up to four steps, a result for each |
+| 18 | `claim` | makes the device owned, when its program uses the claim (`claim.proto`) |
 | 20 to 23 | reserved | update_begin, update_chunk, update_finish, update_confirm: not defined yet |
 | 30 | `unknown` (reply only) | the answer to a command the device does not know |
 
@@ -51,6 +53,12 @@ Every reply message starts with `status` (a `google.rpc.Code`, the numbers Link 
 device answers with `unknown` and status UNIMPLEMENTED. It cannot say which number came.
 
 Events: `pin_changed`, `log_line`, `started`, `fault`, `setting_changed`.
+
+## The claim
+
+A device that nobody has claimed answers only `claim`; a claimed one answers it with ALREADY_EXISTS. A device whose program does not use the claim
+answers UNIMPLEMENTED. `claim` cannot be a batch step. **The claim is a flag and no protection: it has no secret.** Whoever reaches the link first can
+claim the device, and the device does not check afterwards who calls.
 
 ## Settings
 

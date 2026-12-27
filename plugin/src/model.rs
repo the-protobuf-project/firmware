@@ -144,6 +144,8 @@ pub struct Wiring {
     pub build: Build,
     /// The wired parts, in the order of the file.
     pub parts: Vec<Part>,
+    /// The button that gives up the claim, when the claim is on (claim:).
+    pub claim: Option<At<String>>,
     /// The defaults of the settings, in the order of the file.
     pub settings: Vec<Setting>,
     /// The development switches.

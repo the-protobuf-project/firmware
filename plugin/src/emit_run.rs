@@ -34,7 +34,11 @@ pub fn render_all(
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
         let proj = emit_model::project(f, &contract, &w)?;
         files.push((format!("{stem}.codec.hpp"), emit::codec(&proj, &head)));
-        files.push((format!("{stem}.app.hpp"), emit::app(&proj, &head)));
+        let mut app = emit::app(&proj, &head);
+        if let Some(c) = &w.claim {
+            app = crate::claim::add(app, &proj.service, &emit_model::ident(&c.value))?;
+        }
+        files.push((format!("{stem}.app.hpp"), app));
         files.push((
             format!("{stem}.main.cpp"),
             emit_entry::main_cpp(&proj, &head),

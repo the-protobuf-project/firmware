@@ -6,6 +6,7 @@ import "google/api/annotations.proto";
 import "google/api/field_behavior.proto";
 import "tpp/firmware/v1/analog.proto";
 import "tpp/firmware/v1/batch.proto";
+import "tpp/firmware/v1/claim.proto";
 import "tpp/firmware/v1/control.proto";
 import "tpp/firmware/v1/events.proto";
 import "tpp/firmware/v1/info.proto";
@@ -81,6 +82,8 @@ message ExecuteCommandRequest {
     RestartCommand restart = 16 [(google.api.field_behavior) = OPTIONAL];
     // Runs up to four commands and returns a result for each.
     BatchCommand batch = 17 [(google.api.field_behavior) = OPTIONAL];
+    // Marks a new device as set up. It is the only command that an unclaimed device takes.
+    ClaimCommand claim = 18 [(google.api.field_behavior) = OPTIONAL];
   }
 
   reserved 20 to 23;
@@ -123,6 +126,8 @@ message ExecuteCommandResponse {
     RestartReply restart = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
     // The result of a batch.
     BatchReply batch = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+    // The result of a claim.
+    ClaimReply claim = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
     // The device does not know the command.
     UnknownReply unknown = 30 [(google.api.field_behavior) = OUTPUT_ONLY];
   }
