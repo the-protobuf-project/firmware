@@ -10,6 +10,9 @@ pub mod check;
 #[cfg(test)]
 mod check_tests;
 pub mod emit;
+pub mod emit_c;
+#[cfg(test)]
+mod emit_c_tests;
 pub mod emit_entry;
 pub mod emit_model;
 pub mod emit_run;

@@ -1,0 +1,1 @@
+wiring=testdata/blink-c/firmware.yaml,contract=testdata/blink-c/link.link.json

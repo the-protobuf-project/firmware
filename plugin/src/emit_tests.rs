@@ -5,7 +5,7 @@ use crate::emit_model::project;
 use kiln_abi::irv1;
 
 /// A file with one service, one method and a singleton resource.
-fn file() -> irv1::File {
+pub(crate) fn file() -> irv1::File {
     let mut f = irv1::File {
         package: "x.v1".into(),
         ..Default::default()

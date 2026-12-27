@@ -1,0 +1,16 @@
+# Blink, with a pin for the test. Pin 2 is a number for the test only: it is no board's LED.
+firmware: v1
+name: blink
+proto: proto/blink/v1/blink.proto
+language: c
+build:
+  board: esp32s3        # the name of Link's board folder
+  framework: esp-idf
+  transports: [serial]
+wiring:
+  led:
+    part: led           # a part: the LED
+    kind: gpio          # the LED hangs on one GPIO pin
+    pin: 2              # a test value, not a real board's pin
+    active: high        # the LED is lit when the pin is high
+    safe: "off"         # the state the runner gives the part at start

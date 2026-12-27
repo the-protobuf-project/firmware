@@ -1,0 +1,16 @@
+# Blink in C, as the owner writes it. The generator and the build's wiring check read this file; the owner writes only app/app.c.
+firmware: v1
+name: blink
+proto: proto/blink/v1/blink.proto
+language: c             # app/app.c is plain C; without this line the owner writes app/app.hpp in C++
+build:
+  board: esp32s3        # the name of Link's board folder
+  framework: esp-idf
+  transports: [serial]  # Link on the board's UART0 (GPIO 43 and 44); the console is on USB Serial/JTAG (esp-idf/sdkconfig.defaults)
+wiring:
+  led:
+    part: led           # a part: the LED
+    kind: ws2812        # the board's built-in addressable RGB LED (one data pin)
+    pin: unknown        # NOT KNOWN: ESP32-S3-DevKitC-1 boards use GPIO 48 (first version) or 38 (v1.1) as far as we know; check the print on your board
+    active: high        # the LED is lit when the pin is high
+    safe: "off"         # the state the runner gives the part at start. Quoted: an unquoted off is the boolean false in YAML 1.1

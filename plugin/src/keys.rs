@@ -8,6 +8,7 @@ pub const TOP: &[&str] = &[
     "firmware",
     "name",
     "proto",
+    "language",
     "build",
     "wiring",
     "settings",
