@@ -39,7 +39,7 @@ inline tpp::link::Config LinkConfig() {
 /// The parts of blink, as the wiring file wires them.
 struct Parts {
   tpp::fw::Led led{::blink::kWiring[0]};  ///< The part "led".
-  tpp::fw::Button reset_button{::blink::kWiring[1]};  ///< The part "reset_button".
+  tpp::fw::Button reset_button{::blink::kWiring[1], tpp::fw::Button::Pull::Up, 30};  ///< The part "reset_button".
 };
 
 /// The base of the owner's App.
@@ -82,6 +82,11 @@ class BlinkApp : public tpp::fw::AppBase<App> {
         });
       });
     }
+    if (st) st = runner.watch(parts.reset_button, tpp::fw::Hook<bool>([app](bool down) {
+      (void)app;  // unused when the App has neither method
+      if constexpr (requires(App& a) { a.reset_button_pressed(); }) { if (down) app->reset_button_pressed(); }
+      if constexpr (requires(App& a) { a.reset_button_released(); }) { if (!down) app->reset_button_released(); }
+    }));
     if (st) st = tpp::fw::ServeClaim(conn, claim, runner);
     return st ? this->bind_runner(conn, runner) : st;
   }

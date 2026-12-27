@@ -12,7 +12,7 @@ inline constexpr std::size_t kTableSize = 4;
 /// The digest d(4) of all names of the table.
 inline constexpr std::uint32_t kNamesDigest = 0xab07cd63u;
 /// The digest of the schema of the payload messages.
-inline constexpr std::uint32_t kSchemaDigest = 0xb56d6aecu;
+inline constexpr std::uint32_t kSchemaDigest = 0x31db2facu;
 /// The digests d(0)..d(4) of the first 0 to 4 names of the table.
 inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x4ae0a35eu, 0xab07cd63u};
 /// The removed ids: pass each to link.retire.

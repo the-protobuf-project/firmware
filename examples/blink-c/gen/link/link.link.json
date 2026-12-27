@@ -51,7 +51,7 @@
   ],
   "facts": "none",
   "max_message": 244,
-  "schema_digest": {"hex": "ec6a6db5", "u32": 3043846892},
+  "schema_digest": {"hex": "ac2fdb31", "u32": 836448172},
   "services": [
     {
       "c_prefix": "blink_link",

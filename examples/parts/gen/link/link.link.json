@@ -51,7 +51,7 @@
   ],
   "facts": "none",
   "max_message": 244,
-  "schema_digest": {"hex": "e1e33d9c", "u32": 2621301729},
+  "schema_digest": {"hex": "2e73b18a", "u32": 2326885166},
   "services": [
     {
       "c_prefix": "gadget_link",
