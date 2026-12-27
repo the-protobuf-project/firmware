@@ -3,7 +3,7 @@
 //! without passing this rule or another one of the same strictness (the pin and the numbers are numbers; the find name has its own rule in read_find.rs).
 
 use crate::error::{Error, Loc};
-use crate::names_words::{C_WORDS, KEYWORDS, OURS};
+use crate::names_words::{C_WORDS, KEYWORDS, MACROS, OURS};
 
 /// The most characters of a name.
 pub const MAX_LEN: usize = 32;
@@ -63,6 +63,12 @@ pub fn problem(kind: Kind, name: &str) -> Option<String> {
         return None;
     }
     let id = name.replace('-', "_");
+    if kind == Kind::Setting && name.chars().any(|c| c.is_ascii_uppercase()) {
+        return Some("a setting is written in lower case, as every field of a proto; INT32_MIN and other macros of C are not".into());
+    }
+    if kind == Kind::Setting && MACROS.contains(&id.as_str()) {
+        return Some(format!("`{id}` is a macro of the headers of C"));
+    }
     if C_WORDS.contains(&id.as_str()) || KEYWORDS.contains(&id.as_str()) {
         return Some(format!("`{id}` is a word of C, C++, Kotlin or Swift"));
     }

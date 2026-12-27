@@ -115,7 +115,7 @@ fn the_project_the_board_the_framework_and_the_settings_follow_the_rule() {
         read(
             "t.yaml",
             &format!(
-                "{HEAD}  led:\n    part: led\n    pin: 4\n    safe: \"off\"\nsettings:\n  {n}: 1\n"
+                "{HEAD}  led:\n    part: led\n    pin: 4\n    safe: \"off\"\ndevice_service: true\nsettings:\n  {n}: 1\n"
             ),
         )
         .err()

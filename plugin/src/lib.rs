@@ -72,9 +72,15 @@ mod read_cx;
 mod read_find;
 mod read_part;
 pub mod settings;
+#[cfg(test)]
+mod settings_check_tests;
 mod settings_range;
 #[cfg(test)]
 mod settings_refuse_tests;
+mod settings_rules;
+mod settings_service;
+#[cfg(test)]
+mod settings_service_tests;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]

@@ -34,7 +34,11 @@ fn what_a_setting_cannot_be_is_refused() {
         "",
         "only gte, gt, lte and lt",
     ); // in: [5]
-    refused(field("a1", 1, "int32", &[0x1a, 5, 0x18]), "", "only gte"); // cut
+    refused(
+        field("a1", 1, "int32", &[0x1a, 5, 0x18]),
+        "",
+        "cannot be read",
+    ); // cut
     refused(
         field("a1", 1, "int32", &[0x1a, 4, 0x18, 1, 0x28, 2]),
         "",

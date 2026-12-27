@@ -37,6 +37,29 @@ inline constexpr tpp::fw::SettingRow kSettings[] = {
     {setting::pairing_code, tpp::fw::SettingKind::Bytes, true, 4, 16, 0},
 };
 
+/// All settings by name, as they would be after a change: what settings_allowed(next) of the App is asked about.
+struct Settings {
+  std::int32_t brightness{};  ///< A number, 0 to 1000.
+  std::int32_t trim{};  ///< A number, -50 to 50.
+  bool night{};  ///< Yes or no.
+  std::int32_t mode{};  ///< A number, 1 to 2.
+  std::int64_t run_limit{};  ///< A number, 1 to 4294967295.
+  tpp::fw::SettingValue label{};  ///< 0 to 12 bytes: bytes, and size for how many.
+  tpp::fw::SettingValue pairing_code{};  ///< 4 to 16 bytes, secret: bytes, and size for how many.
+};
+/// Fills the struct from the library's view of the same settings.
+inline Settings SettingsOf(const tpp::fw::NextSettings& next) {
+  Settings all;
+  all.brightness = static_cast<std::int32_t>(next.number(setting::brightness));
+  all.trim = static_cast<std::int32_t>(next.number(setting::trim));
+  all.night = next.number(setting::night) != 0;
+  all.mode = static_cast<std::int32_t>(next.number(setting::mode));
+  all.run_limit = next.number(setting::run_limit);
+  all.label = next.value(setting::label);
+  all.pairing_code = next.value(setting::pairing_code);
+  return all;
+}
+
 }  // namespace dial
 
 #endif  // DIAL_SETTINGS_HPP_
