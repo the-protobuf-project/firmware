@@ -100,6 +100,19 @@ pub struct Switches {
     pub pins_open: At<bool>,
 }
 
+/// The find: block: how phones find the board.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Find {
+    /// The name phones see.
+    pub name: At<String>,
+    /// True (the default) when the files for the iPhone app are written.
+    pub apple: bool,
+    /// True (the default) when the file for the Android app is written.
+    pub android: bool,
+    /// The file with the Fast Pair model id, relative to firmware.yaml.
+    pub fast_pair: Option<At<String>>,
+}
+
 /// firmware.yaml, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wiring {
@@ -117,4 +130,6 @@ pub struct Wiring {
     pub settings: Vec<Setting>,
     /// The development switches.
     pub switches: Switches,
+    /// The find: block, when the file has one.
+    pub find: Option<Find>,
 }

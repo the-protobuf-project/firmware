@@ -26,6 +26,9 @@ pub fn render_all(
         format!("{stem}.wiring.hpp"),
         wiring_hpp(&w, &head).map_err(|e| e.to_string())?,
     )];
+    if let Some(plan) = crate::find_plan::plan(&w, &p.wiring)? {
+        files.extend(crate::find_out::files(&plan, &stem, &head));
+    }
     if let (Some(c), Some(f)) = (&p.contract, file) {
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
         let proj = emit_model::project(f, &contract, &w)?;

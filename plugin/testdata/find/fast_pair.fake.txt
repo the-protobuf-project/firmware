@@ -1,0 +1,3 @@
+# Made-up values for the tests. Not a real model id and not a real key.
+model_id: 0xDEC0DE
+key: NOT-A-REAL-KEY-TEST-ONLY-1234567890
