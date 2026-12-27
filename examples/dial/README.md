@@ -5,6 +5,8 @@ defaults in `firmware.yaml`, and `device_service: true`. A host then lists, read
 
 - The range of a setting is its `buf.validate` rule. The device checks it: a value outside is refused and nothing is written.
 - `setting_write` answers OK when the value is in the flash. The device then calls `settings_changed()` of `app/app.hpp`.
+- `settings_allowed(next)` of `app/app.hpp` refuses what no single range can say: here a brightness and a correction that together leave 0 to 1000.
+- A host has 16 writes at once and then one a minute, so that it cannot wear the flash out. A restart gives none back.
 - `pairing_code` has `INPUT_ONLY`: it is a secret, and the device never sends it back.
 - Setting 19000 is the library's own: how long the button must be held to give the claim up, in milliseconds.
 

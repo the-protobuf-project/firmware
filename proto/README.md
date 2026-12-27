@@ -76,7 +76,8 @@ milliseconds (`unsigned_value`, 1000 to 60000, default 5000). It is there when t
 numbers 19000 to 19999 for itself, so no field of a `Settings` can have it. Whether a device is claimed is no setting.
 
 `setting_write` answers OK when the value is in the flash. NOT_FOUND: no such number. INVALID_ARGUMENT: no value, or the wrong member. OUT_OF_RANGE:
-outside the range. RESOURCE_EXHAUSTED: the store is full. INTERNAL: the store failed. In each of these the old value holds. A read answers
+outside the range. FAILED_PRECONDITION: the application does not allow it together with the other settings. RESOURCE_EXHAUSTED: the store is full,
+or too many writes ("wait: one write a minute"): a device takes 16 at once and then one a minute, to spare its flash. INTERNAL: the store failed. In each of these the old value holds. A read answers
 DATA_LOSS with the default when the stored values are damaged; the next write or `settings_reset` repairs them.
 
 ## Sizes: what a new member may cost

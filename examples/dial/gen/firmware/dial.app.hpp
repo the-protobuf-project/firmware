@@ -51,7 +51,7 @@ class DialApp : public tpp::fw::AppBase<App> {
   tpp::fw::Claim claim{store, parts.key};  ///< The claim: a flag and no protection. Holding the part "key" gives it up.
   tpp::fw::PartProbe probes[2]{tpp::fw::Probe("lamp", parts.lamp), tpp::fw::Probe("key", parts.key)};  ///< The parts, for the faults that the service reports.
   tpp::fw::DeviceService device{::dial::Info(probes)};  ///< The standard service of the device; device.log is the log.
-  tpp::fw::Settings settings{store, ::dial::kSettings};  ///< The settings that a host can read and write, kept in the store. The App may have settings_changed().
+  tpp::fw::Settings settings{store, ::dial::kSettings};  ///< The settings that a host can read and write, kept in the store. The App may have settings_changed() and settings_allowed(next).
 
   /// Gives the runner the wiring table and the parts. Needs no link. Ok, or why not.
   tpp::link::Status wire(tpp::fw::Runner& runner) {
@@ -65,6 +65,9 @@ class DialApp : public tpp::fw::AppBase<App> {
       (void)this;  // unused when the App has no settings_changed()
       if constexpr (requires(App& a) { a.settings_changed(); }) { if (this->serving()) static_cast<App*>(this)->settings_changed(); }
     }));
+    if constexpr (requires(App& a, const ::dial::Settings& s) { a.settings_allowed(s); }) {
+      settings.allow_by([](void* app, const tpp::fw::NextSettings& next) -> bool { return static_cast<App*>(app)->settings_allowed(::dial::SettingsOf(next)); }, static_cast<App*>(this));
+    }
     device.settings_by(settings);
     return st;
   }

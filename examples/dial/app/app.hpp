@@ -14,6 +14,12 @@ class App : public dial::v1::DialApp<App> {
   /// A host changed a setting, and it is in the store.
   void settings_changed() { shine(); }
 
+  /// A host wants these settings: no when the brightness and its correction give more than the lamp has, or less than nothing. The range of one setting cannot say that.
+  bool settings_allowed(const dial::Settings& next) const {
+    const std::int32_t ratio = next.brightness + next.trim;
+    return ratio >= 0 && ratio <= 1000;
+  }
+
   /// Answers GetLamp.
   tpp::link::Rpc GetLamp(const dial::v1::GetLampRequest&, dial::v1::Lamp& lamp) {
     lamp.ratio_permille = static_cast<std::int32_t>(parts.lamp.value());
