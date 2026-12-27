@@ -40,6 +40,15 @@ TEST(LostLink, ACommandInFlightEndsUnavailableAndTheDeviceGoesOn) {
   EXPECT_EQ(LifeOf(*r), tpp_firmware_v1_LifeState_LIFE_STATE_RUNNING);
 }
 
+TEST(LostLink, ALinkThatTheProgramClosesItselfPutsThePinsSafeToo) {
+  auto r = OpenAndDrive();
+  r->device.close();
+  r->RunFor(4000);
+  EXPECT_EQ(sim::level(kFreePin), 1);
+  r->RunFor(2000);
+  EXPECT_EQ(sim::level(kFreePin), 0);
+}
+
 TEST(Restart, AnswersFirstThenPutsPinsSafeAndRestarts) {
   auto r = OpenAndDrive();
   EXPECT_EQ(r->Do(bench_test::Restart(1500)).reply.restart.status, google_rpc_Code_OK);
