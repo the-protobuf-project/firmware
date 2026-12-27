@@ -2,7 +2,7 @@
 # regen.sh: every step that makes gen/ (and, once, link.lock) of this project. TEMPORARY: the command "fw" will replace this script (docs/design/folders-build-flash.md, C).
 # Steps: 1 unpack the standard protos into gen/protos; 2 Link's plugin for the device (target cpp+nanopb+contract, api=service, role=device) into gen/link;
 # 3 Link's plugin for the host, for tests (target cpp, role=host) into gen/test; 4 nanopb's generator for blink.proto into gen/nanopb. Run it from anywhere.
-# Everything in gen/ is deleted and written again. link.lock is only read, and checked (lock_mode=check), unless REGEN_LOCK=update (see below).
+# Everything in gen/ except gen/firmware is deleted and written again. link.lock is only read, and checked (lock_mode=check), unless REGEN_LOCK=update (see below).
 # Nothing is downloaded or installed. The plugin and nanopb's Python are found by the variables below; a missing one stops the script with its name.
 #
 # Environment (no path is written in this file):
@@ -57,7 +57,9 @@ else
 fi
 
 # 1. The standard protos, unpacked: one include path for protoc, kiln and an editor. They are the firmware repository's files, byte for byte.
-rm -rf gen
+# Everything in gen/ goes except gen/firmware, which protoc-gen-firmware will write and which is written by hand until then (fw generate makes it too).
+mkdir -p gen
+find gen -mindepth 1 -maxdepth 1 ! -name firmware -exec rm -rf {} +
 mkdir -p gen/protos/tpp/firmware/v1
 cp "$FWPROTO"/tpp/firmware/v1/*.proto gen/protos/tpp/firmware/v1/
 STD=$(cd gen/protos && find tpp -name '*.proto' | sort)

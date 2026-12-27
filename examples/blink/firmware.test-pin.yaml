@@ -1,0 +1,18 @@
+# Blink with a TEST PIN: the same as firmware.yaml, except for the pin. It exists only to prove that the project compiles, links and runs (size, tests).
+# It is no board's wiring. Use it with: -DTPP_WIRING=firmware.test-pin.yaml (README.md).
+firmware: v1
+name: blink
+proto: proto/blink/v1/blink.proto
+build:
+  board: esp32s3        # the name of Link's board folder
+  framework: esp-idf
+  transports: [serial]  # Link's UART on the board. QUESTION for the next worker: the console must not share it. Link's board defaults to
+                        # UART1 (its pins are Kconfig values); ESP-IDF's console is UART0 unless the image says otherwise. Which UART and
+                        # which GPIOs of the owner's board, and where the log goes, is not decided. The pins are not known.
+wiring:
+  led:
+    part: led           # a part: the LED
+    kind: gpio          # the LED hangs on one GPIO pin
+    pin: 2              # TEST PIN, not a real board: set your board's LED pin in firmware.yaml
+    active: high        # the LED is lit when the pin is high
+    safe: "off"         # the state the runner gives the part at start. Quoted: an unquoted off is the boolean false in YAML 1.1

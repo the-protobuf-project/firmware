@@ -1,0 +1,12 @@
+# Blink on the ESP32-S3: the settings of this build that differ from ESP-IDF's defaults (the recipe or idf.py reads this file).
+CONFIG_IDF_TARGET="esp32s3"
+# Smallest code: a LED switch has no use for speed.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# The runner is the only task of the application and runs in ESP-IDF's main task (gen/firmware/blink.app_main.cpp); this is its stack. ESTIMATED, not measured
+# (README.md, "Stack"): the longest chain of our code and Link is about 1.9 KB by the compiler's own numbers; ESP-IDF's UART driver, FreeRTOS and nanopb add an
+# allowance, and with no board to measure on the figure is doubled. Lower it after a high-water mark has been read on a board.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+# Link's serial line is UART1 (Link's Kconfig: GPIO 17 transmit, GPIO 18 receive; its default). The console stays on UART0 (ESP-IDF's default), so the log and
+# Link never share a UART. Set the pins of your board in menuconfig, "Link", or here:
+CONFIG_TPP_LINK_UART1=y
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
