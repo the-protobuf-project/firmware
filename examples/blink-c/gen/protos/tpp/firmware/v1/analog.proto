@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/rpc/code.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "AnalogProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The input of analog_read. It reads an analog input in millivolts.
+message AnalogReadCommand {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+}
+
+// The result of analog_read.
+message AnalogReadReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The voltage at the input, in millivolts, 0 to 65535.
+  int32 millivolts = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 65535}
+  ];
+}
+
+// The input of pwm_write. It sets the ratio of a PWM output.
+message PwmWriteCommand {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+
+  // The share of the period that the output is high, in thousandths: 0 is always low and 1000 is always high.
+  int32 ratio_permille = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 1000}
+  ];
+}
+
+// The result of pwm_write.
+message PwmWriteReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}
