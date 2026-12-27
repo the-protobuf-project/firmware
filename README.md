@@ -56,7 +56,8 @@ A backend calls the LED with gRPC, and the gateway makes the same call to the de
 1. [`examples/blink/app/app.hpp`](examples/blink/app/app.hpp): the application above, in the real project.
 2. [`examples/blink`](examples/blink): its proto, its `firmware.yaml`, its tests and its commands ([README](examples/blink/README.md)).
    [`examples/blink-c`](examples/blink-c) is the same project with the app in plain C, and
-   [`examples/parts-c`](examples/parts-c) a button, an analog sensor and a dimmer in C.
+   [`examples/parts-c`](examples/parts-c) a button, an analog sensor and a dimmer in C;
+   [`examples/dial-c`](examples/dial-c) reads settings in C.
 3. [`docs/design.md`](docs/design.md): every decision in one table, with links to the details.
 4. [`docs/design/parking.md`](docs/design/parking.md): a battery parking sensor, all the way through.
 
