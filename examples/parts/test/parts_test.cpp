@@ -1,5 +1,6 @@
 // parts_test.cpp: the gadget on a computer: the owner's real App on the GENERATED base, over the simulated chip, with a host on Link's memory wire. The button reaches the
 // app's methods, the sensor's millivolts reach GetGadget, SetDim sets the dimmer, and a lost link brings the dimmer to its safe value.
+// ../../parts-c runs the same file on an owner's code in C: what the owner counted is asked over the link (Rig::State).
 #include "rig.hpp"
 
 using gadget_test::kButtonPin;
@@ -21,7 +22,10 @@ TEST(Gadget, TheDimmerIsAtItsSafeValueBeforeTheFirstMessage) {
   EXPECT_EQ(sim::pwm_permille(kDimmerPin), 0u);
   EXPECT_EQ(sim::pwm_hz(kDimmerPin), 20000u);  // pwm_hz of firmware.yaml
   EXPECT_EQ(sim::level(kButtonPin), 1);        // pull: up
-  EXPECT_EQ(r.app.presses, 0u);
+  ASSERT_TRUE(r.RunOpen());
+  EXPECT_EQ(r.State().status, Rpc::Ok);
+  EXPECT_EQ(r.host.answer.presses, 0u);
+  EXPECT_EQ(r.host.answer.releases, 0u);
 }
 
 TEST(Gadget, PressAndReleaseReachTheMethodsOfTheApp) {
@@ -29,21 +33,21 @@ TEST(Gadget, PressAndReleaseReachTheMethodsOfTheApp) {
   Rig r;
   ASSERT_TRUE(r.Start());
   ASSERT_TRUE(r.RunOpen());
+  const std::uint64_t down = r.now;
   sim::set_input(kButtonPin, 0);  // down, with a bounce
   sim::set_input(kButtonPin, 1);
   sim::set_input(kButtonPin, 0);
   r.RunFor(10);
-  EXPECT_EQ(r.app.presses, 0u);  // debounce_ms: 30 has not passed
+  ASSERT_EQ(r.State().status, Rpc::Ok);
+  EXPECT_EQ(r.host.answer.presses, 0u);
+  ASSERT_LT(r.now - down, 30u);  // the answer came before debounce_ms: 30 had passed
   r.RunFor(60);
-  EXPECT_EQ(r.app.presses, 1u);
-  EXPECT_EQ(r.app.releases, 0u);
+  ASSERT_EQ(r.State().status, Rpc::Ok);
+  EXPECT_EQ(r.host.answer.presses, 1u);
+  EXPECT_EQ(r.host.answer.releases, 0u);
   sim::set_input(kButtonPin, 1);
   r.RunFor(60);
-  EXPECT_EQ(r.app.presses, 1u);
-  EXPECT_EQ(r.app.releases, 1u);
-  ASSERT_TRUE(r.host.get(r.now).ok());
-  ASSERT_TRUE(r.RunAnswer());
-  EXPECT_EQ(r.host.answer.status, Rpc::Ok);
+  ASSERT_EQ(r.State().status, Rpc::Ok);
   EXPECT_EQ(r.host.answer.presses, 1u);
   EXPECT_EQ(r.host.answer.releases, 1u);
 }

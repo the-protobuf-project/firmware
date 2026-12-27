@@ -15,7 +15,8 @@ A method left out of the table is answered "not implemented". A function returns
 ## How it works
 
 The runner, the parts and the link are the C++ library, as for `../blink`. The generated `gen/firmware/app.hpp` passes each call to the C table, so **the build needs a
-C++20 compiler**, but the owner's file and the headers it includes are C11. Outputs (`kind: gpio` and `ws2812`) have a C interface; other parts are refused by the generator.
+C++20 compiler**, but the owner's file and the headers it includes are C11. Every part has a C interface: LEDs (`kind: gpio` and `ws2812`),
+buttons, analog sensors and dimmers; [`../parts-c`](../parts-c) shows the last three.
 When a project changes `language:`, run `fw generate`: it replaces the whole `gen/`. An old `gen/firmware/app.hpp` would hide the owner's `app/app.hpp`.
 
 ## Build and test
@@ -25,7 +26,8 @@ cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> -D
 cmake --build BUILD && ctest --test-dir BUILD --output-on-failure
 ```
 
-`blink_c_test` and `blink_c_e2e` are the test sources of `../blink`, unchanged, on the C app; `blink_c_small_test` tests a table with a method left out.
+`blink_c_test` and `blink_c_e2e` are the test sources of `../blink`, unchanged, on the C app; `blink_c_small_test` tests a table with a method left out;
+`blink_c_claim_test` is the claim test of `../blink` on `app/app.c`, with the files of the plugin's test case `claim-c`.
 The pin, the ESP-IDF build and `blink_ctl` are as in [`../blink/README.md`](../blink/README.md).
 
 ## Size

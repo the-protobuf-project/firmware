@@ -55,6 +55,12 @@ struct Rig {
   bool RunOpen() { return RunUntil([this] { return runner.life() == tpp::fw::Life::Running && host.opened; }); }
   /// Runs until the last call of the host has ended.
   bool RunAnswer() { return RunUntil([this] { return host.answer.done; }); }
+  /// Asks the device for its state over the link, as a computer does; done is false when no answer came. The tests are the same for an App in C++ and one in C
+  /// (../../parts-c), so they never look at the owner's own variables.
+  const Answer& State() {
+    if (host.get(now).ok()) (void)RunAnswer();
+    return host.answer;
+  }
   /// Closes both ends before the wire goes.
   ~Rig() {
     host.Close();

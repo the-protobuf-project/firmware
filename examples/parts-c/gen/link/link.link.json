@@ -1,0 +1,156 @@
+{
+  "channels_needed": 3,
+  "digests": [
+      "00000000",
+      "6eb46bab",
+      "ebac334f",
+      "9d935c11",
+      "55683b62"
+  ],
+  "entries": [
+    {
+      "digest": "6eb46bab",
+      "hash": "4bc70792",
+      "id": 32,
+      "input": "gadget.v1.GetGadgetRequest",
+      "kind": "call",
+      "name": "gadget.v1.Gadget.GetGadget",
+      "output": "gadget.v1.GadgetState",
+      "removed": false
+    },
+    {
+      "digest": "ebac334f",
+      "hash": "ce749eed",
+      "id": 33,
+      "input": "gadget.v1.SetDimRequest",
+      "kind": "call",
+      "name": "gadget.v1.Gadget.SetDim",
+      "output": "gadget.v1.GadgetState",
+      "removed": false
+    },
+    {
+      "digest": "9d935c11",
+      "hash": "a72c17cd",
+      "id": 34,
+      "input": "tpp.firmware.v1.ExecuteCommandRequest",
+      "kind": "call",
+      "name": "tpp.firmware.v1.Device.ExecuteCommand",
+      "output": "tpp.firmware.v1.ExecuteCommandResponse",
+      "removed": false
+    },
+    {
+      "digest": "55683b62",
+      "hash": "28baa0a1",
+      "id": 35,
+      "input": "tpp.firmware.v1.PublishEventRequest",
+      "kind": "topic",
+      "name": "tpp.firmware.v1.Device.PublishEvent",
+      "output": "tpp.firmware.v1.PublishEventResponse",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 244,
+  "schema_digest": {"hex": "2e73b18a", "u32": 2326885166},
+  "services": [
+    {
+      "c_prefix": "gadget_link",
+      "cpp_namespace": "gadget::v1::link",
+      "doc": "A device with a button, an analog sensor and a dimmed output (a lamp or a motor's enable pin).",
+      "file": "gadget/v1/gadget.proto",
+      "full_name": "gadget.v1.Gadget",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Reads the state of the gadget.",
+          "full_name": "gadget.v1.Gadget.GetGadget",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GetGadgetRequest", "max_size": 10},
+          "kind": "call",
+          "method_class": "get",
+          "name": "get_gadget",
+          "output": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GadgetState", "max_size": 34},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Sets the dimmer, from 0 to 1000 per mille, and returns the new state.",
+          "full_name": "gadget.v1.Gadget.SetDim",
+          "id": 33,
+          "idempotent": true,
+          "input": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.SetDimRequest", "max_size": 13},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "set_dim",
+          "output": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GadgetState", "max_size": 34},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "gadget",
+      "package": "gadget.v1"
+    },
+    {
+      "c_prefix": "device_link",
+      "cpp_namespace": "tpp::firmware::v1::link",
+      "doc": "The standard service of every device.",
+      "file": "tpp/firmware/v1/device.proto",
+      "full_name": "tpp.firmware.v1.Device",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Runs one command and returns its result.",
+          "full_name": "tpp.firmware.v1.Device.ExecuteCommand",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "tpp/firmware/v1/device.proto", "fixed": false, "full_name": "tpp.firmware.v1.ExecuteCommandRequest", "max_size": 132},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "execute_command",
+          "output": {"file": "tpp/firmware/v1/device.proto", "fixed": false, "full_name": "tpp.firmware.v1.ExecuteCommandResponse", "max_size": 240},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 1,
+          "deadline_ms": 5000,
+          "delivery": "best_effort",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "device_to_host",
+          "doc": "Publishes one event of the device to the host.",
+          "full_name": "tpp.firmware.v1.Device.PublishEvent",
+          "id": 35,
+          "idempotent": false,
+          "input": {"file": "tpp/firmware/v1/device.proto", "fixed": false, "full_name": "tpp.firmware.v1.PublishEventRequest", "max_size": 60},
+          "kind": "topic",
+          "method_class": "custom",
+          "name": "publish_event",
+          "output": {"file": "tpp/firmware/v1/device.proto", "fixed": true, "full_name": "tpp.firmware.v1.PublishEventResponse", "max_size": 0},
+          "position": 4,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "device",
+      "package": "tpp.firmware.v1"
+    }
+  ],
+  "stream_window_needed": 0
+}

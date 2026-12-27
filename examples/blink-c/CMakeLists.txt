@@ -81,6 +81,11 @@ function(blink_c_test name app)
 endfunction()
 blink_c_test(blink_c_test blink_app "${blink_shared}/test/blink_test.cpp" "${blink_shared}/test/life_test.cpp" "${blink_shared}/test/bad_test.cpp")
 blink_c_test(blink_c_small_test blink_base test/small_test.cpp test/small_app.c) # another app: a method left out, the optional functions
+# The same app.c with the claim on: the files of the plugin's test case "claim-c", which has a button too, in front of gen/firmware (Blink itself has no claim).
+add_executable(blink_c_claim_test "${blink_shared}/test/claim_test.cpp" "${blink_shared}/test/host.cpp" app/app.c)
+target_include_directories(blink_c_claim_test BEFORE PRIVATE ../../plugin/testdata/claim-c/golden/gen/firmware "${blink_shared}/test" gen/test "${TPP_RUNTIME_CPP}")
+target_link_libraries(blink_c_claim_test PRIVATE blink_base tpp::firmware_hw_sim tpp_link_memory ${blink_gtest} Threads::Threads blink_warnings)
+add_test(NAME blink_c_claim_test COMMAND blink_c_claim_test)
 
 # The program of the computer: blink_ctl PORT get|on|off (a stand-in for the later fwctl), and the end-to-end test: the real device and the real blink_ctl on a
 # pair of pseudo-terminals that pty_wire joins (test/e2e.sh). Not on a platform without pseudo-terminals.
