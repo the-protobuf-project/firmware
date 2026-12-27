@@ -61,6 +61,10 @@ In the safe mode after crashes this is the same: the claim is taken, and the dev
 answers UNIMPLEMENTED. `claim` cannot be a batch step. **The claim is a flag and no protection: it has no secret.** Whoever reaches the link first can
 claim the device, and the device does not check afterwards who calls.
 
+A device whose owner was written by a newer firmware answers `claim` with FAILED_PRECONDITION, "owner of newer firmware", and besides it only `describe`, `supported`, `health` and `log_read`;
+nothing is erased, and holding the button gives the device up. A device that could not read its store at the start looks for its owner again by itself, after 5 s and then more rarely (at most
+every 10 minutes). Until then it answers as an unclaimed one, and a claim looks first.
+
 ## Settings
 
 A setting is named by its field number in the product's `Settings` message. The member of `SettingValue`

@@ -126,7 +126,7 @@ enum LifeState {
   LIFE_STATE_BOOT = 1;
   // The firmware checks the store and the parts.
   LIFE_STATE_CHECK = 2;
-  // No host has claimed the device yet.
+  // No host has claimed the device yet, or the firmware cannot read who did.
   LIFE_STATE_UNCLAIMED = 3;
   // The device waits for a link.
   LIFE_STATE_LINK_WAIT = 4;

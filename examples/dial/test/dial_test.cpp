@@ -43,6 +43,21 @@ TEST(Dial, ADeviceThatLostItsOwnerNeverShinesWithTheOldSettings) {
   EXPECT_EQ(later.app.settings.value(setting::pairing_code).size, 0);
 }
 
+TEST(Dial, ShinesWithTheOwnersSettingsWhenTheOwnerIsReadLate) {
+  auto r = New();
+  EXPECT_EQ(r->Number(setting::brightness, 1000), kOk);
+  r.reset();
+  sim::power_loss();
+  EXPECT_TRUE(sim::set_input(dial::kWiring[1].pin, 1));
+  sim::store_fail_call(0, false);
+  Rig later;
+  EXPECT_EQ(later.runner.life(), tpp::fw::Life::Unclaimed);
+  EXPECT_EQ(sim::pwm_permille(kLamp), 0u);
+  (void)later.RunUntil([] { return false; });  // 5 s
+  (void)later.RunUntil([&] { return later.runner.life() == tpp::fw::Life::Running; });
+  EXPECT_EQ(sim::pwm_permille(kLamp), 995u);
+}
+
 TEST(Dial, HasTheRangesOfTheProto) {
   auto r = New();
   for (const std::int32_t bad : {-1, 1001}) EXPECT_EQ(r->Number(setting::brightness, bad), google_rpc_Code_OUT_OF_RANGE);

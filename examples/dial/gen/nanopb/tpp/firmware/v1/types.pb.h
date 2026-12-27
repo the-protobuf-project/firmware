@@ -64,7 +64,7 @@ typedef enum _tpp_firmware_v1_LifeState {
     tpp_firmware_v1_LifeState_LIFE_STATE_BOOT = 1,
     /* The firmware checks the store and the parts. */
     tpp_firmware_v1_LifeState_LIFE_STATE_CHECK = 2,
-    /* No host has claimed the device yet. */
+    /* No host has claimed the device yet, or the firmware cannot read who did. */
     tpp_firmware_v1_LifeState_LIFE_STATE_UNCLAIMED = 3,
     /* The device waits for a link. */
     tpp_firmware_v1_LifeState_LIFE_STATE_LINK_WAIT = 4,

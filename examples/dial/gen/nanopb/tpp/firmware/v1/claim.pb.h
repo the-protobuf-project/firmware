@@ -26,7 +26,8 @@ typedef struct _tpp_firmware_v1_ClaimReply {
     /* How the command ended: google.rpc.Code, 0 to 16. ALREADY_EXISTS when the device was
  claimed before. A host that lost the reply of its own claim gets this on its next try.
  INTERNAL when the settings of an earlier owner are still there and cannot be erased:
- the device then stays unclaimed. */
+ the device then stays unclaimed. FAILED_PRECONDITION when a newer firmware wrote who owns
+ the device: this one cannot read it, takes no claim and erases nothing. */
     google_rpc_Code status;
     /* A short text for a person, at most 24 bytes. It says why when the status is not OK.
  With status OK it is empty, or says that the store failed: the device then runs with
