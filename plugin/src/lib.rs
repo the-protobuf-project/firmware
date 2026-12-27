@@ -26,6 +26,7 @@ mod emit_entry_tests;
 pub mod emit_model;
 pub mod emit_parts;
 pub mod emit_run;
+pub mod emit_settings;
 #[cfg(test)]
 mod emit_tests;
 pub mod error;
@@ -64,6 +65,10 @@ pub mod read;
 mod read_cx;
 mod read_find;
 mod read_part;
+pub mod settings;
+mod settings_range;
+#[cfg(test)]
+mod settings_tests;
 #[cfg(test)]
 mod tests;
 mod yaml;

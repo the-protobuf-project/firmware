@@ -58,6 +58,16 @@ pub fn render_all(
         if let Some(c) = &w.claim {
             app = crate::claim::add(app, &proj, &emit_model::ident(&c.value))?;
         }
+        let rows = crate::settings::rows(&w, f)?;
+        if w.device_service && (w.claim.is_some() || !rows.is_empty()) {
+            app = crate::emit_settings::add(app, &proj, &rows, w.claim.is_some())?;
+        }
+        if !rows.is_empty() {
+            files.push((
+                format!("{stem}.settings.hpp"),
+                crate::emit_settings::settings_hpp(&w.name, &rows, &head),
+            ));
+        }
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);
         let mut app_main = emit_entry::app_main_cpp(&proj, &head);
