@@ -3,7 +3,7 @@
 
 use crate::claim::swap;
 use crate::emit_model::Proj;
-use crate::settings::Row;
+use crate::settings::{Kind, Row};
 use std::fmt::Write;
 
 /// Returns NAME.settings.hpp: the number of each setting by name, and the table.
@@ -15,8 +15,10 @@ pub fn settings_hpp(name: &str, rows: &[Row], head: &str) -> String {
     for r in rows {
         let _ = writeln!(
             o,
-            "inline constexpr std::int32_t {} = {};  ///< The field of the message Settings.",
-            r.name, r.number
+            "inline constexpr std::int32_t {} = {};  ///< {}.",
+            r.name,
+            r.number,
+            meaning(r)
         );
     }
     let _ = write!(
@@ -37,6 +39,16 @@ pub fn settings_hpp(name: &str, rows: &[Row], head: &str) -> String {
     }
     let _ = write!(o, "}};\n\n}}  // namespace {name}\n\n#endif  // {g}\n");
     o
+}
+
+/// What a setting is, for the reader of the header.
+fn meaning(r: &Row) -> String {
+    let what = match r.kind {
+        Kind::Flag => "Yes or no".into(),
+        Kind::Bytes => format!("{} to {} bytes", r.min, r.max),
+        _ => format!("A number, {} to {}", r.min, r.max),
+    };
+    what + if r.secret { ", secret" } else { "" }
 }
 
 /// A number as C++ writes it: the smallest int32 has no literal of its own.
@@ -91,7 +103,7 @@ pub fn add(mut text: String, p: &Proj, rows: &[Row], claim: bool) -> Result<Stri
         t,
         wired,
         &format!(
-            "{hold}    settings.on_change(tpp::fw::Hook<std::int32_t>([this](std::int32_t) {{\n      if constexpr (requires(App& a) {{ a.settings_changed(); }}) {{ if (this->serving()) static_cast<App*>(this)->settings_changed(); }}\n    }}));\n    device.settings_by(settings);\n{wired}"
+            "{hold}    settings.on_change(tpp::fw::Hook<std::int32_t>([this](std::int32_t) {{\n      (void)this;  // unused when the App has no settings_changed()\n      if constexpr (requires(App& a) {{ a.settings_changed(); }}) {{ if (this->serving()) static_cast<App*>(this)->settings_changed(); }}\n    }}));\n    device.settings_by(settings);\n{wired}"
         ),
     )?;
     Ok(text)

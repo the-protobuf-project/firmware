@@ -51,15 +51,15 @@ fn short(n: &str) -> &str {
 
 /// The type and the range of a field, or why it cannot be a setting.
 fn shape(x: &irv1::Field, enums: &[&irv1::Enum]) -> Result<(Kind, i64, i64), String> {
-    if !x.oneof.is_empty() || !matches!(x.cardinality.as_str(), "singular" | "optional") {
+    // protobuf makes a oneof `_NAME` for an `optional` field NAME: that one is no choice
+    let alone = x.oneof.is_empty() || x.oneof == format!("_{}", short(&x.node.name));
+    if !alone || !matches!(x.cardinality.as_str(), "singular" | "optional") {
         return Err("a setting is one value: not repeated, no map and not in a oneof".into());
     }
     let with = |k, (min, max)| (k, min, max);
     match x.type_.as_str() {
         "bool" => Ok((Kind::Flag, 0, 1)),
-        "int32" => {
-            number(x, 3, i32::MIN.into(), i32::MAX.into()).map(|r| with(Kind::Signed, r))
-        }
+        "int32" => number(x, 3, i32::MIN.into(), i32::MAX.into()).map(|r| with(Kind::Signed, r)),
         "int64" => number(x, 4, 0, MAX_UNSIGNED).map(|r| with(Kind::Unsigned, r)),
         "enum" => {
             let e = enums.iter().find(|e| e.node.name == x.type_name);
@@ -106,7 +106,11 @@ fn default(w: &Wiring, name: &str, kind: Kind, min: i64, max: i64) -> Result<i64
         (Some(s), _) if s.flag != (kind == Kind::Flag) => Err(format!(
             "{} must be {}.",
             at(s.default.at.line),
-            if kind == Kind::Flag { "true or false" } else { "a whole number" }
+            if kind == Kind::Flag {
+                "true or false"
+            } else {
+                "a whole number"
+            }
         )),
         (Some(s), _) if !(min..=max).contains(&s.default.value) => Err(format!(
             "{} is {}, outside the range of the proto, {min} to {max}.",
@@ -122,15 +126,26 @@ pub fn rows(w: &Wiring, file: &irv1::File) -> Result<Vec<Row>, String> {
     if !w.device_service {
         return Ok(Vec::new());
     }
-    let message = file.messages.iter().find(|m| short(&m.node.name) == "Settings");
+    let message = file
+        .messages
+        .iter()
+        .find(|m| short(&m.node.name) == "Settings");
     let fields = message.map_or(&[][..], |m| &m.fields);
-    if let Some(s) = w.settings.iter().find(|s| !fields.iter().any(|f| short(&f.node.name) == s.name)) {
+    if let Some(s) = w
+        .settings
+        .iter()
+        .find(|s| !fields.iter().any(|f| short(&f.node.name) == s.name))
+    {
         return Err(format!(
             "{}:{}: settings.{} is no field of a message Settings in {}.",
             w.file,
             s.default.at.line,
             s.name,
-            if w.proto.is_empty() { "a proto of the project" } else { &w.proto }
+            if w.proto.is_empty() {
+                "a proto of the project"
+            } else {
+                &w.proto
+            }
         ));
     }
     let inner = message.iter().flat_map(|m| &m.enums);

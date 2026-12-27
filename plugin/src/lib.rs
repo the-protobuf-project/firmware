@@ -68,6 +68,8 @@ mod read_part;
 pub mod settings;
 mod settings_range;
 #[cfg(test)]
+mod settings_refuse_tests;
+#[cfg(test)]
 mod settings_tests;
 #[cfg(test)]
 mod tests;
