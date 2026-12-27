@@ -6,10 +6,34 @@
 mod args;
 #[cfg(test)]
 mod args_tests;
+mod backup;
+#[cfg(test)]
+mod banned_tests;
+mod build;
+mod build_host;
+mod build_idf;
+#[cfg(test)]
+mod build_tests;
+mod buildinfo;
+mod call;
 mod check;
+mod esptool;
+#[cfg(test)]
+mod fakes;
 mod find;
 #[cfg(test)]
 mod find_tests;
+mod flash;
+mod flash_dry;
+#[cfg(test)]
+mod flash_fx;
+#[cfg(test)]
+mod flash_run_tests;
+mod flash_steps;
+#[cfg(test)]
+mod flash_tests;
+mod flash_text;
+mod flash_write;
 mod fsx;
 #[cfg(test)]
 mod fsx_tests;
@@ -19,12 +43,22 @@ mod generate_tests;
 mod host;
 #[cfg(test)]
 mod host_tests;
+mod idf_entry;
+mod idf_env;
 mod link_step;
+mod ports;
+mod probe;
+#[cfg(test)]
+mod probe_tests;
 mod run;
 mod specs;
+mod specs_build;
 mod stage;
 #[cfg(test)]
 mod testutil;
+mod watch;
+#[cfg(test)]
+mod watch_tests;
 
 use args::{Cmd, USAGE, parse};
 use std::process::ExitCode;
@@ -56,6 +90,9 @@ fn real_main(args: &[String]) -> u8 {
         }
         Cmd::Generate => generate::run(&a, exe_dir, &env),
         Cmd::Check => check::run(&a, exe_dir, &env),
+        Cmd::Build => build::run(&a, exe_dir, &env),
+        Cmd::Flash => flash::run(&a, exe_dir, &env),
+        Cmd::Watch => watch::run(&a, exe_dir, &env),
     };
     match done {
         Ok(code) => u8::try_from(code).unwrap_or(2),

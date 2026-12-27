@@ -11,6 +11,12 @@ pub enum Cmd {
     Generate,
     /// `fw check`: read firmware.yaml and print every finding.
     Check,
+    /// `fw build`: build the project with its framework's own build.
+    Build,
+    /// `fw flash`: build, check the board, save its flash, write, restart.
+    Flash,
+    /// `fw watch`: show the board's console.
+    Watch,
     /// `fw help`: print the usage.
     Help,
     /// `fw version`: print the version.
@@ -30,6 +36,16 @@ pub struct Args {
     pub update_lock: bool,
     /// `--release`: a release build, so development switches are refused.
     pub release: bool,
+    /// `--build NAME`: which build of firmware.yaml (board-framework).
+    pub build: Option<String>,
+    /// `--port P`: the computer's serial port of the board.
+    pub port: Option<String>,
+    /// `--dry-run`: print every command in order and run none that touches a board.
+    pub dry_run: bool,
+    /// `--yes`: answer the question "Write?" (never the comparison of chip and flash).
+    pub yes: bool,
+    /// `--image`: also make the flashable image (ESP-IDF's own bin step).
+    pub image: bool,
     /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...).
     pub flags: BTreeMap<String, String>,
 }
@@ -38,16 +54,27 @@ pub struct Args {
 pub const USAGE: &str = "\
 usage: fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
        fw check    [--project DIR] [--release] [--runtime DIR]
+       fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
+       fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
+       fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
        fw help | fw version
 
 generate  makes gen/ (Link for the device and the host, nanopb, the wiring table)
           --check        write nothing; exit 1 when gen/ or link.lock is not current
           --update-lock  append the rows of new methods to link.lock (first run)
 check     reads firmware.yaml and prints every finding; exit 1 when there is one
+build     checks gen/ is current, then runs the framework's own build into build/BOARD-FRAMEWORK/
+          --image        also make the flashable image (needs esptool 5.x for ESP-IDF 6.1)
+flash     build, find the board, read the chip, compare, save the flash, write, restart
+          --dry-run      print every command in order, with the reason; run none that touches a board
+          --yes          answer the question \"Write?\"; never the comparison of chip and flash size
+watch     prints the command that shows the board's console, then runs it (--dry-run: only prints)
 
 Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
 --protoc-gen-firmware, --nanopb-dir, --python, --inc-google, --inc-buf, --fw-proto,
---runtime. Exit codes: 0 fine, 1 findings or stale files, 2 a wrong call or a failure.";
+--runtime, --idf-path, --xtensa-bin, --idf-python, --cmake, --ninja, --esptool,
+--esptool-dir, --esp-rom-elfs. Exit codes: 0 fine, 1 findings, stale files or a stop of
+flash for safety, 2 a wrong call or a failure.";
 
 /// Splits `--name=value` into its two parts.
 fn split(word: &str) -> (&str, Option<&str>) {
@@ -63,11 +90,14 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     let cmd = match it.next().map(String::as_str) {
         Some("generate") => Cmd::Generate,
         Some("check") => Cmd::Check,
+        Some("build") => Cmd::Build,
+        Some("flash") => Cmd::Flash,
+        Some("watch") => Cmd::Watch,
         None | Some("help" | "--help" | "-h") => Cmd::Help,
         Some("version" | "--version" | "-V") => Cmd::Version,
         Some(other) => {
             return Err(format!(
-                "unknown command `{other}`. The commands are generate, check, help, version."
+                "unknown command `{other}`. The commands are generate, check, build, flash, watch, help, version."
             ));
         }
     };
@@ -77,6 +107,11 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         check: false,
         update_lock: false,
         release: false,
+        build: None,
+        port: None,
+        dry_run: false,
+        yes: false,
+        image: false,
         flags: BTreeMap::new(),
     };
     while let Some(word) = it.next() {
@@ -103,12 +138,31 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.update_lock = true
             }
             "release" => {
-                on(matches!(cmd, Cmd::Generate | Cmd::Check))?;
+                on(matches!(
+                    cmd,
+                    Cmd::Generate | Cmd::Check | Cmd::Build | Cmd::Flash
+                ))?;
                 a.release = true
             }
+            "dry-run" => {
+                on(matches!(cmd, Cmd::Flash | Cmd::Watch))?;
+                a.dry_run = true
+            }
+            "yes" => {
+                on(cmd == Cmd::Flash)?;
+                a.yes = true
+            }
+            "image" => {
+                on(cmd == Cmd::Build)?;
+                a.image = true
+            }
             _ => {
-                let known = name == "project" || spec(name).is_some();
-                if !known || !matches!(cmd, Cmd::Generate | Cmd::Check) {
+                let known = match name {
+                    "build" => matches!(cmd, Cmd::Build | Cmd::Flash | Cmd::Watch),
+                    "port" => matches!(cmd, Cmd::Flash | Cmd::Watch),
+                    n => n == "project" || spec(n).is_some(),
+                };
+                if !known || matches!(cmd, Cmd::Help | Cmd::Version) {
                     return Err(format!("unknown flag `--{name}`. Run `fw help`."));
                 }
                 let v = match inline {
@@ -118,10 +172,13 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                         .cloned()
                         .ok_or(format!("the flag --{name} needs a value."))?,
                 };
-                if name == "project" {
-                    a.project = PathBuf::from(v);
-                } else {
-                    a.flags.insert(name.to_owned(), v);
+                match name {
+                    "project" => a.project = PathBuf::from(v),
+                    "build" => a.build = Some(v),
+                    "port" => a.port = Some(v),
+                    _ => {
+                        a.flags.insert(name.to_owned(), v);
+                    }
                 }
             }
         }

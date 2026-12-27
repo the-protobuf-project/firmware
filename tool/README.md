@@ -4,12 +4,17 @@ The command-line tool of the firmware layer. One command runs all generation
 of a project, so nobody writes a `generate.sh`. It is Rust, with no crate
 beyond what the plugin already uses, and it does not download anything.
 
-Status: **generate and check are real** (written, tested on this computer, not
-run on a board). `new`, `build`, `flash` and `watch` do not exist yet.
+Status: **generate, check and build are real** (written, tested on this computer;
+`build` also built a real ESP-IDF image to the ELF, offline, once). **`flash` and
+`watch` are written and tested with fake vendor programs only: they have never met a
+board** (see "Tested with fakes only" below). `new` does not exist yet.
 
 ```console
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
 $ fw check    [--project DIR] [--release] [--runtime DIR]
+$ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
+$ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
+$ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
 $ fw help | fw version
 ```
 
@@ -62,6 +67,145 @@ $ fw check
 firmware.yaml:16: wiring.led.pin is not set. Look up the pin of this part on your board and write its GPIO number here.
 ```
 
+## fw build
+
+```console
+$ fw build [--project DIR] [--build NAME] [--release] [--image]
+```
+
+1. Runs `fw generate --check` first. Stale generated files (or a stale `link.lock`)
+   stop the build, with exit 1 and the command to run:
+   `fw: the build stops: the generated files are not current. Run `fw generate` and build again.`
+   A refused `firmware.yaml` (the pin is `unknown`, say) stops it the same way.
+2. Reads the build of `firmware.yaml`. Its name is `BOARD-FRAMEWORK`
+   (`esp32s3-esp-idf`); `--build NAME` is accepted when it is that name, and an error
+   that names the real one otherwise (firmware.yaml has one build today).
+3. Runs the framework's own build into `DIR/build/BOARD-FRAMEWORK/`:
+   - **esp32s3 with esp-idf**: the cmake calls of the T2 recipe: `cmake -G Ninja -S
+     DIR/esp-idf -B OUT -DIDF_TARGET=esp32s3 -DPYTHON_DEPS_CHECKED=1 -DPYTHON=...
+     -DSDKCONFIG=OUT/sdkconfig -DSDKCONFIG_DEFAULTS=...`, then `cmake --build OUT
+     --target NAME.elf`. Every path comes from a flag or variable (below). The
+     environment is Link's `build.sh`: `IDF_PATH`, no component registry, no pip index,
+     a proxy nobody listens on, no bytecode, `PATH` of the found tools plus
+     `/usr/bin:/bin:/usr/sbin:/sbin`. At the end it prints the size table of
+     `xtensa-esp32s3-elf-size` and writes `OUT/fw-build.json` (chip, flash size, release).
+   - **host** (`framework: host`): plain `cmake -S DIR/host -B OUT` and `cmake --build`;
+     no size table (the computer has no flash).
+   - `--image` builds ESP-IDF's `all` target, which makes the flashable image;
+     `fw flash` does it by itself. See "The esptool question".
+   - `--release` adds `esp-idf/sdkconfig.release` to the defaults, if the project has it.
+
+**The project's entry is not written by `fw`.** `fw build` expects the CMake project of
+the image at `DIR/esp-idf/CMakeLists.txt` (with `sdkconfig.defaults` beside it) and, for
+the computer build, `DIR/host/CMakeLists.txt`. A missing one is one message with the
+path. (The design says `fw` writes an entry into `build/`; the owner's CMake files are
+another worker's, so this is the convention until that is settled.)
+
+## fw flash
+
+```console
+$ fw flash [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release]
+```
+
+The ten stages of the design (E), for the ESP32-S3. Each stop prints why; nothing is
+written to the board before stage 7.
+
+| # | stage | vendor command (esptool 4.x spelling; 5.x uses hyphens) |
+| --- | --- | --- |
+| 1 | build with the image (the check of `fw build` first) | cmake, as `fw build --image` |
+| 2, 3 | find the board and read the chip. `--port P` tries P only; else every name `cu.usb*`, `cu.wchusbserial*`, `cu.SLAB_USBtoUART*`, `ttyACM*`, `ttyUSB*` in `/dev` (the names are listed; fw opens nothing). None, or no answer: the design's text, exit 1. Two boards: stop, ask for `--port`, exit 1 | `esptool --port P flash_id` (the MAC comes with it; `read_mac` only when it did not) |
+| 4 | secure boot or flash encryption on, or Secure Download Mode, or an answer fw does not understand: stop, exit 1 | `esptool --port P get_security_info` |
+| 5 | shows board and build side by side (chip, flash size, security, build, backup file and the floor of its time); a different chip or flash size stops with no way on; then `Write? [y/N]`. `--yes` answers only the question. Without `--yes` and without a terminal: stop | none |
+| 6 | save the whole flash to `build/backup/MAC-YYYYMMDD-HHMMSS.bin`, file mode 0600 (made before esptool writes into it); the size must be exactly the flash size, else failure (nothing written; the file is left and named) | `esptool --port P -b 921600 read_flash 0 SIZE FILE` |
+| 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own) |
+| 8 | restart: esptool's reset when the write ends | none |
+| 9 | says how to watch: `fw watch --port P` | none |
+| 10 | one line: what, where, backup, time (UTC) | none |
+
+A failed write says where the backup is and how to put it back
+(`esptool --port P write_flash 0 FILE`, spelled for the version; `fw` has no restore
+command, because a restore skips the comparison). Exit codes: 1 for a stop that
+protects the board (no board, two boards, security, mismatch, no answer, a "no"), 2 for
+a failure (a vendor program failed, a short save, a failed write).
+
+What `fw flash` never does is a property of the code: the esptool commands it can
+build are the four variants of `Verb` (`flash_id`, `get_security_info`, `read_flash`,
+`read_mac`), the `idf.py` commands the two of `IdfVerb` (`flash`, `monitor`), and a test
+scans the source for the words of the banned list (the fuse and secure-boot programs,
+force flags, anything that wipes). There is no `--no-save`: the save cannot be skipped.
+
+**`--dry-run`** prints every command it would run, in order, with the reason, the folder
+and the names of the variables it sets, and marks each as touching the board or not.
+It runs nothing that touches a board and writes nothing. The only program it runs is
+`esptool version` (no port), because the spelling of the commands depends on it. The
+candidate ports it shows are names in `/dev`.
+
+## fw watch
+
+```console
+$ fw watch [--project DIR] [--build NAME] [--port P] [--dry-run]
+```
+
+Prints `python IDF_PATH/tools/idf.py -B OUT -p P monitor`. With `--dry-run` that is all
+it does. Without it, it then runs that command (it opens the board's port: it waits for
+the owner's board and has never run on one). With no `--port` it takes the one candidate
+name in `/dev`, and refuses to choose between two.
+
+## Tested with fakes only
+
+Everything that talks to a board has been tested only against small shell scripts that
+the tests write into a temporary folder (`src/fakes.rs`): a fake `esptool` that answers
+like 4.11 or 5.x and refuses the wrong spelling, a fake Python (`idf.py`), a fake cmake
+and size tool. **No board was opened, no serial port was opened, nothing was flashed.**
+The fakes record every call in one log, and the tests assert the order. Covered: no
+board; a port that does not answer; two boards; a wrong chip; a wrong flash size; secure
+boot on; flash encryption on; an answer that is not understood; no terminal and no
+`--yes`; a "no"; a save that comes back short; a failed write (the message names the
+backup and the restore command); the happy path (the order of the commands, the 0600
+mode, the size of the backup); the spelling for 4.x and 5.x and a version that is not
+known; `--dry-run` (the fake log holds only `esptool version`; nothing is built or
+saved); the source scan for banned words.
+
+What the fakes cannot show: the real output of esptool on a real board (the readers of
+`flash_id` and `get_security_info` were written from the esptool 4.11 source on this
+computer and the 5.x text of the design, and have never seen a live answer), whether
+`idf.py flash` works here (see below), how long a real save takes, whether the USB
+port of the S3 comes up under the names listed, and what the chip does when esptool
+resets it after `flash_id` (each probe resets the board once).
+
+Only `fw build` met the real vendor tools: once, on a copy of blink with pin 2 and a
+trial ESP-IDF entry (Link's build-test project), offline, 29 s, ELF only (text 202419,
+data 64380, the same as T2's row `build-test-c`). Compiled and linked; not run.
+
+## The esptool question
+
+- ESP-IDF 6.1 wants esptool **5.x** for its own image step. On this Mac only esptool
+  **4.11** is on disk (PlatformIO's `tool-esptoolpy`, run as `python -m esptool` with
+  `TPP_ESPTOOL_DIR`). So `fw build --image` (the `all` target) fails here, in esptool's
+  argument list (`--flash-mode` and friends); that was tried. T2 made the `.bin` by hand
+  with `esptool elf2image` of 4.11; `fw` does not, because `elf2image` is not on the
+  design's allow-list.
+- Stage 7 is `idf.py flash`, ESP-IDF's own command, as the design says. It runs esptool
+  5.x of ESP-IDF's environment; **with 4.11 it cannot work** (same reason). It has never
+  been tried. A decision for the lead and the owner: either install esptool 5.x (a
+  download: not done), or add `write_flash` of esptool and `elf2image` to the allow-list
+  and have `fw` write the image parts at the offsets of `flasher_args.json`. Until then
+  the write stage is right in order and checks but is not expected to pass on this Mac.
+- The commands fw runs itself are spelled by the version it finds with `version`: 4.x
+  `flash_id`, `get_security_info`, `read_flash`, `read_mac`; 5.x with hyphens. A
+  version that is not 4 or 5 stops the command. The text that esptool prints is not a
+  documented interface, so an answer that is not understood is a stop, never a yes.
+- esptool is found from `--esptool` or `TPP_ESPTOOL`, then `esptool` or `esptool.py` on the
+  PATH, else the IDF Python with `-m esptool` when `TPP_ESPTOOL_DIR` is set.
+
+## The flash size
+
+The comparison of stage 5 stops on any difference of flash size. ESP-IDF's default is
+**2MB** (`CONFIG_ESPTOOLPY_FLASHSIZE`), so a build of a project that sets nothing is
+refused on a board that has 8MB, with no way on, as the design asks. The project's
+`sdkconfig.defaults` must name the real size of the owner's board. It is the one
+setting that has to be known before the first flash.
+
 ## Finding the tools
 
 Each tool comes from a flag, then an environment variable, then a short list of
@@ -81,6 +225,14 @@ it is for, the variable to set.
 | `--inc-buf` | `TPP_INC_BUF` | folder with `buf/validate` | `third_party` |
 | `--fw-proto` | `TPP_FW_PROTO` | the standard protos (`proto/` of this repository) | `../../proto` from the project |
 | `--runtime` | `TPP_RUNTIME` | runtime-cpp checkout (optional): the board must have a folder | none |
+| `--idf-path` | `TPP_IDF_PATH` | the ESP-IDF folder (it holds `tools/cmake/project.cmake`) | none |
+| `--xtensa-bin` | `TPP_XTENSA_BIN` | folder of `xtensa-esp32s3-elf-gcc` and its size tool | none |
+| `--idf-python` | `TPP_IDF_PYTHON` | the Python of ESP-IDF's environment | none |
+| `--cmake` | `TPP_CMAKE` | cmake | PATH |
+| `--ninja` | `TPP_NINJA` | ninja | PATH |
+| `--esptool` | `TPP_ESPTOOL` | esptool (optional: else the IDF Python runs it as a module) | PATH: `esptool`, `esptool.py` |
+| `--esptool-dir` | `TPP_ESPTOOL_DIR` | folders for PYTHONPATH, separated by colons (optional) | none |
+| `--esp-rom-elfs` | `TPP_ESP_ROM_ELFS` | ROM ELF files (optional; silences a warning) | none |
 
 `TPP_SCRATCH` names the scratch folder (default: one in the temporary folder).
 Exit codes: 0 fine, 1 findings or stale files, 2 a wrong call or a failure.
@@ -95,10 +247,16 @@ $ cargo clippy --offline --all-targets -- -D warnings && cargo fmt --check
 
 The full test copies `examples/blink` (with pin 2), runs `fw generate`, and
 compares with the committed `gen/`. Give it the tools by the variables above.
+The tests of build, flash and watch need no tool and no board: they write fake
+vendor programs into a temporary folder (48 tests in all, 16 of them W1's).
 
 ## What is not there yet
 
-- `fw new`, `fw build`, `fw flash`, `fw watch`.
+- `fw new`.
+- Anything but esp32s3 with esp-idf (and host) in `build` and `flash`: Arduino, Pico, Zephyr.
+- The SHA-256 of the backup (the design asks for it); the size check is done.
+- The check that the layout of the build's partition table equals the board's.
+- Running `fw watch` and `fw flash` against a real board.
 - The application base from the contract (the plugin only checks that the
   contract file is readable).
 - `regen.sh` stays until the lead removes it.

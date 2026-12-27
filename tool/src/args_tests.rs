@@ -40,7 +40,7 @@ fn defaults_and_help() {
 #[test]
 fn strict_errors() {
     let bad = |a: &[&str]| parse(&strings(a)).expect_err("must be refused");
-    assert!(bad(&["build"]).contains("unknown command"));
+    assert!(bad(&["frobnicate"]).contains("unknown command"));
     assert!(bad(&["generate", "--chek"]).contains("unknown flag"));
     assert!(bad(&["generate", "stray"]).contains("unexpected argument"));
     assert!(bad(&["generate", "--project"]).contains("needs a value"));
@@ -48,4 +48,51 @@ fn strict_errors() {
     assert!(bad(&["generate", "--check=yes"]).contains("not valid here"));
     assert!(bad(&["generate", "--check", "--update-lock"]).contains("cannot go with"));
     assert!(bad(&["help", "--protoc", "x"]).contains("unknown flag"));
+}
+
+#[test]
+fn build_flash_and_watch_flags() {
+    let a = parse(&strings(&[
+        "build",
+        "--build",
+        "esp32s3-esp-idf",
+        "--image",
+        "--release",
+        "--cmake",
+        "c",
+    ]))
+    .expect("build");
+    assert_eq!(
+        (a.cmd, a.build.as_deref(), a.image, a.release),
+        (Cmd::Build, Some("esp32s3-esp-idf"), true, true)
+    );
+    assert_eq!(a.flags["cmake"], "c");
+    let a = parse(&strings(&[
+        "flash",
+        "--port=/dev/x",
+        "--dry-run",
+        "--yes",
+        "--esptool",
+        "e",
+    ]))
+    .expect("flash");
+    assert_eq!(
+        (a.cmd, a.port.as_deref(), a.dry_run, a.yes),
+        (Cmd::Flash, Some("/dev/x"), true, true)
+    );
+    let a = parse(&strings(&["watch", "--dry-run", "--port", "p"])).expect("watch");
+    assert_eq!((a.cmd, a.dry_run, a.yes), (Cmd::Watch, true, false));
+}
+
+#[test]
+fn flags_that_do_not_belong_to_a_command_are_refused() {
+    let bad = |a: &[&str]| parse(&strings(a)).expect_err("must be refused");
+    assert!(bad(&["build", "--yes"]).contains("not valid here"));
+    assert!(bad(&["build", "--port", "p"]).contains("unknown flag"));
+    assert!(bad(&["generate", "--dry-run"]).contains("not valid here"));
+    assert!(bad(&["watch", "--yes"]).contains("not valid here"));
+    assert!(bad(&["watch", "--release"]).contains("not valid here"));
+    assert!(bad(&["flash", "--image"]).contains("not valid here"));
+    assert!(bad(&["flash", "--port"]).contains("needs a value"));
+    assert!(bad(&["check", "--build", "x"]).contains("unknown flag"));
 }

@@ -2,6 +2,8 @@
 //! the environment variable that name it, and the usual places to look.
 //! The variable names are those of regen.sh, so a shell set up for it works.
 
+use crate::specs_build::BUILD_SPECS;
+
 /// How to tell that a path is the thing wanted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -9,6 +11,8 @@ pub enum Kind {
     Exe,
     /// A folder that holds every one of these files, given relative to it.
     Dir(&'static [&'static str]),
+    /// Any text, kept as written (a list of folders for PYTHONPATH, say).
+    Raw,
 }
 
 /// One thing fw must find.
@@ -127,7 +131,12 @@ pub const SPECS: &[Spec] = &[
     },
 ];
 
+/// Every spec: those of generation and those of build and flash.
+pub fn all() -> impl Iterator<Item = &'static Spec> {
+    SPECS.iter().chain(BUILD_SPECS.iter())
+}
+
 /// Returns the spec with this id, if there is one.
 pub fn spec(id: &str) -> Option<&'static Spec> {
-    SPECS.iter().find(|s| s.id == id)
+    all().find(|s| s.id == id)
 }

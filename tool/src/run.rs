@@ -3,8 +3,10 @@
 use std::path::Path;
 use std::process::Command;
 
-/// What a finished program wrote on its error stream.
+/// What a finished program wrote.
 pub struct Done {
+    /// The output stream, as text.
+    pub stdout: String,
     /// The error stream, as text.
     pub stderr: String,
 }
@@ -27,7 +29,10 @@ pub fn run(
         .map_err(|e| format!("fw: cannot run {what} (`{}`): {e}", program.display()))?;
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     if out.status.success() {
-        return Ok(Done { stderr });
+        return Ok(Done {
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr,
+        });
     }
     let stdout = String::from_utf8_lossy(&out.stdout);
     let said = [stderr.trim_end(), stdout.trim_end()];

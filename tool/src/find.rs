@@ -2,7 +2,7 @@
 //! the usual places. A flag or variable that names something unusable is an
 //! error: it is never skipped silently. Nothing is downloaded.
 
-use crate::specs::{Kind, SPECS, Spec};
+use crate::specs::{Kind, Spec, all};
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -49,6 +49,7 @@ fn is_exe(p: &Path) -> bool {
 fn good(spec: &Spec, p: &Path) -> bool {
     match spec.kind {
         Kind::Exe => is_exe(p),
+        Kind::Raw => true,
         Kind::Dir(files) => p.is_dir() && files.iter().all(|f| p.join(f).is_file()),
     }
 }
@@ -57,6 +58,7 @@ fn good(spec: &Spec, p: &Path) -> bool {
 fn wanted(spec: &Spec) -> String {
     match spec.kind {
         Kind::Exe => "an executable file".into(),
+        Kind::Raw => "text".into(),
         Kind::Dir([]) => "a folder".into(),
         Kind::Dir(f) => format!("a folder that holds {}", f.join(" and ")),
     }
@@ -111,7 +113,11 @@ fn one(
                 .map(|v| (spec.env.to_owned(), v))
         });
     if let Some((from, v)) = given {
-        let p = std::path::absolute(&v).map_err(|e| format!("{from}: {e}"))?;
+        let p = if spec.kind == Kind::Raw {
+            PathBuf::from(&v)
+        } else {
+            std::path::absolute(&v).map_err(|e| format!("{from}: {e}"))?
+        };
         return if good(spec, &p) {
             Ok(Some(p))
         } else {
@@ -148,7 +154,7 @@ fn one(
 pub fn find(ids: &[&str], flags: &BTreeMap<String, String>, w: &Where) -> Result<Tools, String> {
     let mut tools = Tools::default();
     let mut errors = Vec::new();
-    for s in SPECS.iter().filter(|s| ids.contains(&s.id)) {
+    for s in all().filter(|s| ids.contains(&s.id)) {
         let nanopb = tools.get("nanopb-dir").map(Path::to_path_buf);
         match one(s, flags.get(s.id), w, nanopb.as_deref()) {
             Ok(Some(p)) => tools.insert(s.id, p),
