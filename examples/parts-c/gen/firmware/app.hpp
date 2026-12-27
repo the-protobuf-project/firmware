@@ -32,15 +32,15 @@ struct App : gadget::v1::GadgetApp<App> {
     return GadgetApp::bind(conn, runner);
   }
 
-  /// True when the owner wrote get_gadget; a method without it is not served.
-  static bool has_GetGadget() { return gadget_app_handlers.get_gadget != nullptr; }
-  /// Answers GetGadget with get_gadget.
-  tpp::link::Rpc GetGadget(const gadget::v1::GetGadgetRequest& request, gadget::v1::GadgetState& reply) { return tpp::fw::RpcOf(gadget_app_handlers.get_gadget(&c_, &request, &reply)); }
+  /// True when the owner wrote get_gadget_state; a method without it is not served.
+  static bool has_GetGadgetState() { return gadget_app_handlers.get_gadget_state != nullptr; }
+  /// Answers GetGadgetState with get_gadget_state.
+  tpp::link::Rpc GetGadgetState(const gadget::v1::GetGadgetStateRequest& request, gadget::v1::GadgetState& reply) { return tpp::fw::RpcOf(gadget_app_handlers.get_gadget_state(&c_, &request, &reply)); }
 
-  /// True when the owner wrote set_dim; a method without it is not served.
-  static bool has_SetDim() { return gadget_app_handlers.set_dim != nullptr; }
-  /// Answers SetDim with set_dim.
-  tpp::link::Rpc SetDim(const gadget::v1::SetDimRequest& request, gadget::v1::GadgetState& reply) { return tpp::fw::RpcOf(gadget_app_handlers.set_dim(&c_, &request, &reply)); }
+  /// True when the owner wrote adjust_dimmer; a method without it is not served.
+  static bool has_AdjustDimmer() { return gadget_app_handlers.adjust_dimmer != nullptr; }
+  /// Answers AdjustDimmer with adjust_dimmer.
+  tpp::link::Rpc AdjustDimmer(const gadget::v1::AdjustDimmerRequest& request, gadget::v1::GadgetState& reply) { return tpp::fw::RpcOf(gadget_app_handlers.adjust_dimmer(&c_, &request, &reply)); }
 
   /// Calls started of the owner, if there is one.
   void started() {

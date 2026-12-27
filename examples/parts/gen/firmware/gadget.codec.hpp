@@ -16,8 +16,8 @@
 
 namespace gadget::v1 {
 using GadgetState = ::gadget_v1_GadgetState;  ///< The message GadgetState, as nanopb made it.
-using GetGadgetRequest = ::gadget_v1_GetGadgetRequest;  ///< The message GetGadgetRequest, as nanopb made it.
-using SetDimRequest = ::gadget_v1_SetDimRequest;  ///< The message SetDimRequest, as nanopb made it.
+using GetGadgetStateRequest = ::gadget_v1_GetGadgetStateRequest;  ///< The message GetGadgetStateRequest, as nanopb made it.
+using AdjustDimmerRequest = ::gadget_v1_AdjustDimmerRequest;  ///< The message AdjustDimmerRequest, as nanopb made it.
 }  // namespace gadget::v1
 
 #include "gadget/v1/Gadget.service.hpp"  // Link's output, role=device; its bounds are used below
@@ -25,10 +25,10 @@ using SetDimRequest = ::gadget_v1_SetDimRequest;  ///< The message SetDimRequest
 /// The codec of GadgetState.
 TPP_LINK_NANOPB_CODEC_FOR(gadget::v1::GadgetState, gadget_v1_GadgetState, gadget::v1::link::kGadgetStateMaxSize);
 
-/// The codec of GetGadgetRequest.
-TPP_LINK_NANOPB_CODEC_FOR(gadget::v1::GetGadgetRequest, gadget_v1_GetGadgetRequest, gadget::v1::link::kGetGadgetRequestMaxSize);
+/// The codec of GetGadgetStateRequest.
+TPP_LINK_NANOPB_CODEC_FOR(gadget::v1::GetGadgetStateRequest, gadget_v1_GetGadgetStateRequest, gadget::v1::link::kGetGadgetStateRequestMaxSize);
 
-/// The codec of SetDimRequest.
-TPP_LINK_NANOPB_CODEC_FOR(gadget::v1::SetDimRequest, gadget_v1_SetDimRequest, gadget::v1::link::kSetDimRequestMaxSize);
+/// The codec of AdjustDimmerRequest.
+TPP_LINK_NANOPB_CODEC_FOR(gadget::v1::AdjustDimmerRequest, gadget_v1_AdjustDimmerRequest, gadget::v1::link::kAdjustDimmerRequestMaxSize);
 
 #endif  // GADGET_CODEC_HPP_

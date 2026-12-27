@@ -9,10 +9,10 @@
 PB_BIND(gadget_v1_GadgetState, gadget_v1_GadgetState, AUTO)
 
 
-PB_BIND(gadget_v1_GetGadgetRequest, gadget_v1_GetGadgetRequest, AUTO)
+PB_BIND(gadget_v1_GetGadgetStateRequest, gadget_v1_GetGadgetStateRequest, AUTO)
 
 
-PB_BIND(gadget_v1_SetDimRequest, gadget_v1_SetDimRequest, AUTO)
+PB_BIND(gadget_v1_AdjustDimmerRequest, gadget_v1_AdjustDimmerRequest, AUTO)
 
 
 

@@ -35,8 +35,8 @@ typedef struct gadget_app {
  * A method fills *reply and returns 0, or it returns a status (TPP_LINK_STATUS_*, 1 to 16) and *reply is not sent.
  */
 typedef struct gadget_handlers {
-  int32_t (*get_gadget)(gadget_app *app, const gadget_v1_GetGadgetRequest *request, gadget_v1_GadgetState *reply); /**< Answers GetGadget. */
-  int32_t (*set_dim)(gadget_app *app, const gadget_v1_SetDimRequest *request, gadget_v1_GadgetState *reply); /**< Answers SetDim. */
+  int32_t (*get_gadget_state)(gadget_app *app, const gadget_v1_GetGadgetStateRequest *request, gadget_v1_GadgetState *reply); /**< Answers GetGadgetState. */
+  int32_t (*adjust_dimmer)(gadget_app *app, const gadget_v1_AdjustDimmerRequest *request, gadget_v1_GadgetState *reply); /**< Answers AdjustDimmer. */
   void (*started)(gadget_app *app); /**< Runs once when the parts are started; optional. */
   void (*link_up)(gadget_app *app); /**< Runs when a computer has connected; optional. */
   void (*link_lost)(gadget_app *app); /**< Runs when the connection was lost; optional. */

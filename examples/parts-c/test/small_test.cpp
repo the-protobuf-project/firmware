@@ -41,8 +41,8 @@ TEST(Small, AnEventUsesThePartsAndTheOneLeftOutIsSkipped) {
   EXPECT_FALSE(r.app.parts.button.pressed());
   EXPECT_EQ(small.presses, 1u);
   EXPECT_EQ(r.State().status, Rpc::Ok);
-  EXPECT_EQ(r.host.answer.sensor_mv, 700u);
-  EXPECT_EQ(r.host.answer.dim_permille, 700u);
+  EXPECT_EQ(r.host.answer.sensor_mv, 700);
+  EXPECT_EQ(r.host.answer.dim_permille, 700);
 }
 
 TEST(Small, TooMuchForTheDimmerIsRefusedAndNothingMoves) {
@@ -56,7 +56,7 @@ TEST(Small, TooMuchForTheDimmerIsRefusedAndNothingMoves) {
 TEST(Small, AMethodLeftOutIsNotImplemented) {
   Open r;
   ASSERT_TRUE(r.Go(0));
-  ASSERT_TRUE(r.host.set_dim(5, r.now).ok());
+  ASSERT_TRUE(r.host.adjust_dimmer(5, r.now).ok());
   ASSERT_TRUE(r.RunAnswer());
   EXPECT_EQ(r.host.answer.status, Rpc::Unimplemented);
   EXPECT_EQ(sim::pwm_permille(kDimmerPin), 0u);

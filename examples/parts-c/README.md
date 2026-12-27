@@ -5,8 +5,8 @@ difference: `language: c`. The owner writes [`app/app.c`](app/app.c): one functi
 
 ```c
 const gadget_handlers gadget_app_handlers = {
-    .get_gadget = get_gadget,
-    .set_dim = set_dim,
+    .get_gadget_state = get_gadget_state,
+    .adjust_dimmer = adjust_dimmer,
     .started = started,
     .button_pressed = button_pressed,
     .button_released = button_released,

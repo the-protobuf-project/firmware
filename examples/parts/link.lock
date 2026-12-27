@@ -8,6 +8,7 @@ entries:
     output: gadget.v1.GadgetState
     hash: 4bc70792
     digest: 6eb46bab
+    removed: true
   - id: 33
     kind: call
     name: gadget.v1.Gadget.SetDim
@@ -15,6 +16,7 @@ entries:
     output: gadget.v1.GadgetState
     hash: ce749eed
     digest: ebac334f
+    removed: true
   - id: 34
     kind: call
     name: tpp.firmware.v1.Device.ExecuteCommand
@@ -29,3 +31,17 @@ entries:
     output: tpp.firmware.v1.PublishEventResponse
     hash: 28baa0a1
     digest: 55683b62
+  - id: 36
+    kind: call
+    name: gadget.v1.Gadget.AdjustDimmer
+    input: gadget.v1.AdjustDimmerRequest
+    output: gadget.v1.GadgetState
+    hash: fea80ef3
+    digest: 8910ed9a
+  - id: 37
+    kind: call
+    name: gadget.v1.Gadget.GetGadgetState
+    input: gadget.v1.GetGadgetStateRequest
+    output: gadget.v1.GadgetState
+    hash: d86c1453
+    digest: 7f965c5e

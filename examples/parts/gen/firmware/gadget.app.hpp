@@ -21,7 +21,7 @@ namespace gadget::v1 {
 
 /// The sizes of the link of the device, from the numbers Link generated for the service Gadget. The link is a serial line: a byte stream.
 inline constexpr tpp::link::Limits kLimits{.max_packet = 244, .mtu = 244, .channels = gadget_table::kChannelsNeeded, .max_message = link::Gadget::kMaxMessage,
-                                           .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = link::Gadget::kHandlersNeeded, .stream = true,
+                                           .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = link::Gadget::kHandlersNeeded + gadget_table::kRetired.size(), .stream = true,
                                            .stream_window = 0, .parked = 2};
 static_assert(link::Gadget::Fits(kLimits), "the limits must fit the service");
 
@@ -60,21 +60,21 @@ class GadgetApp : public tpp::fw::AppBase<App> {
     const link::Gadget service = link::Gadget::Use(conn, link::Gadget::Codecs{});
     tpp::link::Status st = service.status();
     App* app = static_cast<App*>(this);
-    if constexpr (requires(App& a, const GetGadgetRequest& q, GadgetState& l) { a.GetGadget(q, l); }) {
-      if (st) st = service.GetGadget().Serve([app](const GetGadgetRequest& q, tpp::link::Reply<GadgetState> reply) -> tpp::link::Status {
+    if constexpr (requires(App& a, const GetGadgetStateRequest& q, GadgetState& l) { a.GetGadgetState(q, l); }) {
+      if (st) st = service.GetGadgetState().Serve([app](const GetGadgetStateRequest& q, tpp::link::Reply<GadgetState> reply) -> tpp::link::Status {
         GadgetState out = gadget_v1_GadgetState_init_zero;
         return app->answer(reply, out, [&](GadgetState& l) {
-          std::memcpy(l.name, "state", 6);  // the name of the singleton, filled in for the owner
-          return IsGadgetState(q.name) ? app->GetGadget(q, l) : tpp::link::Rpc::InvalidArgument;
+          std::memcpy(l.name, "gadgetState", 12);  // the name of the singleton, filled in for the owner
+          return IsGadgetState(q.name) ? app->GetGadgetState(q, l) : tpp::link::Rpc::InvalidArgument;
         });
       });
     }
-    if constexpr (requires(App& a, const SetDimRequest& q, GadgetState& l) { a.SetDim(q, l); }) {
-      if (st) st = service.SetDim().Serve([app](const SetDimRequest& q, tpp::link::Reply<GadgetState> reply) -> tpp::link::Status {
+    if constexpr (requires(App& a, const AdjustDimmerRequest& q, GadgetState& l) { a.AdjustDimmer(q, l); }) {
+      if (st) st = service.AdjustDimmer().Serve([app](const AdjustDimmerRequest& q, tpp::link::Reply<GadgetState> reply) -> tpp::link::Status {
         GadgetState out = gadget_v1_GadgetState_init_zero;
         return app->answer(reply, out, [&](GadgetState& l) {
-          std::memcpy(l.name, "state", 6);  // the name of the singleton, filled in for the owner
-          return IsGadgetState(q.name) ? app->SetDim(q, l) : tpp::link::Rpc::InvalidArgument;
+          std::memcpy(l.name, "gadgetState", 12);  // the name of the singleton, filled in for the owner
+          return IsGadgetState(q.name) ? app->AdjustDimmer(q, l) : tpp::link::Rpc::InvalidArgument;
         });
       });
     }
@@ -87,8 +87,8 @@ class GadgetApp : public tpp::fw::AppBase<App> {
   }
 
  private:
-  /// True when name is the one name of the singleton: "state".
-  static bool IsGadgetState(const char* name) { return std::strcmp(name, "state") == 0; }
+  /// True when name is the one name of the singleton: "gadgetState".
+  static bool IsGadgetState(const char* name) { return std::strcmp(name, "gadgetState") == 0; }
 };
 
 }  // namespace gadget::v1

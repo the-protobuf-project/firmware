@@ -8,18 +8,18 @@
 #include "gadget.table.hpp"
 #include "gadget/v1/gadget.pb.h"
 namespace gadget::v1::link {
-inline constexpr std::size_t kGetGadgetRequestMaxSize = 10;  ///< The largest GetGadgetRequest, in bytes.
-inline constexpr std::size_t kGadgetStateMaxSize = 34;  ///< The largest GadgetState, in bytes.
-inline constexpr std::size_t kSetDimRequestMaxSize = 13;  ///< The largest SetDimRequest, in bytes.
+inline constexpr std::size_t kGetGadgetStateRequestMaxSize = 18;  ///< The largest GetGadgetStateRequest, in bytes.
+inline constexpr std::size_t kGadgetStateMaxSize = 54;  ///< The largest GadgetState, in bytes.
+inline constexpr std::size_t kAdjustDimmerRequestMaxSize = 21;  ///< The largest AdjustDimmerRequest, in bytes.
 
-/// Call GetGadget: host to device, channel 2, acknowledged.
+/// Call GetGadgetState: host to device, channel 2, acknowledged.
 /// Reads the state of the gadget.
-inline constexpr tpp::link::Method<::gadget::v1::GetGadgetRequest, ::gadget::v1::GadgetState> kGetGadget{.id = 32, .channel = 2};
-inline constexpr std::chrono::milliseconds kGetGadgetDeadline{5000};  ///< The default deadline of GetGadget.
-/// Call SetDim: host to device, channel 2, acknowledged.
-/// Sets the dimmer, from 0 to 1000 per mille, and returns the new state.
-inline constexpr tpp::link::Method<::gadget::v1::SetDimRequest, ::gadget::v1::GadgetState> kSetDim{.id = 33, .channel = 2};
-inline constexpr std::chrono::milliseconds kSetDimDeadline{5000};  ///< The default deadline of SetDim.
+inline constexpr tpp::link::Method<::gadget::v1::GetGadgetStateRequest, ::gadget::v1::GadgetState> kGetGadgetState{.id = 37, .channel = 2};
+inline constexpr std::chrono::milliseconds kGetGadgetStateDeadline{5000};  ///< The default deadline of GetGadgetState.
+/// Call AdjustDimmer: host to device, channel 2, acknowledged.
+/// Adjusts the dimmer, from 0 to 1000 per mille, and returns the new state.
+inline constexpr tpp::link::Method<::gadget::v1::AdjustDimmerRequest, ::gadget::v1::GadgetState> kAdjustDimmer{.id = 36, .channel = 2};
+inline constexpr std::chrono::milliseconds kAdjustDimmerDeadline{5000};  ///< The default deadline of AdjustDimmer.
 
 /// The payload codecs of Gadget: a witness, no data (13.1).
 struct GadgetCodecs {
@@ -32,17 +32,17 @@ class Gadget {
  public:
   using Codecs = GadgetCodecs;  ///< The payload codecs: the encoders are CodecFor<T>, chosen at compile time.
   /// The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.
-  static constexpr std::uint32_t kMaxMessage = 34;
+  static constexpr std::uint32_t kMaxMessage = 54;
   /// The largest encoded reply of the methods this role serves with one reply (unary and request stream), in bytes; 0 when it serves none.
   /// An application may size Limits::scratch by it: a reply is encoded into that buffer before the core takes it, or the layer keeps it.
-  static constexpr std::uint32_t kMaxReplySize = 34;
+  static constexpr std::uint32_t kMaxReplySize = 54;
   /// The stream window that this service needs: no method streams.
   static constexpr std::uint32_t kStreamWindowNeeded = 0;
   /// Handler table entries this service takes on the link: role=device, 2 serve. The retired ids are counted once, in the table unit.
   static constexpr std::uint32_t kHandlersNeeded = 2;
   /// True when limits are enough for this service: channels, max_message and stream_window (the handlers: kHandlersNeeded of the table unit).
   static constexpr bool Fits(const tpp::link::Limits& limits) {
-    return limits.channels > kGetGadget.channel && limits.channels > kSetDim.channel && limits.max_message >= kMaxMessage &&
+    return limits.channels > kGetGadgetState.channel && limits.channels > kAdjustDimmer.channel && limits.max_message >= kMaxMessage &&
            limits.stream_window >= kStreamWindowNeeded;
   }
   /// Borrows link (a Link<Limits>, or *connection). Refuses a link of another table, and takes the handler entries of the service and the retired ids: see status().
@@ -56,18 +56,18 @@ class Gadget {
   }
   /// Ok, or why Use failed (the table of the link, the handler table, a second Use); every member then answers it.
   tpp::link::Status status() const { return bound_.status; }
-  /// The call GetGadget: Serve (device side).
+  /// The call GetGadgetState: Serve (device side).
   /// Reads the state of the gadget.
-  tpp::link::UnaryCallee<::gadget::v1::GetGadgetRequest, ::gadget::v1::GadgetState> GetGadget() const { return {bound_, kGetGadget}; }
-  /// The call SetDim: Serve (device side).
-  /// Sets the dimmer, from 0 to 1000 per mille, and returns the new state.
-  tpp::link::UnaryCallee<::gadget::v1::SetDimRequest, ::gadget::v1::GadgetState> SetDim() const { return {bound_, kSetDim}; }
+  tpp::link::UnaryCallee<::gadget::v1::GetGadgetStateRequest, ::gadget::v1::GadgetState> GetGadgetState() const { return {bound_, kGetGadgetState}; }
+  /// The call AdjustDimmer: Serve (device side).
+  /// Adjusts the dimmer, from 0 to 1000 per mille, and returns the new state.
+  tpp::link::UnaryCallee<::gadget::v1::AdjustDimmerRequest, ::gadget::v1::GadgetState> AdjustDimmer() const { return {bound_, kAdjustDimmer}; }
 
  private:
   /// The service of a binding.
   explicit Gadget(tpp::link::Binding bound) : bound_(bound) {}
   /// The ids that Use takes handler entries for: the methods it serves.
-  static constexpr std::array<std::uint32_t, 2> kHandled{kGetGadget.id, kSetDim.id};
+  static constexpr std::array<std::uint32_t, 2> kHandled{kAdjustDimmer.id, kGetGadgetState.id};
   tpp::link::Binding bound_;  ///< The link and the result of Use.
 };
 }  // namespace gadget::v1::link

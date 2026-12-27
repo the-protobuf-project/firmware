@@ -5,7 +5,9 @@
       "6eb46bab",
       "ebac334f",
       "9d935c11",
-      "55683b62"
+      "55683b62",
+      "8910ed9a",
+      "7f965c5e"
   ],
   "entries": [
     {
@@ -16,7 +18,7 @@
       "kind": "call",
       "name": "gadget.v1.Gadget.GetGadget",
       "output": "gadget.v1.GadgetState",
-      "removed": false
+      "removed": true
     },
     {
       "digest": "ebac334f",
@@ -26,7 +28,7 @@
       "kind": "call",
       "name": "gadget.v1.Gadget.SetDim",
       "output": "gadget.v1.GadgetState",
-      "removed": false
+      "removed": true
     },
     {
       "digest": "9d935c11",
@@ -47,11 +49,31 @@
       "name": "tpp.firmware.v1.Device.PublishEvent",
       "output": "tpp.firmware.v1.PublishEventResponse",
       "removed": false
+    },
+    {
+      "digest": "8910ed9a",
+      "hash": "fea80ef3",
+      "id": 36,
+      "input": "gadget.v1.AdjustDimmerRequest",
+      "kind": "call",
+      "name": "gadget.v1.Gadget.AdjustDimmer",
+      "output": "gadget.v1.GadgetState",
+      "removed": false
+    },
+    {
+      "digest": "7f965c5e",
+      "hash": "d86c1453",
+      "id": 37,
+      "input": "gadget.v1.GetGadgetStateRequest",
+      "kind": "call",
+      "name": "gadget.v1.Gadget.GetGadgetState",
+      "output": "gadget.v1.GadgetState",
+      "removed": false
     }
   ],
   "facts": "none",
   "max_message": 244,
-  "schema_digest": {"hex": "2e73b18a", "u32": 2326885166},
+  "schema_digest": {"hex": "dd2f2534", "u32": 874852317},
   "services": [
     {
       "c_prefix": "gadget_link",
@@ -67,15 +89,15 @@
           "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
           "direction": "host_to_device",
           "doc": "Reads the state of the gadget.",
-          "full_name": "gadget.v1.Gadget.GetGadget",
-          "id": 32,
+          "full_name": "gadget.v1.Gadget.GetGadgetState",
+          "id": 37,
           "idempotent": false,
-          "input": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GetGadgetRequest", "max_size": 10},
+          "input": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GetGadgetStateRequest", "max_size": 18},
           "kind": "call",
           "method_class": "get",
-          "name": "get_gadget",
-          "output": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GadgetState", "max_size": 34},
-          "position": 1,
+          "name": "get_gadget_state",
+          "output": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GadgetState", "max_size": 54},
+          "position": 6,
           "read_only": false,
           "resource": null
         },
@@ -85,16 +107,16 @@
           "delivery": "acknowledged",
           "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
           "direction": "host_to_device",
-          "doc": "Sets the dimmer, from 0 to 1000 per mille, and returns the new state.",
-          "full_name": "gadget.v1.Gadget.SetDim",
-          "id": 33,
+          "doc": "Adjusts the dimmer, from 0 to 1000 per mille, and returns the new state.",
+          "full_name": "gadget.v1.Gadget.AdjustDimmer",
+          "id": 36,
           "idempotent": true,
-          "input": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.SetDimRequest", "max_size": 13},
+          "input": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.AdjustDimmerRequest", "max_size": 21},
           "kind": "call",
           "method_class": "custom",
-          "name": "set_dim",
-          "output": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GadgetState", "max_size": 34},
-          "position": 2,
+          "name": "adjust_dimmer",
+          "output": {"file": "gadget/v1/gadget.proto", "fixed": false, "full_name": "gadget.v1.GadgetState", "max_size": 54},
+          "position": 5,
           "read_only": false,
           "resource": null
         }
