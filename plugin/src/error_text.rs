@@ -68,6 +68,17 @@ impl fmt::Display for Error {
                 "{at}: build.board `{board}` has no folder in the runtime checkout. Looked for: {}. Check the spelling of the board.",
                 looked.join(", ")
             ),
+            Error::Limit {
+                at,
+                path,
+                what,
+                limit,
+                n,
+                why,
+            } => write!(
+                f,
+                "{at}: {path} is {what} number {n}, and a device holds {limit} at most ({why})."
+            ),
             Error::DevInRelease { at, path, value } => write!(
                 f,
                 "{at}: {path} is `{value}`, which a release build refuses. Set it back to its safe value, or build without --release."

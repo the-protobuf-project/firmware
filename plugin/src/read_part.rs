@@ -3,12 +3,16 @@
 use crate::error::Error;
 use crate::keys;
 use crate::model::{At, Level, Part, Pin, Role};
+use crate::names::{self, Kind};
 use crate::read_cx::{Cx, find};
 use crate::yaml::Entry;
 
 /// Reads one part of the wiring: block.
 pub(crate) fn part(cx: &Cx, e: &Entry) -> Result<Part, Error> {
     let path = format!("wiring.{}", e.key);
+    if let Some(err) = names::check(Kind::Part, &cx.loc(e.pos), &path, &e.key) {
+        return Err(err);
+    }
     let map = cx.map(&e.node, &path)?;
     keys::check(cx.file, &path, map, keys::PART)?;
     let ty = cx.required(

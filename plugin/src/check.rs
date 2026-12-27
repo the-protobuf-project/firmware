@@ -146,6 +146,7 @@ pub fn check(w: &Wiring, rules: &Rules) -> Vec<Error> {
     if let Some(root) = &rules.runtime {
         crate::check_pins::check(w, root, &mut out);
     }
+    crate::limits::check(w, &mut out);
     let mut used = BTreeMap::new();
     for p in &w.parts {
         part(p, &mut used, &mut out);

@@ -23,7 +23,10 @@ pub fn type_name(project: &str) -> String {
 
 /// Writes one array of the header, a line for each part.
 fn array(out: &mut String, name: &str, parts: &[(&str, Vec<u8>)]) {
-    let _ = writeln!(out, "static const uint8_t {name}[] = {{");
+    let _ = writeln!(
+        out,
+        "static const uint8_t TPP_FW_FIND_UNUSED_ {name}[] = {{"
+    );
     for (label, bytes) in parts {
         let _ = writeln!(out, "    {},  // {label}", hex(bytes));
     }
@@ -34,6 +37,7 @@ fn array(out: &mut String, name: &str, parts: &[(&str, Vec<u8>)]) {
 pub fn header(p: &Plan, head: &str) -> String {
     let guard = format!("{}_FIND_H_", p.project.to_uppercase());
     let mut o = format!("{head}\n\n#ifndef {guard}\n#define {guard}\n\n#include <stdint.h>\n\n");
+    o.push_str("/// Keeps a compiler from warning that a table is unused in a file that includes this header but sends only the other one.\n#if defined(__GNUC__) || defined(__clang__)\n#define TPP_FW_FIND_UNUSED_ __attribute__((unused))\n#else\n#define TPP_FW_FIND_UNUSED_\n#endif\n");
     o.push_str("/// The most bytes an advertisement or a scan response may hold.\n#define TPP_FW_FIND_MAX_BYTES ");
     let _ = writeln!(o, "{MAX_BYTES}");
     let _ = write!(

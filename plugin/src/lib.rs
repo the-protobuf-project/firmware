@@ -21,6 +21,8 @@ pub mod emit_device;
 #[cfg(test)]
 mod emit_device_tests;
 pub mod emit_entry;
+#[cfg(test)]
+mod emit_entry_tests;
 pub mod emit_model;
 pub mod emit_parts;
 pub mod emit_run;
@@ -40,9 +42,19 @@ pub mod generate;
 #[cfg(test)]
 mod generate_tests;
 pub mod keys;
+mod limits;
+#[cfg(test)]
+mod limits_tests;
+mod lock_check;
+#[cfg(test)]
+mod lock_check_tests;
 pub mod model;
 #[cfg(test)]
 mod model_tests;
+pub mod names;
+#[cfg(test)]
+mod names_tests;
+mod names_words;
 #[cfg(test)]
 mod parts_limit_tests;
 #[cfg(test)]

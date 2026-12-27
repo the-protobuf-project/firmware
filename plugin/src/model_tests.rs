@@ -89,7 +89,9 @@ fn refuses_a_bad_value() {
         fails("transports: [serial]", "transports: serial")
             .contains("must be a list such as [serial]")
     );
-    assert!(fails("name: blink", "name: Blink").contains("name must be lower-case letters"));
+    assert!(
+        fails("name: blink", "name: Blink").contains("name must be a name of lower-case letters")
+    );
     assert!(
         fails(
             "  led:\n    part: output\n    pin: 2\n    safe: off\n",

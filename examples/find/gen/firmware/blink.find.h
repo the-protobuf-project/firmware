@@ -11,6 +11,12 @@
 
 #include <stdint.h>
 
+/// Keeps a compiler from warning that a table is unused in a file that includes this header but sends only the other one.
+#if defined(__GNUC__) || defined(__clang__)
+#define TPP_FW_FIND_UNUSED_ __attribute__((unused))
+#else
+#define TPP_FW_FIND_UNUSED_
+#endif
 /// The most bytes an advertisement or a scan response may hold.
 #define TPP_FW_FIND_MAX_BYTES 31
 /// The service id that the phone apps search for.
@@ -19,12 +25,12 @@
 #define TPP_FW_FIND_NAME "Blink"
 
 /// The advertisement, to give to the Bluetooth stack as it is.
-static const uint8_t tpp_fw_find_adv[] = {
+static const uint8_t TPP_FW_FIND_UNUSED_ tpp_fw_find_adv[] = {
     0x02, 0x01, 0x06,  // flags: general discoverable, no classic
     0x11, 0x07, 0x59, 0xED, 0x8D, 0x77, 0x35, 0xE6, 0x47, 0x91, 0xB3, 0x4A, 0x2A, 0xD5, 0x12, 0x21, 0x11, 0xE4,  // complete list of one 128-bit service id
 };
 /// The scan response, to give to the Bluetooth stack as it is.
-static const uint8_t tpp_fw_find_scan_rsp[] = {
+static const uint8_t TPP_FW_FIND_UNUSED_ tpp_fw_find_scan_rsp[] = {
     0x06, 0x09, 0x42, 0x6C, 0x69, 0x6E, 0x6B,  // complete local name
 };
 

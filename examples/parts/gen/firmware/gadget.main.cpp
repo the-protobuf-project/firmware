@@ -25,12 +25,13 @@ int main(int argc, char** argv) {
   static gadget::v1::Store store;  // the memory of the link
   static tpp::fw::Runner runner;
   static App app;
-  if (!app.wire(runner)) {
-    std::fputs("gadget_device: cannot wire\n", stderr);
+  const auto wired = app.wire(runner);
+  // boot() runs even when wire() failed: every part that was added goes to its safe state first. A faulty part does not stop the device: it must stay reachable to say so.
+  if (!runner.boot(tpp_os_now_ms()).ok()) std::fputs("gadget_device: a part is faulty at boot; going on\n", stderr);
+  if (!wired) {
+    std::fputs("gadget_device: cannot wire; the outputs stay safe\n", stderr);
     return 1;
   }
-  // A faulty part does not stop the device: it must stay reachable to say so.
-  if (!runner.boot(tpp_os_now_ms()).ok()) std::fputs("gadget_device: a part is faulty at boot; going on\n", stderr);
   auto conn = tpp::link::serial::Connect(store, argv[1], gadget::v1::LinkConfig());
   if (!conn) {
     std::fputs("gadget_device: cannot open the serial line; the outputs stay safe\n", stderr);
