@@ -67,7 +67,7 @@ fn lists_the_keys_when_none_is_near() {
 fn asks_for_a_missing_key() {
     assert_eq!(
         fails("    part: output\n", ""),
-        "f.yaml:9: wiring.led.part is not set. Write the part type: led, output, button, input or distance."
+        "f.yaml:9: wiring.led.part is not set. Write the part type: led, output, dimmer, button, input, analog or distance."
     );
     assert!(fails("name: blink\n", "").starts_with("f.yaml:1: name is not set."));
 }

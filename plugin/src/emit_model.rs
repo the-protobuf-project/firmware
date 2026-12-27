@@ -24,6 +24,10 @@ pub struct PartDecl {
     pub name: String,
     /// The index of its row in kWiring.
     pub row: usize,
+    /// What follows the wiring row in the constructor, such as `, tpp::fw::Button::Pull::Up, 30`; empty for most parts.
+    pub args: String,
+    /// True for a button: bind() watches it and calls the application's NAME_pressed() and NAME_released().
+    pub button: bool,
 }
 
 /// The project, as the generated files see it.
@@ -120,16 +124,22 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         .enumerate()
         .filter_map(|(row, p)| {
             let ws = p.kind.as_ref().is_some_and(|k| k.value == "ws2812");
-            let ty = match p.role {
-                Role::Output if ws => "tpp::fw::RgbLed",
-                Role::Output => "tpp::fw::Led",
-                Role::Input => "tpp::fw::Button",
+            let (ty, args) = match p.role {
+                Role::Output if ws => ("tpp::fw::RgbLed", String::new()),
+                Role::Output if p.part_type == "dimmer" => {
+                    ("tpp::fw::Dimmer", crate::emit_parts::dimmer_args(p))
+                }
+                Role::Output => ("tpp::fw::Led", String::new()),
+                Role::Input => ("tpp::fw::Button", crate::emit_parts::button_args(p)),
+                Role::Sensor if p.part_type == "analog" => ("tpp::fw::AnalogSensor", String::new()),
                 Role::Sensor => return None,
             };
             Some(PartDecl {
                 ty,
                 name: ident(&p.name),
                 row,
+                args,
+                button: p.role == Role::Input,
             })
         })
         .collect();

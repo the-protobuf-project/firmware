@@ -7,11 +7,13 @@
 //! and buf the plugin runs kiln to get them, so kiln must be installed.
 
 pub mod check;
+mod check_pins;
 #[cfg(test)]
 mod check_tests;
 pub mod emit;
 pub mod emit_entry;
 pub mod emit_model;
+pub mod emit_parts;
 pub mod emit_run;
 #[cfg(test)]
 mod emit_tests;
@@ -24,6 +26,8 @@ pub mod keys;
 pub mod model;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod parts_tests;
 pub mod read;
 mod read_cx;
 mod read_part;

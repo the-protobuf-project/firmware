@@ -83,8 +83,8 @@ pub fn app(p: &Proj, head: &str) -> String {
     for x in &p.parts {
         let _ = writeln!(
             o,
-            "  {} {}{{::{name}::kWiring[{}]}};  ///< The part \"{}\".",
-            x.ty, x.name, x.row, x.name
+            "  {} {}{{::{name}::kWiring[{}]{}}};  ///< The part \"{}\".",
+            x.ty, x.name, x.row, x.args, x.name
         );
     }
     let _ = write!(
@@ -101,6 +101,7 @@ pub fn app(p: &Proj, head: &str) -> String {
     for m in &p.methods {
         o.push_str(&serve(p, m));
     }
+    o.push_str(&crate::emit_parts::watches(p));
     o.push_str("    return st ? this->bind_runner(conn, runner) : st;\n  }\n");
     let singles: Vec<_> = p
         .singletons
