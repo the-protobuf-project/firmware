@@ -53,6 +53,7 @@ TEST(SettingLife, ThePowerGoesAtAnyStepOfASave) {
 TEST(SettingLife, AFullStoreIsAnAnswer) {
   auto k = OpenKept();
   std::byte one{1};
+  sim::store_keep_room(false);  // an older firmware filled it
   for (std::uint32_t key = tpp::fw::kFirstAppKey; k->device.store.save(key, {&one, 1}).ok(); ++key) {
   }
   EXPECT_EQ(k->write(kInterval, Signed(5)), google_rpc_Code_RESOURCE_EXHAUSTED);

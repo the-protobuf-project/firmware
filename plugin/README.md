@@ -76,6 +76,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 - The claim, off by default: the line `claim: BUTTON` at the top of
   `firmware.yaml` names a wired button. A new device then waits, outputs safe,
   until a host sends the command `claim`; holding the button gives the claim up. That is a factory reset: the settings and their secrets are erased first.
+  The store keeps room for the claim and the settings: an application's own keys are refused before it is used (on NVS that is likely, not guaranteed).
   Without the line the output is unchanged. **The claim is a flag and no
   protection: it has no secret.**
 

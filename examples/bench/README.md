@@ -40,4 +40,4 @@ For the board, `fw build --project .` makes the ESP-IDF image; the pin of the LE
 
 `test/` has a real host on the other end of the wire: every command (`read_test`, `pin_test`, `analog_test`, `batch_test`, and `settings_test` with a table of settings that the test adds), what is refused (`refuse_test`: pins, the radio rule, unknown and broken
 commands), the events (`event_test`, and `drop_test` for a full queue), a lost link, a restart, a crash that leaves a pin driven and Safe (`life_test`), the claim (`claim_test`,
-`claim_safe_test`), settings with a power loss while saving and a full or damaged store (`settings_life_test`), how often they may be written and what the application refuses (`settings_limit_test`), and the largest request (`size_test`).
+`claim_safe_test`), settings with a power loss while saving and a full or damaged store (`settings_life_test`), how often they may be written and what the application refuses (`settings_limit_test`), an owner record that is read late or that a newer firmware wrote (`owner_state_test`), and the largest request (`size_test`).

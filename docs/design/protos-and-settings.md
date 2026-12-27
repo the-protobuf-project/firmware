@@ -488,7 +488,7 @@ NVS keys and namespaces have at most 15 characters, and a power cut at any point
 
 - **b1. Nothing checks `Settings`.** Not kiln (7.4), not Link. The generator of part 14 (the plugin, in the first build) must check: the message is flat; the four types; a range for each number; a default for each field (8.2); a range that includes 0 means `optional`; the largest encoding is at most 234 bytes; no key in a `bytes` setting.
 - **b8. The fault flag of a damaged calibration.** The proto has no dedicated flag. Proposal: `health.faulty_parts` and a `fault` event of kind `STORE`.
-- **b10. The keys of the store.** Settings take one. The crash count, the last crash, the start count and the owner flag take more. The Pico has 8. A list of keys is not made.
+- **b10. The keys of the store.** (Built: the settings, the owner flag and the hold time take keys 1 to 3, and the store keeps room for them.) Settings take one. The crash count, the last crash, the start count and the owner flag take more. The Pico has 8. A list of keys is not made.
 - **b11 (Zephyr part).** Everything of Zephyr: its settings or NVS subsystem, a devicetree partition (8.6).
 - **b12. Where the owner flag, bonding keys and Wi-Fi password go** (8.6). They are state, not one of the three kinds.
 - **The owner's decision on the interval over Bluetooth** (8.4): a sealed sensor changes its interval only by cable, with `dev_open_radio`, or when Link has encryption.
