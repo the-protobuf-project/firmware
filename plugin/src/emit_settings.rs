@@ -37,7 +37,41 @@ pub fn settings_hpp(name: &str, rows: &[Row], head: &str) -> String {
             literal(r.default)
         );
     }
-    let _ = write!(o, "}};\n\n}}  // namespace {name}\n\n#endif  // {g}\n");
+    o.push_str("};\n\n");
+    o.push_str(&next(rows));
+    let _ = write!(o, "\n}}  // namespace {name}\n\n#endif  // {g}\n");
+    o
+}
+
+/// The struct that settings_allowed(next) of the App gets, and the function that fills it.
+fn next(rows: &[Row]) -> String {
+    let mut o = String::from(
+        "/// All settings by name, as they would be after a change: what settings_allowed(next) of the App is asked about.\nstruct Settings {\n",
+    );
+    let mut fill = String::new();
+    for r in rows {
+        let n = &r.name;
+        let (kind, value) = match r.kind {
+            Kind::Flag => ("bool", format!("next.number(setting::{n}) != 0")),
+            Kind::Unsigned => ("std::int64_t", format!("next.number(setting::{n})")),
+            Kind::Signed => (
+                "std::int32_t",
+                format!("static_cast<std::int32_t>(next.number(setting::{n}))"),
+            ),
+            Kind::Bytes => ("tpp::fw::SettingValue", format!("next.value(setting::{n})")),
+        };
+        let how = if r.kind == Kind::Bytes {
+            ": bytes, and size for how many"
+        } else {
+            ""
+        };
+        let _ = writeln!(o, "  {kind} {n}{{}};  ///< {}{how}.", meaning(r));
+        let _ = writeln!(fill, "  all.{n} = {value};");
+    }
+    let _ = write!(
+        o,
+        "}};\n/// Fills the struct from the library's view of the same settings.\ninline Settings SettingsOf(const tpp::fw::NextSettings& next) {{\n  Settings all;\n{fill}  return all;\n}}\n"
+    );
     o
 }
 
@@ -90,7 +124,7 @@ pub fn add(mut text: String, p: &Proj, rows: &[Row], claim: bool) -> Result<Stri
         t,
         device,
         &format!(
-            "{device}  tpp::fw::Settings settings{{store{table}}};  ///< The settings that a host can read and write, kept in the store. The App may have settings_changed().\n"
+            "{device}  tpp::fw::Settings settings{{store{table}}};  ///< The settings that a host can read and write, kept in the store. The App may have settings_changed() and settings_allowed(next).\n"
         ),
     )?;
     let wired = "    return st;\n  }\n";
@@ -99,11 +133,19 @@ pub fn add(mut text: String, p: &Proj, rows: &[Row], claim: bool) -> Result<Stri
     } else {
         ""
     };
+    let ask = if rows.is_empty() {
+        String::new()
+    } else {
+        let n = &p.name;
+        format!(
+            "    if constexpr (requires(App& a, const ::{n}::Settings& s) {{ a.settings_allowed(s); }}) {{\n      settings.allow_by([](void* app, const tpp::fw::NextSettings& next) -> bool {{ return static_cast<App*>(app)->settings_allowed(::{n}::SettingsOf(next)); }}, static_cast<App*>(this));\n    }}\n"
+        )
+    };
     swap(
         t,
         wired,
         &format!(
-            "{hold}    settings.on_change(tpp::fw::Hook<std::int32_t>([this](std::int32_t) {{\n      (void)this;  // unused when the App has no settings_changed()\n      if constexpr (requires(App& a) {{ a.settings_changed(); }}) {{ if (this->serving()) static_cast<App*>(this)->settings_changed(); }}\n    }}));\n    device.settings_by(settings);\n{wired}"
+            "{hold}    settings.on_change(tpp::fw::Hook<std::int32_t>([this](std::int32_t) {{\n      (void)this;  // unused when the App has no settings_changed()\n      if constexpr (requires(App& a) {{ a.settings_changed(); }}) {{ if (this->serving()) static_cast<App*>(this)->settings_changed(); }}\n    }}));\n{ask}    device.settings_by(settings);\n{wired}"
         ),
     )?;
     Ok(text)

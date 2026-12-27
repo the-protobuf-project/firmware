@@ -126,10 +126,7 @@ pub fn rows(w: &Wiring, file: &irv1::File) -> Result<Vec<Row>, String> {
     if !w.device_service {
         return Ok(Vec::new());
     }
-    let message = file
-        .messages
-        .iter()
-        .find(|m| short(&m.node.name) == "Settings");
+    let message = crate::settings_service::message(file);
     let fields = message.map_or(&[][..], |m| &m.fields);
     if let Some(s) = w
         .settings

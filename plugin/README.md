@@ -88,7 +88,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   `settings:` of `firmware.yaml` (every field needs one but `bytes`, which start empty), and `INPUT_ONLY` makes a setting a secret. The application base gets the
   member `settings` and calls `settings_changed()` of the owner's class, if it has one, after a change. A field of another type, a rule the
   device cannot check, a missing or wrong default, and more than 63 settings or 234 bytes are errors. With `claim:` the hold time of the button is a
-  setting too, also in a project with no `Settings`. A `settings:` block without `device_service: true` is read and not used.
+  setting too, also in a project with no `Settings`. 
+  If the owner's class has `bool settings_allowed(const NAME::Settings& next) const`, it is asked before a write or a reset is kept, and a "no" refuses the
+  change; `NAME::Settings` is a generated struct with every setting by name. This is for C++ only: `language: c` has no such function.
+  A `settings:` block without `device_service: true` is refused with its line. A message `Settings` in the proto without the service is no error, because
+  the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
 
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
 strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the

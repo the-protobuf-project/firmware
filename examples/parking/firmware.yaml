@@ -4,6 +4,7 @@
 firmware: v1                  # no fw: line yet: fw writes it (docs/design/folders-build-flash.md, D)
 name: parking
 proto: proto/parking/v1/parking.proto
+device_service: true          # the standard service: a host reads and writes the settings with it
 build:
   board: esp32s3              # the name of Link's board folder. The exact board (module or dev board) is NOT KNOWN
   framework: esp-idf

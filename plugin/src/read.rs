@@ -116,6 +116,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         .collect::<Result<_, _>>()?;
     crate::names::same_identifier(&parts)?;
     let claim = crate::claim::read(&cx, map, &parts)?;
+    crate::settings_service::check(&cx, map, device_service)?;
     let mut settings = Vec::new();
     for e in find(map, "settings").map_or(Ok(&[][..]), |n| cx.map(n, "settings"))? {
         if let Some(err) = names::check(

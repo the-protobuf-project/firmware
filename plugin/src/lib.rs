@@ -69,6 +69,9 @@ pub mod settings;
 mod settings_range;
 #[cfg(test)]
 mod settings_refuse_tests;
+mod settings_service;
+#[cfg(test)]
+mod settings_service_tests;
 #[cfg(test)]
 mod settings_tests;
 #[cfg(test)]

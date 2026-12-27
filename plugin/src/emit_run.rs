@@ -62,6 +62,9 @@ pub fn render_all(
         if w.device_service && (w.claim.is_some() || !rows.is_empty()) {
             app = crate::emit_settings::add(app, &proj, &rows, w.claim.is_some())?;
         }
+        if !w.device_service && crate::settings_service::message(f).is_some() {
+            app = crate::settings_service::note(app, &w.proto)?;
+        }
         if !rows.is_empty() {
             files.push((
                 format!("{stem}.settings.hpp"),
