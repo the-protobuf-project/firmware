@@ -201,8 +201,8 @@ For anything that moves or heats, the facts about Link today:
 **Decision.**
 
 1. **The watchdog guards handlers, not sleep.** The runner arms it for a pass (the handlers that are due) and disarms it before the wait. A wait longer than a watchdog can count is then no problem.
-2. **A crash record:** a small fixed struct in the retained block. It is copied to the store at the next Boot.
-3. **Fault counters** are kept in the retained block, and copied to the store when a crash is saved.
+2. **A crash record:** a small fixed struct, one of the pieces of the retained block (at most 512 bytes in all; the pieces are in [power.md](power.md), decision 4). It is copied to the store at the next Boot.
+3. **Fault counters** are the other piece of it, kept in the retained block, and copied to the store when a crash is saved.
 4. **After a restart the device reports once**, on the first open link: reset reason, crash count and the record.
 5. **A bounded log ring in RAM**, read by a command.
 6. **Health is one byte in the beacon,** so a device that cannot be reached by cable or by Link still shows a fault.
@@ -230,7 +230,7 @@ Each handler is fed before it runs. A handler that legitimately takes long (a st
 
 ### The crash record
 
-A fixed struct of 32 bytes [estimate], in the retained block (`tpp_hw_retained`, part 2). The runner writes the fields below as it goes. At the next Boot, if the reset reason was a crash, the record is copied to the store (key "last crash") and the retained copy is cleared.
+A fixed struct of 32 bytes [estimate], a piece of the retained block (`tpp_hw_retained`, part 2; 512 bytes at most in all, with the pieces of part 10). The runner writes the fields below as it goes. At the next Boot, if the reset reason was a crash, the record is copied to the store (key "last crash") and the retained copy is cleared.
 
 | field | size | what |
 |---|---|---|
@@ -249,9 +249,9 @@ A fixed struct of 32 bytes [estimate], in the retained block (`tpp_hw_retained`,
 
 **How it is kept current.** Before each handler the runner writes `running_kind` and `running_id` and the check: three stores [estimate: under 20 cycles]. After it returns it writes "none". The crash then leaves the id of what was running. A crash in the middle of those stores spoils the check, and the record is dropped; the reset reason is still known. No flash is touched.
 
-**What else is in the retained block.** Part 10 ([power.md](power.md)) lists what a wake from deep sleep needs: a magic number and checksum, the clock offset, the due times of kept alarms, the small state of the application, a wake counter (at most 64 bytes [estimate]). This part adds the crash record (32), the fault counters (about 32) and `report_pending`: about 130 bytes in all [estimate: 64 + 32 + 32 + 1, rounded]. power.md's list does not name the crash record and the counters yet; reported to the lead. The two parts keep separate checks, so a bad record spoils only itself.
+**What else is in the retained block.** Part 10 ([power.md](power.md), decision 4) lists the pieces of the one block, at most **512 bytes** in all [estimate of the need]: a check value, the clock offset, the alarm table, `kept` (the application's own struct, at most 128 bytes), a copy of the decoded Settings, and two pieces of this part: the crash record (32) and the fault counters (about 32), with `report_pending` (one byte) [estimate]. The sizes of the sketch's block are in power.md: 240 bytes without the clock offset, the crash record and the counters, about 312 with them [measured and estimate: [`design/parking`](../../design/parking/README.md)]. The build check of part 10 (a static_assert in the generated code) fails the build when the pieces of a product do not fit. Inside the block the crash record and the counters keep a check of their own [proposal], so a record cut by a crash spoils only itself.
 
-**Where the retained block lives.** On ESP-IDF the crash record is in `RTC_NOINIT_ATTR` memory (it must survive a panic and a watchdog reset, not only a deep sleep; part 10's list may use `RTC_DATA_ATTR`). The IDF page says only that such values keep their value after a wake from deep sleep [published: IDF memory-types.html]. Threads of the ESP-IDF repository say they also survive software, panic and watchdog resets, and that a power-on clears them, and that a brown-out is uncertain [published: GitHub issues 2973 and 7718 of espressif/esp-idf, read through a search summary, not opened]. On the Pico in `__uninitialized_ram`, which keeps its value across a reset [checked: SDK pico_platform_sections/include/pico/platform/sections.h:167-173]; the Pstate sleep needs `__persistent_data` [checked: low_power.h:51-52]. The magic and the check decide whether to trust it.
+**Where the retained block lives.** On ESP-IDF the crash record is in `RTC_NOINIT_ATTR` memory (it must survive a panic and a watchdog reset, not only a deep sleep; the block is one piece of memory, so the pieces of part 10 are in `RTC_NOINIT_ATTR` memory too). The IDF page says only that such values keep their value after a wake from deep sleep [published: IDF memory-types.html]. Threads of the ESP-IDF repository say they also survive software, panic and watchdog resets, and that a power-on clears them, and that a brown-out is uncertain [published: GitHub issues 2973 and 7718 of espressif/esp-idf, read through a search summary, not opened]. On the Pico in `__uninitialized_ram`, which keeps its value across a reset [checked: SDK pico_platform_sections/include/pico/platform/sections.h:167-173]; the Pstate sleep needs `__persistent_data` [checked: low_power.h:51-52]. The magic and the check decide whether to trust it.
 
 **Open (retention by reset reason).** The official page is silent on each reset reason. If a reason clears the block, the record is "reset reason only", still reported.
 
@@ -293,7 +293,7 @@ A ring of 32 entries of 8 bytes in RAM: 256 bytes [estimate]. It is not retained
 
 Codes: Boot, state change, link open, link lost with reason, pin refused with reason (part 9), hold expired, part fault, store failure, slow handler, post dropped. It is read by one command with a `since` cursor, in pieces that fit one Link message (the size bound is part 7's). Writing an entry is a few stores and never blocks. A full ring overwrites the oldest.
 
-**Later option, not now.** Keep the last 4 entries in the retained block too, so a crash leaves a short tail. It costs 32 retained bytes, and the retained block holds only what part 10 lists and this part's crash record and counters.
+**Later option, not now.** Keep the last 4 entries in the retained block too, so a crash leaves a short tail. It costs 32 retained bytes, and the retained block holds only the pieces that part 10 lists (the crash record and the counters are two of them).
 
 ### Health: one byte in the beacon
 
@@ -334,6 +334,6 @@ The state Safe (part 4) must not be a way to lose the device.
 
 **Why.** It is large. The ESP32-S3 has 512 kB of internal RAM [assumed: from memory of the datasheet, not read]. A dump would go over a link whose messages are at most 1024 bytes by default (`max_message` [checked: lk:docs/generator.md:87, 687]) and from a device that is already faulty. It holds the settings, keys and everything in RAM, and Link has no confidentiality or authentication without its protected session [checked: lk:docs/spec.md:806]: anyone in range could read it. It needs a dump partition and flash writes in a crash. The record answers the usual question ("what was running, how often, since when") in 32 bytes, and the cable is there when a full dump is needed.
 
-**Open (summary of part 11).** The task watchdog in automatic light sleep. The retention of the retained block by reset reason, and whether part 10's list and this part's share one block (above). The RP2350 watchdog in dormant. The beacon's room (LINK-NEEDS entry 4). 
+**Open (summary of part 11).** The task watchdog in automatic light sleep. The retention of the retained block by reset reason (above). Settled: part 10's pieces and this part's are one block of at most 512 bytes. The RP2350 watchdog in dormant. The beacon's room (LINK-NEEDS entry 4). 
 
 **Decided since the first draft** (rulings of 27 December): the hold time stays beside the PING of part 4; the hold-expiry counter is in the list; the last log lines in the retained block are a later option, not now; a strapping pin may be wired as an input only; refusals are PERMISSION_DENIED (7) and OUT_OF_RANGE (11), sent with a cast until Link names them; a release build is `fw build --release` and the pin table is `boards/NAME/pins.yaml` (part 15).

@@ -78,5 +78,5 @@ cmake --build /tmp/fw-blink
 ctest --test-dir /tmp/fw-blink --output-on-failure
 ```
 
-`design/parking` and `design/prefix` build the same way. An editor shows missing includes until
+`design/parking` and `design/prefix` build the same way, and `ctest` runs one test program for each sketch. `parking` reuses `fw/` and `hw/` of `design/blink`, so keep that folder beside it. An editor shows missing includes until
 CMake has been run, because the include paths come from the two checkouts.

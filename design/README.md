@@ -18,7 +18,7 @@ Inside `blink` and `parking`:
 | Folder | What it is | In the real product |
 | --- | --- | --- |
 | `app/` | The application | You write it |
-| `fw/`, `hw/` | A small version of the device library | Shared runtime, in `runtime-cpp` |
+| `fw/`, `hw/` | A small version of the device library. `parking` has its own `fw/` and uses the `hw/` of `blink` | Shared runtime, in `runtime-cpp` |
 | `gen/` | Output of Link's plugin and nanopb | Generated |
 | `would-generate/` | Written by hand here, as firmware's own plugin would write it | Generated |
 | `sim/`, `test/` | The simulated chip and the tests | `sim/` in `runtime-cpp` |

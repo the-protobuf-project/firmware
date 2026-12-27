@@ -158,7 +158,7 @@ Three frameworks first, Zephyr possible later as a fourth: ESP-IDF, Arduino and 
 > (The prompt says nothing about this.)
 
 **Should be.**
-Add to the opening, after the table of layers: **A battery device sleeps, and a battery product runs at least a year.** The receiver is assumed to be a mains-powered gateway over Bluetooth. The 50 ms bounded wait of the runner is for development only; a battery product needs a real wake from Link (LINK-NEEDS entry 1). Deep sleep ends in Boot, an open Link session holds deep sleep, and what must survive is in a small retained block or in the store. Every battery number in the design is an estimate; the one-year question is decided by a measurement on a module.
+Add to the opening, after the table of layers: **A battery device sleeps, and a battery product runs at least a year.** The receiver is assumed to be a mains-powered gateway over Bluetooth. The 50 ms bounded wait of the runner is for development only; a battery product needs a real wake from Link (LINK-NEEDS entry 1). Deep sleep ends in Boot, an open Link session holds deep sleep, and what must survive is in the retained block (at most 512 bytes [estimate of the need]) or in the store. Every battery number in the design is an estimate; the one-year question is decided by a measurement on a module.
 
 **Why.** Part 10 (power.md) and goal 5 of the index. On the ESP32-S3 with ESP-IDF the estimate is 299 days with a beacon on every wake and 445 days on a change and at the heartbeat (the owner chooses; the index shows both). With the prebuilt Arduino libraries it is shorter, because they have no automatic light sleep (part 10), so a battery product on Arduino is not designed.
 
@@ -171,3 +171,13 @@ Add to the opening, after the table of layers: **A battery device sleeps, and a 
 Each README says how to go from a clean machine to a blinking LED, and every command in it has been run. The LED pin of the owner's ESP32-S3 board is not known: the example says `pin: unknown`, `fw check` refuses a build with an unknown pin, and the README tells the owner to set the pin from the board's schematic. No text gives a pin number for it as a fact; the pin 2 of the sketch is the simulated chip's. If the board's LED is an addressable RGB part, it needs a part of its own or an LED on a free pin.
 
 **Why.** Part 5 (shape.md, Blink), the index ("first board") and part 15 C (the check "pin not known"). The prompt names the board only as "ESP32-S3, which I have".
+
+## 17. The application API of a battery product, and the first battery test (Phases, item 2)
+
+**Now.**
+> 2. **First light, on the ESP32-S3 with ESP-IDF.** Boot, device information, commands and pins, over serial, controlled by fwctl from my Mac. The flash command.
+
+**Should be.**
+Add after the last sentence: **The application API of a battery product** has three more parts, shown in the sketch `design/parking`. (1) `kept`: one plain struct `Kept`, at most 128 bytes, the only state of the application that survives a deep sleep; the generated base saves it in the retained block and puts it back before `started()`; it is all zero at power on. `started()` runs at every Boot and arms the same alarms in the same order. (2) `runner().want_link()`: the transport starts only when the application asks, and the application gets `link_up()` when a session opens. (3) **The report that waits:** a report made while no session is open is not sent; the application keeps the reason in `kept` and sends it in `link_up()`, and the report number is taken only when a report is really sent. **The first battery test of Phase 2 is a wake cycle on the simulated chip:** the sketch `design/parking` has it (a chip that destroys the application at every deep sleep and builds it again; 53 tests on a computer, none on a board). The second is the same cycle on the ESP32-S3 board, with the radio, the retained memory and a real wake, not run before the owner agrees to use the board. The owner's file of the sketch is about 100 code lines (see design/parking/README.md). No battery life is claimed from either: a year is decided by a measurement on a module.
+
+**Why.** Part 10 (power.md, "The parking sensor: no standing session"), part 14 (generated.md, 14.3, "The base and a deep sleep") and protos-and-settings.md 8.4 (the settings copy). The sketch's README lists what it does not show: a real chip, a real radio, the store, the back-off, and a report lost in a closing session. The wake from Link (LINK-NEEDS entry 1) and a report known to have arrived (entry 12) are still asked of Link.

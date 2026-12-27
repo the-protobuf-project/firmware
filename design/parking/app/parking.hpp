@@ -24,7 +24,9 @@ struct App : parking::v1::ParkingApp<App> {
   /// The device started, at power on or at a wake: the two alarms are armed, always the same two in the same order (a wake gives them their due times back).
   /// Only at power on are both levels Unknown from now, and the start report is owed. A report that is owed from before the sleep is tried again now.
   void started() {
-    if (!kept.began) kept = Kept{tpp::fw::Decider(runner().now()), tpp::fw::Decider(runner().now()), 0, true, parking::v1::kReasonStart};
+    if (!kept.began) {
+      kept = Kept{tpp::fw::Decider(runner().now()), tpp::fw::Decider(runner().now()), 0, true, parking::v1::kReasonStart};
+    }
     arm_measure();
     arm_heartbeat();
     send_owed();
@@ -55,21 +57,40 @@ struct App : parking::v1::ParkingApp<App> {
     const tpp::fw::Thresholds limits = thresholds();
     const bool upper_changed = kept.upper.feed(parts.upper.read_mm(), limits, now);
     const bool lower_changed = kept.lower.feed(parts.lower.read_mm(), limits, now);
-    if (upper_changed || lower_changed) owe(parking::v1::kReasonChange);
+    if (upper_changed || lower_changed) {
+      owe(parking::v1::kReasonChange);
+    }
     send_owed();
   }
 
   /// Owes a report. One reason wins over another by rank: start, then change, then heartbeat. The report carries the state of that time, so one report pays all debts.
   void owe(parking::v1::Reason reason) {
-    static constexpr int kRank[] = {0, 2, 1, 3};  // by the number of the reason: unspecified, change, heartbeat, start
-    kept.owed = kRank[reason] > kRank[kept.owed] ? reason : kept.owed;
+    if (rank(reason) > rank(kept.owed)) {
+      kept.owed = reason;
+    }
+  }
+
+  /// How much a reason weighs when two are owed: start 3, change 2, heartbeat 1, none 0.
+  static int rank(parking::v1::Reason reason) {
+    switch (reason) {
+      case parking::v1::kReasonStart: return 3;
+      case parking::v1::kReasonChange: return 2;
+      case parking::v1::kReasonHeartbeat: return 1;
+      default: break;
+    }
+    return 0;
   }
 
   /// Sends what is owed, if anything: at once when the session is open, else it asks for the link and tries again at the next wake or alarm (R21 b, c).
   void send_owed() {
-    if (kept.owed == parking::v1::kReasonNone) return;
-    if (report(kept.owed).ok()) kept.owed = parking::v1::kReasonNone;
-    else runner().want_link();
+    if (kept.owed == parking::v1::kReasonNone) {
+      return;
+    }
+    if (report(kept.owed).ok()) {
+      kept.owed = parking::v1::kReasonNone;
+    } else {
+      runner().want_link();
+    }
   }
 
   /// The two distances and the confirm count of the settings, and the limit of failures, as the decider takes them.
@@ -87,7 +108,10 @@ struct App : parking::v1::ParkingApp<App> {
     request.reason = reason;
     request.sequence = (kept.sequence == INT32_MAX) ? 1 : kept.sequence + 1;
     const tpp::link::Status sent = ReportBay(request);
-    if (sent.ok()) (kept.sequence = request.sequence, arm_heartbeat());
+    if (sent.ok()) {
+      kept.sequence = request.sequence;
+      arm_heartbeat();
+    }
     return sent;
   }
 
@@ -102,7 +126,11 @@ struct App : parking::v1::ParkingApp<App> {
   void arm_heartbeat() {
     runner().cancel(heartbeat_alarm_);
     const std::uint64_t when = runner().now() + 1000ull * static_cast<std::uint64_t>(settings.heartbeat_s);
-    const auto beat = [this](std::uint64_t) { (arm_heartbeat(), owe(parking::v1::kReasonHeartbeat), send_owed()); };  // armed again in its own step: it keeps its row
+    const auto beat = [this](std::uint64_t) {
+      arm_heartbeat();  // armed again in its own step: it keeps its row
+      owe(parking::v1::kReasonHeartbeat);
+      send_owed();
+    };
     heartbeat_alarm_ = runner().once(when, beat).value_or(0);
   }
 

@@ -153,6 +153,18 @@ my-device/
 
 **Never edited:** `gen/`, `build/`, `link.lock`. Of the three only `link.lock` is committed. `fw check` compares `link.lock` with the proto: a method that is gone may stay in the lock (its id stays reserved); a changed row is an error [proposal]. Link's plugin does the real check with `lock_mode=check` [checked: lk:plugin/README.md:169, values "update, check"].
 
+**The power keys of `firmware.yaml` (proposals).** A block `power:` for a device that sleeps. None of the names is read by anything yet; the values are [assumed] first values, and the build values are of the build, not settings.
+
+| key | values | first value | what it does |
+|---|---|---|---|
+| `link` | `on_demand`, `standing` | `standing` (a mains device); a battery product says `on_demand` | `standing`: the transports start at Boot (part 4). `on_demand`: they start only when the application asks (`want_link()`), and the generated entry sets the runner so (part 14, 14.3; power.md) |
+| `link_wait_s` | seconds | 5 [assumed] | the longest keep awake for a session to open after `want_link()`; then the device may sleep |
+| `link_quiet_ms` | milliseconds | 300 [assumed] | the session ends this long after the application's last send or served request, or when the host closes it; a `setting_write` the host has ready must arrive inside it |
+| `link_backoff_s` | seconds | 60 [assumed] | after a wait that ended with no session, the next ask is not before this; it doubles at each failed wait. Designed, not shown |
+| `link_backoff_max_s` | seconds | the heartbeat, 900 [assumed] | the back-off stops doubling here |
+
+`deep_sleep_min_ms` is also a build value, one for each chip (power.md); where it is written is not decided here (Open 15).
+
 **Rejected.** A copy of runtime-cpp inside every project (a `third_party/` folder or a git submodule made by `fw new`).
 
 **Why.** A project would carry about 350 test files and three boards it does not use [checked: A2 section 1.2], and each project would move to a new runtime at its own time. The pin (D) says which runtime-cpp commit a project builds against. The checkout is one folder on the computer, named by `TPP_RUNTIME_CPP`.
@@ -381,6 +393,7 @@ On paper only. Link has a Zephyr module with `zephyr/module.yml`, a `Kconfig` an
 | pin not known | a part whose `pin:` is `unknown` is an error: "set the pin from your board's schematic". Nothing is guessed: the pin of the LED of the first board is not known, and no text of this design gives a number for it as a fact (the pin 2 of the sketch is its simulated chip's) [decision] | the lead's ruling of 27 December; `examples/blink/firmware.yaml` says `pin: unknown` |
 | development switches | `dev_open_radio: true` and `dev_identity: true` are errors in a release build and a warning line in a development build (UP 13.3; part 8, 8.3). The memory transport in `transports` is an error in a release build (UP 13.2) | UP 13 [checked]; `dev_identity` in a release build: [decision] |
 | settings | the block `settings:` has a default for every field of the product's `Settings`, in the range of the proto, and no unknown field (part 8, 8.2) | part 8 |
+| power | the block `power:`: `link` is `on_demand` or `standing`; the four numbers are above 0; `link_backoff_max_s` is not below `link_backoff_s` [proposal: the keys are proposals, A.3] | part 10 (power.md) |
 | libraries | `libraries:` present means "Arduino only": the framework must be `arduino`, else error; and each library must be installed (B.2) | SH part 1 [checked] |
 | flash areas | the areas of the board's `flash.yaml` (boot loader, slots, settings store, identity, the Bluetooth stack's own storage) do not overlap and fit the flash size | B.1, B.3 [decision] |
 | layers | check (a), the include check, and check (b), the macro check, of SH part 1, on `app/` and `parts/`, with the rules of `layers.txt` | SH part 1 [checked: first form exists as a sketch] |
@@ -621,6 +634,7 @@ A real run is slower than the line rate. The S3's own USB port does not run at a
 12. **ESP32-C6** has no firmware board folder until Link has a board for it (A.2; LINK-NEEDS entry 7). The owner lists the C6 as a second board [checked: FP, "Boards and frameworks"].
 13. **Runtime version tie** (section D, Open): no version links runtime-cpp and its users. Asked of Link (LINK-NEEDS entry 10).
 14. **Files over 200 lines.** The pin table of a board is a hand-written YAML file and the line limit scans `.yaml` [checked: A2 section 1.4]. One line for each pin keeps `pins.yaml` near 60 lines for the S3 [estimate]; a longer one is split.
+15. **Where `deep_sleep_min_ms` is written** (in `flash.yaml` of the board, or in `power:` of `firmware.yaml`) and the names of the power keys (A.3) are open; nothing reads them.
 
 ## Not checked
 
@@ -639,4 +653,4 @@ A real run is slower than the line rate. The S3's own USB port does not run at a
 - **Part 12 (UP):** the layout is chosen here (B.1, B.3): two app slots, two NVS partitions `nvs` and `ident` on the ESP, and on the Pico the slots, an identity sector and the store of PS, below BTstack's bank.
 - **Part 14:** the build check is `fw check`. It uses the reader of `firmware.yaml` that the plugin of part 14 shares (part 14, D1), so there is one reader. SF part 9 now says so.
 - **Part 8:** the partition names `nvs` and `ident` and the Pico's identity sector are the ones of part 8, 8.5.
-- **power.md (part 10):** the build value `deep_sleep_min_ms` is one for each chip; where it is written in `flash.yaml` or `firmware.yaml` is not decided here.
+- **power.md (part 10):** the build value `deep_sleep_min_ms` is one for each chip; where it is written in `flash.yaml` or `firmware.yaml` is not decided here. The keys `link`, `link_wait_s`, `link_quiet_ms`, `link_backoff_s` and `link_backoff_max_s` of the block `power:` are proposed in A.3.

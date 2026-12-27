@@ -35,10 +35,13 @@ beacon:                       # PROPOSAL: the whole block. Link's own advertisin
   bursts: 3                   # [estimate: power.md]
   interval_ms: 20             # between two bursts [estimate: power.md]
   format: 1                   # byte 0 of the payload; the layout is in parking.md, section 7
-link:                         # PROPOSAL: the place of these three build values
+link:                         # PROPOSAL: the place of these build values (docs/design/folders-build-flash.md, A.3, puts the same keys in the power: block: the place is open)
+  mode: on_demand             # PROPOSAL, R22 e: the transports do not start at Boot; the application asks with want_link(). The ruling spells it "link: on_demand"; a key cannot be a scalar and a block at once, so it is "mode:" here. The default for a mains device is "standing"
   idle_close_s: 30            # a session with no accepted call for this long is closed by the device (R9) [assumed]
   link_wait_s: 5              # R21 b: at most this long awake while waiting for a session to open after want_link() [assumed]
   link_quiet_ms: 300          # R21 d: the session ends this long after the application's last send; the host's setting_write fits in it [assumed]
+  link_backoff_s: 60          # PROPOSAL, R22 a: after a wait that ended with no session, the next ask is not before this long; it doubles at each failed wait [assumed]. Designed, not shown by the sketch
+  link_backoff_max_s: 900     # PROPOSAL, R22 a: the doubling stops here: the default heartbeat (the cap follows the heartbeat setting) [assumed]. Designed, not shown by the sketch
 dev_open_radio: false         # development switch, off. On: anyone in range can write settings. A release build refuses it
 dev_identity: false           # development switch, off. On: the chip's own unique id, no keys, calibration defaults
 pins: wired                   # development value would be "open". A release build refuses "open"

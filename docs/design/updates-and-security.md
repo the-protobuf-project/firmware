@@ -45,6 +45,7 @@
 Rules:
 
 - **No second update on trial.** A begin while the flag is set is refused. ESP-IDF itself answers ESP_ERR_OTA_ROLLBACK_INVALID_STATE in that case [checked: IDF OTA, esp_ota_begin note]. The outcome codes of the reply are step 3's.
+- **The retained block is not trusted across an update, and deep sleep waits for the confirm.** The new image may lay out the block ("kept", the alarm table, the settings copy) otherwise, and its check value does not see a change of meaning at the same size [checked: design/parking/README.md, "What they do not show"]. So the first Boot of a new image, and of the old one after a rollback, takes the power-on path: the store is read and "kept" is zero (power.md, decision 4; protos-and-settings.md 8.4). While the flag *on trial* is set the device does not deep-sleep (row 4), so no wake meets the block before the confirm. How Boot knows the image is new (a build identity in the block's magic, for one) is [proposal], not designed.
 - **A crash loop on the new image cannot reach Safe.** The first restart goes back to the old slot, so the crash count of part 4 stays with the old image.
 - **The old image learns that it came back.** ESP-IDF can name the last invalid slot [checked: IDF OTA, esp_ota_get_last_invalid_partition]. The other frameworks: [assumed].
 - **Updating is no longer "reserved".** Part 4 says nothing enters it today because Link has no update service. That stays true of Link. The carrier of 12.6 is ours.
@@ -110,7 +111,7 @@ The signature stays on **every transport**: cable, UDP, Bluetooth, memory. The t
 
 ### 12.6 The carrier and the time
 
-**Decision.** The chunks travel as **general commands inside ExecuteCommand**: begin, write chunk at offset, finish, confirm. They are four more members of the `oneof` (part 6). So the standard table stays **two rows**: `ExecuteCommand` (32) and `PublishEvent` (33) [checked: PR link.lock:4-17; the stand-in of `design/prefix` named its rows DeviceEvent and ExecuteCommand]. A Link client-stream call can replace it later (lk:docs/spec.md:642).
+**Decision.** The chunks travel as **general commands inside ExecuteCommand**: begin, write chunk at offset, finish, confirm. They are four more members of the `oneof` (part 6). So the standard table stays **two rows**: `ExecuteCommand` (32) and `PublishEvent` (33) [checked: PR link.lock:4-17; the stand-in of `design/prefix` used other names for its rows]. A Link client-stream call can replace it later (lk:docs/spec.md:642).
 
 **Size of a chunk.** 192 bytes of image. The request message is about 202 bytes: member tag and length 3, offset 5, data tag and length 3, data 192 [estimate: protobuf arithmetic]. It fits Link's largest message of form B, 245 [measured: CM, M1 and the note "The 245 and the 381"], and one Bluetooth packet at Link's default unit of 244 bytes [checked: lk:docs/api.md:1809, `TPP_LINK_BLUETOOTH_DEFAULT_UNIT 244u`]. The `data` field needs its bound in the nanopb options.
 
