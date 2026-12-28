@@ -18,7 +18,7 @@ pub type Answer<R> = Pin<Box<dyn Future<Output = Result<R, Status>> + Send>>;
 /// The device, and the proto that the requests are looked at with.
 #[derive(Clone)]
 pub struct Bridge {
-    device: Device,
+    pub(crate) device: Device,
     pool: Arc<DescriptorPool>,
 }
 
@@ -41,14 +41,22 @@ impl Bridge {
                 let bytes = request.encode_to_vec();
                 bridge.check(name, &bytes)?;
                 let answer = bridge.device.call(method, bytes, patience(&context)).await.map_err(status)?;
-                R::decode(answer.as_slice()).map_err(|e| Status::internal(format!("the answer of the device is no {}: {e}", method.name)))
+                Self::decode(method, &answer)
             })
         }
     }
 
+    /// The message in the bytes of an answer.
+    pub(crate) fn decode<R: Message + Default>(method: &Method, answer: &[u8]) -> Result<R, Status> {
+        R::decode(answer).map_err(|e| Status::internal(format!("the device answered {} with bytes that are no answer: {e}", method.name)))
+    }
+
     /// Refuses a text with a zero byte: on the device a text ends there, so it would take another one than was sent.
-    fn check(&self, name: &str, bytes: &[u8]) -> Result<(), Status> {
-        let message = self.pool.get_message_by_name(name).ok_or_else(|| Status::internal(format!("{name} is not in the proto")))?;
+    pub(crate) fn check(&self, name: &str, bytes: &[u8]) -> Result<(), Status> {
+        let message = self
+            .pool
+            .get_message_by_name(name)
+            .ok_or_else(|| Status::internal(format!("{name} is not in the proto")))?;
         let message = DynamicMessage::decode(message, bytes).map_err(|e| Status::internal(e.to_string()))?;
         if zero(&Value::Message(message)) {
             return Err(Status::invalid_argument("a text has a zero byte, which the device cannot take"));
@@ -68,7 +76,7 @@ fn zero(value: &Value) -> bool {
 }
 
 /// How long the backend waits, when it says so: a number and a unit in the header `grpc-timeout`.
-fn patience(context: &Context) -> Option<Duration> {
+pub(crate) fn patience(context: &Context) -> Option<Duration> {
     let text = context.metadata.get("grpc-timeout")?.to_str().ok()?;
     let (number, unit) = text.split_at_checked(text.len().checked_sub(1)?)?;
     let number: u32 = number.parse().ok()?;
@@ -85,6 +93,6 @@ fn patience(context: &Context) -> Option<Duration> {
 }
 
 /// The failure of a call as gRPC has it: the numbers are the same.
-fn status(failure: Failure) -> Status {
+pub(crate) fn status(failure: Failure) -> Status {
     Status::new(Code::from_i32(i32::try_from(failure.code).unwrap_or(2)), failure.message)
 }

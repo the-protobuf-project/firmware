@@ -66,7 +66,8 @@ grpcurl -plaintext -d '{"name":"led","on":true}' 127.0.0.1:50051 lamp.v1.Lamp/Sw
 
 - **It is for one computer.** It listens on 127.0.0.1, and every program on that computer can call it. With another address and no certificate it does not start. There is no sign-in.
 - A call that got no answer is not sent again: the backend gets `UNAVAILABLE` or `DEADLINE_EXCEEDED` and decides. A status of the device arrives unchanged.
-- It reaches the device over the cable only, not over Bluetooth. A device with encryption is refused with a sentence that says so. A proto with a stream cannot have a gateway yet.
+- It reaches the device over the cable only, not over Bluetooth. A device with encryption is refused with a sentence that says so. It carries streams, but the device side that `fw` generates does
+  not serve them yet (`examples/kinds` has one by hand).
 - It was tested on a computer with the device program of `examples/build-light`, not with a board.
 
 ## What comes back after a power cut

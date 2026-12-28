@@ -50,3 +50,13 @@ add_executable(pty_wire ../blink/test/pty_wire.c)
 target_compile_options(pty_wire PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME kinds_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:kinds_device> $<TARGET_FILE:kinds_ctl> $<TARGET_FILE:pty_wire>)
 set_tests_properties(kinds_e2e PROPERTIES TIMEOUT 120)
+
+# The gateway (gateway: true in firmware.yaml) is a Rust program that `fw build --gateway` makes. Its test runs when it and grpcurl are there.
+set(kinds_gateway "${CMAKE_CURRENT_SOURCE_DIR}/build/gateway/debug/kinds_gateway")
+find_program(KINDS_GRPCURL grpcurl)
+if(EXISTS "${kinds_gateway}" AND KINDS_GRPCURL)
+  add_test(NAME kinds_gateway_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/gateway_e2e.sh" $<TARGET_FILE:kinds_device> "${kinds_gateway}" $<TARGET_FILE:pty_wire> "${KINDS_GRPCURL}")
+  set_tests_properties(kinds_gateway_e2e PROPERTIES TIMEOUT 120)
+else()
+  message(STATUS "kinds: no build/gateway (fw build --gateway) or no grpcurl, so the test of the gateway is not added")
+endif()

@@ -97,7 +97,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted, unless the next block is there: anyone in range can use the service.
 
 - `gateway: true` in `firmware.yaml` (default false): two Rust files, `gen/gateway/src/table.rs` (the digests and a row for each method, from Link's contract) and `src/handlers.rs`. `fw` makes the rest of
-  that program ([../tool/README.md](../tool/README.md)). It is refused without a proto, without a cable in `transports:`, and for a method with a stream, which the gateway cannot carry yet.
+  that program ([../tool/README.md](../tool/README.md)). It is refused without a proto, without a cable in `transports:`, and for a topic or a call that the device makes. Streams are carried.
 
 - Encryption, off by default: the block `encryption:` with `key_id: N` (0 to 255) turns on Link's own protection with a pre-shared key. The entries then set `Limits::secure` and `Config::security`, and one more file,
   `gen/firmware/encryption.cmake`, tells the build. In a project with `config/`, `config/encryption.ini` says it instead and the output is the same for both values. The key is never in `firmware.yaml` or `gen/`: `fw key new` makes it ([../tool/README.md](../tool/README.md)). Not with `framework: arduino`.

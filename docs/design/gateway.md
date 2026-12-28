@@ -1,8 +1,8 @@
 # The gRPC gateway from the proto
 
-**Status:** built for methods with one request and one answer, and tested on a computer (macOS) with `examples/build-light`: `grpcurl`, the generated gateway and the real device program on a
-pseudo-terminal, the cut wire included. **It has not run against a board.** Not built: streams (`gateway: true` is refused for a proto that has one), REST (`protoc-gen-service` makes none for Rust),
-encryption, `gateway/hooks.rs`. How to use it: [a new project](../new-project.md#a-gateway-for-a-backend). What follows is the design; "read" means that the source was read, not that it was tried.
+**Status:** built, and tested on a computer (macOS) with `grpcurl`, the generated gateway and a device program on a pseudo-terminal, the cut wire included: calls with `examples/build-light`, all four
+kinds with `examples/kinds`. **It has not run against a board**, and the device side that `fw` generates serves calls with one request and one answer only, so the device of the streams was written by
+hand. Not built: REST (`protoc-gen-service` makes none for Rust), encryption, `gateway/hooks.rs`. A topic, or a call that the device makes, is refused by `gateway: true`. How to use it: [a new project](../new-project.md#a-gateway-for-a-backend). What follows is the design; "read" means that the source was read, not that it was tried.
 
 **What was read.** `examples/build-light/gateway` (in this repository), the README and the Rust example of the `service` repository, the C headers of Link in runtime-cpp
 (`tpp/link/functions.h`, `link/drivers/serial/connect.h`, `link/drivers/conn/conn.h`), and the server and configuration of runtime-rs.
@@ -83,8 +83,9 @@ It is made only when `firmware.yaml` says `gateway: true`: it needs a Rust toolc
 
 **Never twice.** A call that was sent and got no answer is not sent again, also when the method is idempotent: the backend decides. `light_gateway` did the same.
 
-**Streams** (not built). Each item is passed on as it comes. The gateway tells Link that an item is taken (`tpp_link_consume`) only when gRPC has room for it, so a slow backend slows the device and the
-gateway keeps at most the window of Link, 4 items.
+**Streams.** Each item is passed on as it comes. The gateway tells Link that an item is taken (`tpp_link_consume`) only when gRPC has room for it, so a slow backend slows the device and the
+gateway keeps at most the window of Link, 4 items, and the one that gRPC is about to take. At most 3 streams run at a time, beside the calls with one answer; a device may take fewer. A stream has
+the time that the backend gives it, and at most the 34 minutes of Link.
 
 **The name of a singleton** (`"light"`) is checked by the device's generated base already. The gateway does not check it a second time.
 
@@ -107,7 +108,7 @@ gateway keeps at most the window of Link, 4 items.
 
 ## Order of the work
 
-Steps 1 to 4 and 6 are done, step 5 is not. The proof of step 1 was a small device program of the library's own tests, not `kinds_device`.
+All steps are done. The proof of step 1 was a small device program of the library's own tests, not `kinds_device`.
 
 | Step | Result | Proof |
 | --- | --- | --- |
@@ -125,7 +126,8 @@ Step 3 comes before the generator on purpose: it shows whether the output of `pr
 1. **REST.** `protoc-gen-service` makes no routes for Rust, so `google.api.http` of the proto has no effect here.
 2. **The first build needs the network.** The crates come from crates.io, and `tpp-config` and `tpp-grpc` from one commit of runtime-rs, all fixed by the committed `Cargo.lock`. Later builds need nothing.
 3. **`tpp-link-host` is in runtime-cpp** (`firmware/gateway/link-host`). `fw build --gateway` makes `build/link-host`, a link to it, so a plain `cargo build` works only after that.
-4. **`max_bytes`, `gte`, `lte` and `defined_only` are checked** for build-light: a wrong request got `INVALID_ARGUMENT` in the tests. Whether the gateway or the device refused it was not told apart.
-5. **One gateway for many devices** (a name such as `devices/kitchen/light`) changes the resource names of the proto. Not in this design: one gateway has one device, as today.
-6. **Bluetooth.** The gateway would need Link's Bluetooth driver for a computer. Not looked at.
-7. **`NAME_ctl` is C++** because no Rust binding of Link was there. After step 1 it could move to `tpp-link-host` and lose nanopb.
+4. **The rules of a stream of requests** are checked for each item by the gateway or by the device; which of the two was not told apart.
+5. **`max_bytes`, `gte`, `lte` and `defined_only` are checked** for build-light: a wrong request got `INVALID_ARGUMENT` in the tests. Whether the gateway or the device refused it was not told apart.
+6. **One gateway for many devices** (a name such as `devices/kitchen/light`) changes the resource names of the proto. Not in this design: one gateway has one device, as today.
+7. **Bluetooth.** The gateway would need Link's Bluetooth driver for a computer. Not looked at.
+8. **`NAME_ctl` is C++** because no Rust binding of Link was there. After step 1 it could move to `tpp-link-host` and lose nanopb.

@@ -373,7 +373,7 @@ vendor programs into a temporary folder.
 
 ## What is not there yet
 
-- A gateway for a proto with streams, for a device with encryption, or over Bluetooth.
+- A gateway for a device with encryption, or over Bluetooth.
 - `fw new` for another board than the ESP32-S3, and `config/` for Arduino.
 - Anything but esp32s3 with esp-idf or arduino (and host) in `build` and `flash`: Pico, Zephyr.
 - `fw watch` for an Arduino build.

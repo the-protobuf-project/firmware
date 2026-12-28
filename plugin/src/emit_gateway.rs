@@ -85,10 +85,20 @@ fn item<'a>(contract: &'a str, name: &str) -> Result<&'a str, String> {
     Ok(&contract[start..start + "\"channel\":".len() + at.len()])
 }
 
+/// What of a method is a stream: the name in tpp-link-host, and the function of the bridge.
+fn kind(m: &irv1::Method) -> (&'static str, &'static str) {
+    match (m.client_streaming, m.server_streaming) {
+        (false, false) => ("Unary", "unary"),
+        (false, true) => ("ReplyStream", "reply_stream"),
+        (true, false) => ("RequestStream", "request_stream"),
+        (true, true) => ("BothStreams", "both_streams"),
+    }
+}
+
 /// Returns src/table.rs.
 pub fn table(service: &irv1::Service, contract: &str, head: &str) -> Result<String, String> {
     let mut out = format!(
-        "{head}\n\n//! What the link needs to know of the proto: the digests that both sides compare, and a row for each method.\n\nuse tpp_link_host::{{Method, Table}};\n\n"
+        "{head}\n\n//! What the link needs to know of the proto: the digests that both sides compare, and a row for each method.\n\nuse tpp_link_host::{{Kind, Method, Table}};\n\n"
     );
     let words: Vec<String> = digests(contract)?
         .iter()
@@ -105,17 +115,19 @@ pub fn table(service: &irv1::Service, contract: &str, head: &str) -> Result<Stri
     );
     for m in &service.methods {
         let name = &m.node.name;
-        if m.client_streaming || m.server_streaming {
+        let row = item(contract, name)?;
+        if !row.contains("\"direction\": \"host_to_device\"") || row.contains("\"kind\": \"topic\"")
+        {
             return Err(format!(
-                "firmware.yaml: gateway: true cannot be: {name} has a stream, and the gateway cannot carry streams yet. Say gateway: false."
+                "firmware.yaml: gateway: true cannot be: {name} is a topic or a call of the device, and the gateway carries only calls to the device. Say gateway: false."
             ));
         }
-        let row = item(contract, name)?;
         let _ = write!(
             out,
-            "\n/// {}\npub static {}: Method = Method {{\n    name: \"{name}\",\n    id: {},\n    channel: {},\n    deadline_ms: {},\n    max_request: {},\n}};\n",
+            "\n/// {}\npub static {}: Method = Method {{\n    name: \"{name}\",\n    kind: Kind::{},\n    id: {},\n    channel: {},\n    deadline_ms: {},\n    max_request: {},\n}};\n",
             short(name),
             snake(short(name)).to_uppercase(),
+            kind(m).0,
             number(row, "id")?,
             number(row, "channel")?,
             number(row, "deadline_ms")?,
@@ -135,7 +147,8 @@ pub fn handlers(service: &irv1::Service, head: &str) -> String {
         let name = snake(short(&m.node.name));
         let _ = write!(
             out,
-            "\n        .{name}(bridge.unary(&table::{}, \"{}\"))",
+            "\n        .{name}(bridge.{}(&table::{}, \"{}\"))",
+            kind(m).1,
             name.to_uppercase(),
             m.input
         );

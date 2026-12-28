@@ -2,6 +2,7 @@
 firmware: v1
 name: kinds
 proto: proto/kinds/v1/kinds.proto
+gateway: true         # gen/gateway: gRPC with every kind of stream
 build:
   board: esp32s3
   framework: host

@@ -8,7 +8,7 @@
 
 //! What the link needs to know of the proto: the digests that both sides compare, and a row for each method.
 
-use tpp_link_host::{Method, Table};
+use tpp_link_host::{Kind, Method, Table};
 
 /// The facts of the link.
 pub static TABLE: Table = Table {
@@ -21,6 +21,7 @@ pub static TABLE: Table = Table {
 /// GetLight
 pub static GET_LIGHT: Method = Method {
     name: "buildlight.v1.BuildLight.GetLight",
+    kind: Kind::Unary,
     id: 34,
     channel: 2,
     deadline_ms: 5000,
@@ -30,6 +31,7 @@ pub static GET_LIGHT: Method = Method {
 /// ReportBuild
 pub static REPORT_BUILD: Method = Method {
     name: "buildlight.v1.BuildLight.ReportBuild",
+    kind: Kind::Unary,
     id: 35,
     channel: 2,
     deadline_ms: 5000,
@@ -39,6 +41,7 @@ pub static REPORT_BUILD: Method = Method {
 /// ShowColor
 pub static SHOW_COLOR: Method = Method {
     name: "buildlight.v1.BuildLight.ShowColor",
+    kind: Kind::Unary,
     id: 36,
     channel: 2,
     deadline_ms: 5000,

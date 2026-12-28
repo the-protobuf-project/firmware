@@ -13,7 +13,7 @@ prost = "0.14"
 prost-reflect = { version = "0.16", features = ["serde"] }
 prost-types = "0.14"
 serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
 tonic = "0.14"
 tonic-prost = "0.14"
 # Link, from the runtime-cpp of this computer: fw build --gateway makes build/link-host a link to it.

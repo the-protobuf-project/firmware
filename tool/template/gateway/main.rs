@@ -6,12 +6,14 @@
 mod bridge;
 mod handlers;
 /// The messages of the proto.
-#[allow(missing_docs, clippy::all)]
+#[allow(missing_docs, dead_code, clippy::all)]
 mod pb {
     include!(concat!(env!("OUT_DIR"), "/proto.rs"));
 }
 #[allow(dead_code, unused_imports, clippy::all)]
 mod service;
+#[allow(dead_code)] // not every proto has a stream
+mod streams;
 mod table;
 
 use grpc::HybridServer;
@@ -40,16 +42,11 @@ fn server(port: u16, device: &Device) -> Result<HybridServer, Failure> {
     let pool = prost_reflect::DescriptorPool::decode(DESCRIPTORS)?;
     let bridge = bridge::Bridge::new(device.clone(), pool.clone());
     let options = servicex::Options::new(pool);
-    let servers = app::assemble(options, handlers::handlers(&bridge), app::Hooks::default())
-        .map_err(app::Error::Missing)?;
+    let servers = app::assemble(options, handlers::handlers(&bridge), app::Hooks::default()).map_err(app::Error::Missing)?;
     let secure = cfg.server.tls.enabled();
     let server = app::hybrid_server(&cfg, servers, DESCRIPTORS, None)?;
     let o = server.options();
-    let open = [
-        (true, &o.grpc.host),
-        (o.enable_http, &o.http.host),
-        (o.enable_mcp, &o.mcp.host),
-    ];
+    let open = [(true, &o.grpc.host), (o.enable_http, &o.http.host), (o.enable_mcp, &o.mcp.host)];
     for (_, host) in open.iter().filter(|(on, host)| *on && !local_only(host)) {
         if !secure {
             return Err(format!("`{host}` is not only this computer, so [server.tls] needs a certificate and a key").into());

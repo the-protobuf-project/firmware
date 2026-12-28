@@ -12,7 +12,7 @@ const CONTRACT: &str = r#"{
   "schema_digest": {"hex": "8e9ad976", "u32": 1993972366},
   "services": [{"items": [
     {"channel": 1, "deadline_ms": 9, "full_name": "x.v1.Svc.GetAll", "id": 40, "input": {"full_name": "x", "max_size": 1}},
-    {"channel": 2, "deadline_ms": 5000, "full_name": "x.v1.Svc.Get", "id": 34, "input": {"full_name": "x.v1.Req", "max_size": 10}, "output": {"max_size": 55}}
+    {"channel": 2, "deadline_ms": 5000, "direction": "host_to_device", "full_name": "x.v1.Svc.Get", "id": 34, "input": {"full_name": "x.v1.Req", "max_size": 10}, "output": {"max_size": 55}}
   ]}]
 }"#;
 
@@ -32,7 +32,7 @@ fn the_table_has_the_numbers_of_the_contract() {
         "{text}"
     );
     assert!(text.contains("schema: 0x76d99a8e"), "{text}");
-    let row = "pub static GET: Method = Method {\n    name: \"x.v1.Svc.Get\",\n    id: 34,\n    channel: 2,\n    deadline_ms: 5000,\n    max_request: 10,\n};";
+    let row = "pub static GET: Method = Method {\n    name: \"x.v1.Svc.Get\",\n    kind: Kind::Unary,\n    id: 34,\n    channel: 2,\n    deadline_ms: 5000,\n    max_request: 10,\n};";
     assert!(text.contains(row), "{text}");
 }
 
@@ -46,13 +46,25 @@ fn each_method_has_a_handler() {
 }
 
 #[test]
-fn a_stream_and_a_method_without_a_row_are_refused() {
+fn a_stream_has_its_kind_and_a_topic_is_refused() {
     let mut f = file();
     let e = table(&f.services[0], "{}", "").expect_err("no contract");
     assert!(e.contains("no digests"), "{e}");
-    f.services[0].methods[0].server_streaming = true;
-    let e = table(&f.services[0], CONTRACT, "").expect_err("a stream");
-    assert!(e.contains("x.v1.Svc.Get has a stream"), "{e}");
+    let topic = CONTRACT.replace("host_to_device", "device_to_host");
+    let e = table(&f.services[0], &topic, "").expect_err("a topic");
+    assert!(e.contains("x.v1.Svc.Get is a topic"), "{e}");
+    for (requests, answers, kind, function) in [
+        (false, true, "ReplyStream", "reply_stream"),
+        (true, false, "RequestStream", "request_stream"),
+        (true, true, "BothStreams", "both_streams"),
+    ] {
+        let m = &mut f.services[0].methods[0];
+        (m.client_streaming, m.server_streaming) = (requests, answers);
+        let text = table(&f.services[0], CONTRACT, "").expect("a table");
+        assert!(text.contains(&format!("kind: Kind::{kind},")), "{text}");
+        let text = handlers(&f.services[0], "");
+        assert!(text.contains(&format!(".get(bridge.{function}(")), "{text}");
+    }
 }
 
 #[test]

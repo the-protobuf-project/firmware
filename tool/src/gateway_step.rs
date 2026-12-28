@@ -78,6 +78,10 @@ pub fn files(name: &str) -> Vec<(&'static str, String)> {
             text(include_str!("../template/gateway/bridge.rs")),
         ),
         (
+            "src/streams.rs",
+            text(include_str!("../template/gateway/streams.rs")),
+        ),
+        (
             "src/local.toml",
             text(include_str!("../template/gateway/local.toml")),
         ),
