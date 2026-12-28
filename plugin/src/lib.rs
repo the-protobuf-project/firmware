@@ -9,6 +9,9 @@
 mod arduino_names;
 #[cfg(test)]
 mod arduino_names_tests;
+pub mod bluetooth;
+#[cfg(test)]
+mod bluetooth_tests;
 pub mod check;
 mod check_pins;
 #[cfg(test)]

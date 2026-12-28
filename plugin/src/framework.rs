@@ -35,7 +35,7 @@ fn ours(name: &str, project: &str) -> bool {
     n == "nanopb" || n.starts_with("tpp_") || n == format!("{project}_messages")
 }
 
-/// Refuses a framework that is not known, a board that has no Arduino build, and `usb` where it cannot work.
+/// Refuses a framework that is not known, a board that has no Arduino build, and `usb` or `bluetooth` where it cannot work.
 pub(crate) fn check(b: &Build) -> Result<(), Error> {
     let bad = |v: &At<String>, path: &str, want: &str| {
         Err(Error::BadValue {
@@ -45,7 +45,11 @@ pub(crate) fn check(b: &Build) -> Result<(), Error> {
             got: v.value.clone(),
         })
     };
-    if let Some(t) = b.transports.iter().find(|t| t.value == USB)
+    let alone = [USB, crate::bluetooth::BLUETOOTH];
+    if let Some(t) = b
+        .transports
+        .iter()
+        .find(|t| alone.contains(&t.value.as_str()))
         && (b.transports.len() > 1
             || b.framework.value != ESP_IDF
             || b.board.value != ARDUINO_BOARD)
@@ -53,7 +57,10 @@ pub(crate) fn check(b: &Build) -> Result<(), Error> {
         return bad(
             t,
             "build.transports",
-            "used alone, on the board esp32s3 with the framework esp-idf, when it is usb",
+            &format!(
+                "used alone, on the board esp32s3 with the framework esp-idf, when it is {}",
+                t.value
+            ),
         );
     }
     match b.framework.value.as_str() {

@@ -13,6 +13,7 @@ use crate::fsx::R;
 use crate::idf_image::CHIP;
 use crate::probe::Probe;
 use crate::run::Failed;
+use crate::variant::Variant;
 use std::path::{Path, PathBuf};
 
 /// Stage 6: reads the whole flash into `file` (mode 0600) and checks its size. Any failure stops; nothing was written.
@@ -127,7 +128,8 @@ pub fn tail(
     };
     match &fl.way {
         Way::Idf(..) => say.line(format!(
-            "fw flash, stage 9 of 10: to watch the console run: fw watch{project} --port {}",
+            "fw flash, stage 9 of 10: to watch the console run: fw watch{project}{} --port {}",
+            Variant::of(fl.a).map_or(String::new(), |v| v.flag()),
             b.port
         )),
         Way::Arduino(_) => say.line(format!("fw flash, stage 9 of 10: watch.\n{NO_WATCH}")),

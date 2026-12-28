@@ -12,6 +12,7 @@ use crate::flash_write::image_call;
 use crate::fsx::R;
 use crate::generate::wiring;
 use crate::ports::candidates;
+use crate::variant::Variant;
 use std::path::Path;
 
 /// Prints one call: the line, why, where, and whether it would touch the board.
@@ -44,11 +45,15 @@ pub fn plan(
         exe_dir,
         env,
     };
+    let variant = Variant::of(a)?;
     let runtime = find(&["runtime"], &a.flags, &w)?;
-    let wiring = match wiring(&a.project, a.release, runtime.get("runtime")) {
+    let wiring = match wiring(a, runtime.get("runtime")) {
         Ok(w) => w,
         Err(findings) => {
-            say.stop(format!("{findings}\nfw: firmware.yaml is refused; a real run stops here, so the plan stops here."));
+            say.stop(format!(
+                "{findings}\nfw: {} is refused; a real run stops here, so the plan stops here.",
+                variant.file()
+            ));
             return Ok(1);
         }
     };
@@ -63,16 +68,14 @@ pub fn plan(
         "The one program run to make this plan: {} (no port is opened).",
         fl.et.version_call().show()
     ));
-    say.line(format!("\nstage 1 of 10, the build, with the image. First the check that gen/ and link.lock are current:\n  $ fw generate --check --project {}\n      [reads only; not run by --dry-run]", a.project.display()));
+    say.line(format!("\nstage 1 of 10, the build, with the image. First the check that gen/ and link.lock are current:\n  $ fw generate --check --project {}{}\n      [reads only; not run by --dry-run]", a.project.display(), variant.flag()));
     let out = fl
         .project
         .join("build")
-        .join(format!("{board}-{framework}"));
+        .join(variant.build(board, framework));
+    variant.check(framework)?;
     crate::build::real(&fl.project, &out)?;
-    for c in fl
-        .way
-        .build_calls(&fl.project, &wiring.name, &out, a.release)
-    {
+    for c in fl.way.build_calls(&fl.project, &wiring.name, &out, a)? {
         show(&c, say);
     }
     let ports = match &a.port {
@@ -146,8 +149,9 @@ pub fn plan(
     match fl.way.monitor(&fl.project, &out, &port) {
         Some(c) => {
             say.line(format!(
-                "stage 9 of 10, watch: run `fw watch --project {} --port {port}`, which runs:",
-                a.project.display()
+                "stage 9 of 10, watch: run `fw watch --project {}{} --port {port}`, which runs:",
+                a.project.display(),
+                variant.flag()
             ));
             show(&c, say);
         }

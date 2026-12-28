@@ -104,12 +104,17 @@ mod stage;
 mod standard;
 #[cfg(test)]
 mod testutil;
+mod usage;
+mod variant;
+#[cfg(test)]
+mod variant_tests;
 mod watch;
 #[cfg(test)]
 mod watch_tests;
 
-use args::{Cmd, USAGE, parse};
+use args::{Cmd, parse};
 use std::process::ExitCode;
+use usage::USAGE;
 
 /// Reads an environment variable.
 fn env(name: &str) -> Option<String> {

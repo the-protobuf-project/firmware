@@ -1,8 +1,8 @@
 //! What the generated application base needs to know about the parts that take more than a wiring row: the extra constructor arguments of a button and a dimmer,
 //! and the code that watches the buttons.
 
-use crate::emit_model::Proj;
-use crate::model::{Level, Part};
+use crate::emit_model::{PartDecl, Proj, ident};
+use crate::model::{Level, Part, Pin, Role, Wiring};
 use std::fmt::Write;
 
 /// The highest PWM frequency a dimmer may ask for, in Hz: TPP_HW_PWM_MAX_HZ of tpp/hw_analog.h in the runtime (a test compares the two when TPP_RUNTIME_CPP is set).
@@ -49,4 +49,33 @@ pub fn watches(p: &Proj) -> String {
         );
     }
     o
+}
+
+/// The parts that the app base holds, one for each row of kWiring.
+pub fn decls(w: &Wiring) -> Vec<PartDecl> {
+    let rows = w
+        .parts
+        .iter()
+        .filter(|p| matches!(p.pin.as_ref().map(|p| &p.value), Some(Pin::Number(_))));
+    rows.enumerate()
+        .filter_map(|(row, p)| {
+            let ws = p.kind.as_ref().is_some_and(|k| k.value == "ws2812");
+            let (ty, args) = match p.role {
+                Role::Output if ws => ("tpp::fw::RgbLed", String::new()),
+                Role::Output if p.part_type == "dimmer" => ("tpp::fw::Dimmer", dimmer_args(p)),
+                Role::Output => ("tpp::fw::Led", String::new()),
+                Role::Input => ("tpp::fw::Button", button_args(p)),
+                Role::Sensor if p.part_type == "analog" => ("tpp::fw::AnalogSensor", String::new()),
+                Role::Sensor => return None,
+            };
+            Some(PartDecl {
+                ty,
+                name: ident(&p.name),
+                at: p.at.to_string(),
+                row,
+                args,
+                button: p.role == Role::Input,
+            })
+        })
+        .collect()
 }

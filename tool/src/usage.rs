@@ -1,0 +1,33 @@
+//! What `fw help` prints.
+
+/// The usage text.
+pub const USAGE: &str = "\
+usage: fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
+       fw check    [--project DIR] [--release] [--runtime DIR]
+       fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
+       fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
+       fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
+       fw help | fw version
+
+--wiring firmware.NAME.yaml, for every command but help and version: a second firmware file
+          of the same project. Its files go into gen-NAME/ and build/BOARD-FRAMEWORK-NAME/,
+          and esp-idf/sdkconfig.NAME is added to the settings of ESP-IDF
+generate  makes gen/ (Link for the device and the host, nanopb, the wiring table)
+          --check        write nothing; exit 1 when gen/ or link.lock is not current
+          --update-lock  append the rows of new methods to link.lock (first run)
+check     reads firmware.yaml and prints every finding; exit 1 when there is one
+build     checks gen/ is current, then runs the framework's own build into build/BOARD-FRAMEWORK/
+          --image        also make the flashable image (needs esptool 5.x for ESP-IDF 6.1)
+flash     build, find the board, read the chip, compare, save the flash, write, restart
+          --dry-run      print every command in order, with the reason; run none that touches a board
+          --yes          answer the question \"Write?\"; never the comparison of chip and flash size
+          --lose-owner-and-settings  write although what the board has stored is lost, and empty nvs then
+watch     prints the command that shows the board's console, then runs it (--dry-run: only prints)
+
+Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
+--protoc-gen-firmware, --nanopb-dir, --python, --inc-google, --inc-buf, --fw-proto,
+--runtime, --idf-path, --xtensa-bin, --idf-python, --cmake, --ninja, --esptool,
+--esptool-dir, --esp-rom-elfs; for Arduino --arduino-cli, --arduino-data, --arduino-core,
+--arduino-core-libs, --arduino-compiler, --arduino-esptool, --arduino-options,
+--arduino-libraries. Exit codes: 0 fine, 1 findings, stale files or a stop of
+flash for safety, 2 a wrong call or a failure.";

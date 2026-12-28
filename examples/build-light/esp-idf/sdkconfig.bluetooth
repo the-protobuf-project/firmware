@@ -1,0 +1,12 @@
+# The build light over Bluetooth: what differs from sdkconfig.defaults, which is read first (fw build --wiring firmware.bluetooth.yaml passes both).
+# The radio, with NimBLE as the one stack, in the role of the peripheral only: Link needs no more, and this saves flash and memory.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=n
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+# The stack of NimBLE's task: the figure of Link's example for this board (its write callback copies a unit of up to 514 bytes).
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=5120
+# Link is not on USB here, so the console is: "fw watch" shows the lines of the start, and why Bluetooth did not start if it did not.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

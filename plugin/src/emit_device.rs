@@ -90,8 +90,11 @@ pub fn reach_param(p: &Proj) -> String {
     format!(", tpp::fw::Reach reach = ::{}::kReach", p.name)
 }
 
-/// Makes an entry say that its link is a cable: both entries open a serial line.
+/// Makes an entry say that its link is a cable, when it opens a serial line. Over Bluetooth it says nothing: bind then takes kReach, the radio.
 pub fn entry(text: &str) -> String {
+    if text.contains("bluetooth::Connect(") {
+        return text.to_owned();
+    }
     text.replace(
         "app.bind(conn.value(), runner)",
         "app.bind(conn.value(), runner, tpp::fw::Reach::Cable)",

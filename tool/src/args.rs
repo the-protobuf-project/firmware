@@ -48,38 +48,9 @@ pub struct Args {
     pub lose: bool,
     /// `--image`: also make the flashable image (ESP-IDF's own bin step).
     pub image: bool,
-    /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...).
+    /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...), and `wiring` (variant.rs).
     pub flags: BTreeMap<String, String>,
 }
-
-/// The usage text.
-pub const USAGE: &str = "\
-usage: fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
-       fw check    [--project DIR] [--release] [--runtime DIR]
-       fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
-       fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
-       fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
-       fw help | fw version
-
-generate  makes gen/ (Link for the device and the host, nanopb, the wiring table)
-          --check        write nothing; exit 1 when gen/ or link.lock is not current
-          --update-lock  append the rows of new methods to link.lock (first run)
-check     reads firmware.yaml and prints every finding; exit 1 when there is one
-build     checks gen/ is current, then runs the framework's own build into build/BOARD-FRAMEWORK/
-          --image        also make the flashable image (needs esptool 5.x for ESP-IDF 6.1)
-flash     build, find the board, read the chip, compare, save the flash, write, restart
-          --dry-run      print every command in order, with the reason; run none that touches a board
-          --yes          answer the question \"Write?\"; never the comparison of chip and flash size
-          --lose-owner-and-settings  write although what the board has stored is lost, and empty nvs then
-watch     prints the command that shows the board's console, then runs it (--dry-run: only prints)
-
-Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
---protoc-gen-firmware, --nanopb-dir, --python, --inc-google, --inc-buf, --fw-proto,
---runtime, --idf-path, --xtensa-bin, --idf-python, --cmake, --ninja, --esptool,
---esptool-dir, --esp-rom-elfs; for Arduino --arduino-cli, --arduino-data, --arduino-core,
---arduino-core-libs, --arduino-compiler, --arduino-esptool, --arduino-options,
---arduino-libraries. Exit codes: 0 fine, 1 findings, stale files or a stop of
-flash for safety, 2 a wrong call or a failure.";
 
 /// Splits `--name=value` into its two parts.
 fn split(word: &str) -> (&str, Option<&str>) {
@@ -170,7 +141,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 let known = match name {
                     "build" => matches!(cmd, Cmd::Build | Cmd::Flash | Cmd::Watch),
                     "port" => matches!(cmd, Cmd::Flash | Cmd::Watch),
-                    n => n == "project" || spec(n).is_some(),
+                    n => ["project", "wiring"].contains(&n) || spec(n).is_some(),
                 };
                 if !known || matches!(cmd, Cmd::Help | Cmd::Version) {
                     return Err(format!("unknown flag `--{name}`. Run `fw help`."));

@@ -9,6 +9,7 @@ use crate::find::{Where, find};
 use crate::fsx::R;
 use crate::generate;
 use crate::idf_env::{ENTRY_NEEDS, IDF_NEEDS, Idf, defines};
+use crate::variant::Variant;
 use crate::{build_host, build_idf};
 use std::path::{Path, PathBuf};
 
@@ -37,11 +38,15 @@ pub fn generate_gate<'a>(
 }
 
 /// The command to run when generated files are stale, as the user would type it.
-fn hint(project: &Path) -> String {
+fn hint(project: &Path, variant: &Variant) -> String {
     if project == Path::new(".") {
-        "fw generate".to_owned()
+        format!("fw generate{}", variant.flag())
     } else {
-        format!("fw generate --project {}", project.display())
+        format!(
+            "fw generate --project {}{}",
+            project.display(),
+            variant.flag()
+        )
     }
 }
 
@@ -68,11 +73,12 @@ pub fn make(
     image: bool,
     say: &mut Say,
 ) -> R<Built> {
+    let variant = Variant::of(a)?;
     let code = gate(a)?;
     if code != 0 {
         say.stop(format!(
             "fw: the build stops: the generated files are not current. Run `{}` and build again.",
-            hint(&a.project)
+            hint(&a.project, &variant)
         ));
         return Ok(Built::Stop(code));
     }
@@ -82,20 +88,23 @@ pub fn make(
         env,
     };
     let runtime = find(&["runtime"], &a.flags, &w)?;
-    let wiring = match generate::wiring(&a.project, a.release, runtime.get("runtime")) {
+    let wiring = match generate::wiring(a, runtime.get("runtime")) {
         Ok(w) => w,
         Err(findings) => {
             say.stop(format!(
-                "{findings}\nfw: firmware.yaml is refused; nothing was built."
+                "{findings}\nfw: {} is refused; nothing was built.",
+                variant.file()
             ));
             return Ok(Built::Stop(1));
         }
     };
     let (board, framework) = (&wiring.build.board.value, &wiring.build.framework.value);
-    let name = format!("{board}-{framework}");
+    variant.check(framework)?;
+    let name = variant.build(board, framework);
     if let Some(want) = a.build.as_deref().filter(|w| *w != name) {
         return Err(format!(
-            "fw: firmware.yaml has the build `{name}`, not `{want}`. Use --build {name} or leave it out."
+            "fw: {} has the build `{name}`, not `{want}`. Use --build {name} or leave it out.",
+            variant.file()
         ));
     }
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
@@ -110,12 +119,15 @@ pub fn make(
         "esp-idf" if board == "esp32s3" => {
             let ids: Vec<&str> = [IDF_NEEDS, ENTRY_NEEDS].concat();
             let tools = find(&ids, &a.flags, &w)?;
-            let defines = defines(&tools);
+            let mut defines = defines(&tools);
+            variant.define(&mut defines);
+            let entry = project.join(build_idf::ENTRY);
             let job = build_idf::Job {
                 project: &project,
                 name: &wiring.name,
                 out: &out,
                 release: a.release,
+                defaults: &variant.defaults(&entry, a.release),
                 image,
                 defines: &defines,
             };

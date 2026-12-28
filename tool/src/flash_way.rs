@@ -5,12 +5,13 @@
 use crate::arduino_call::{ARDUINO_NEEDS, Arduino};
 use crate::arduino_image::Image;
 use crate::args::Args;
-use crate::build_idf::{ENTRY, defaults, entry};
+use crate::build_idf::{ENTRY, entry};
 use crate::call::Call;
 use crate::esptool::Esptool;
 use crate::find::{Where, find};
 use crate::fsx::R;
 use crate::idf_env::{ENTRY_NEEDS, IDF_NEEDS, Idf, IdfVerb, defines};
+use crate::variant::Variant;
 use protoc_gen_firmware::framework::ARDUINO;
 use std::path::{Path, PathBuf};
 
@@ -22,11 +23,11 @@ pub enum Way {
     Arduino(Box<Arduino>),
 }
 
-/// True when firmware.yaml of the project names the framework arduino. A file that cannot be read is reported later, by the stage that needs it.
-pub fn is_arduino(project: &Path) -> bool {
-    let file = project.join("firmware.yaml");
-    std::fs::read_to_string(&file).is_ok_and(|text| {
-        protoc_gen_firmware::read::read("firmware.yaml", &text)
+/// True when the firmware file of the command names the framework arduino. A file that cannot be read is reported later, by the stage that needs it.
+pub fn is_arduino(a: &Args, project: &Path) -> bool {
+    let name = Variant::of(a).map_or(String::new(), |v| v.file());
+    std::fs::read_to_string(project.join(&name)).is_ok_and(|text| {
+        protoc_gen_firmware::read::read(&name, &text)
             .is_ok_and(|w| w.build.framework.value == ARDUINO)
     })
 }
@@ -34,7 +35,7 @@ pub fn is_arduino(project: &Path) -> bool {
 impl Way {
     /// Finds the tools of the project's framework, and esptool.
     pub fn find(a: &Args, w: &Where, project: &Path) -> R<(Way, Esptool)> {
-        if is_arduino(project) {
+        if is_arduino(a, project) {
             let tools = find(&[ARDUINO_NEEDS, &["esptool"]].concat(), &a.flags, w)?;
             let arduino = Arduino::from(&tools, "esp32s3")?;
             let own = tools.get("arduino-esptool").map(|d| d.join("esptool"));
@@ -56,21 +57,24 @@ impl Way {
         let tools = find(&ids, &a.flags, w)?;
         let idf = Idf::from(&tools)?;
         let et = Esptool::locate(&tools, &idf, project)?;
-        Ok((Way::Idf(idf, defines(&tools)), et))
+        let mut defines = defines(&tools);
+        Variant::of(a)?.define(&mut defines);
+        Ok((Way::Idf(idf, defines), et))
     }
 
     /// The calls of stage 1, the build with the image.
-    pub fn build_calls(&self, project: &Path, name: &str, out: &Path, release: bool) -> Vec<Call> {
-        match self {
+    pub fn build_calls(&self, project: &Path, name: &str, out: &Path, a: &Args) -> R<Vec<Call>> {
+        Ok(match self {
             Way::Idf(idf, defines) => {
                 let e = esp_entry(project);
+                let defaults = Variant::of(a)?.defaults(&e, a.release);
                 vec![
-                    idf.configure(&e, out, &defaults(&e, release), defines),
+                    idf.configure(&e, out, &defaults, defines),
                     idf.build(&e, out, "all"),
                 ]
             }
             Way::Arduino(a) => vec![a.call(name, out, false)],
-        }
+        })
     }
 
     /// The image that the build of the project `name` left in `out`: its files with their places, checked.
