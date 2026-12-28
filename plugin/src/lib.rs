@@ -15,12 +15,16 @@ mod bluetooth_tests;
 pub mod check;
 mod check_pins;
 #[cfg(test)]
+mod check_real_tests;
+#[cfg(test)]
 mod check_tests;
 pub mod claim;
 #[cfg(test)]
 mod claim_tests;
 pub mod config;
 mod config_check;
+#[cfg(test)]
+mod config_encryption_tests;
 #[cfg(test)]
 mod config_tests;
 pub mod config_topics;

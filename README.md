@@ -50,7 +50,7 @@ fw test        # on this computer
 pio run        # the firmware, with PlatformIO; or: fw build
 ```
 
-You own the app, the proto, `firmware.yaml` and the small files in `config/`, which say whether the device uses USB, Bluetooth or a choice between them. Everything
+You own the app, the proto, `firmware.yaml` and the small files in `config/`, which say whether the device uses USB, Bluetooth or a choice between them, and whether the link is encrypted. Everything
 else is generated, `platformio.ini` too. [A new project](docs/new-project.md) has the details.
 
 ## Where to start

@@ -151,6 +151,18 @@ pub fn read(prefix: &str, files: &BTreeMap<String, String>) -> Result<Config, Er
     for (t, name) in TOPICS.iter().zip(&names) {
         let file = shown(name);
         let Some(text) = files.get(name) else {
+            if !t.absent.is_empty() {
+                let at = Loc {
+                    file,
+                    line: 1,
+                    col: 0,
+                };
+                for (k, v) in t.keys.iter().zip(t.absent) {
+                    let (value, at) = ((*v).to_owned(), at.clone());
+                    out.values.insert((t.name, k.name), At { value, at });
+                }
+                continue;
+            }
             return Err(whole(
                 &file,
                 "the file is missing. A project with the folder config/ has one file for each topic; `fw new` in another folder writes a good one to copy.".into(),

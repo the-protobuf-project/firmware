@@ -39,12 +39,15 @@ and writes nothing. Commit both columns.
 
 ## config/
 
-One small file for each topic. Every key must be there, and each fact is in one place: a key of `config/` in `firmware.yaml` (`transports:`, `main_stack:`) is an error.
+One small file for each topic. Every key must be there, and each fact is in one place: a key of `config/` in `firmware.yaml` (`transports:`, `main_stack:`, `encryption:`) is an error. Only
+`encryption.ini` may be missing, in a project that is older than it: that means `enabled = no`.
 
 | Key | Values |
 | --- | --- |
 | `usb.ini` `port` | `usb` (the USB socket of the chip) or `uart0` (GPIO 43 and 44) |
 | `bluetooth.ini` `enabled` | `no`, `yes` or `switchable` |
+| `encryption.ini` `enabled` | `no` or `yes` |
+| `encryption.ini` `key_id` | 0 to 255: the number of the key, the same on the phone or computer |
 | `bluetooth.ini` `start_with` | `usb` or `bluetooth`: what a switchable device uses until the app has chosen |
 | `device.ini` `name` | what phones see: 1 to 29 letters, digits, spaces, `_`, `-`, `.` |
 | `device.ini` `version` | the version of your firmware, 1 to 16 of the same characters |
@@ -69,9 +72,9 @@ The size of the firmware (`firmware.bin` of `pio run`) for the project as `fw ne
 
 | `enabled` | Link runs over | Bytes |
 | --- | --- | --- |
-| `no` | the wire; no Bluetooth code is in the firmware | 245,888 |
-| `yes` | Bluetooth | 472,816 |
-| `switchable` | one of the two; both are in the firmware | 514,944 |
+| `no` | the wire; no Bluetooth code is in the firmware | 246,416 |
+| `yes` | Bluetooth | 473,328 |
+| `switchable` | one of the two; both are in the firmware | 515,536 |
 
 A switchable device keeps its choice in flash and reads it at the start. Your app changes it:
 
@@ -79,26 +82,49 @@ A switchable device keeps its choice in flash and reads it at the start. Your ap
 use_bluetooth(true);   // from the next start on. In C: tpp_fw_use_bluetooth(true)
 ```
 
-It gives an error in a firmware that does not have both. You cannot lock yourself out: when the chosen one cannot start, the device uses the other one, and after
-repeated crashes at the start it takes the wire first. One gap is left: a radio that starts well and that no phone can reach counts as started. So keep a way to
-call `use_bluetooth(false)` that needs no link, a button for example.
+It gives an error in a firmware that does not have both. When the chosen one cannot start, the device uses the other one, and after
+repeated crashes at the start it takes the wire first.
 
-The Bluetooth connection is **not encrypted**, and nobody is asked who they are. `config/encryption.ini` is the name kept for that topic; it does not exist yet.
+> **Give the device a second way back.** A radio that starts and that no phone can reach counts as started, so the device stays on it. Call `use_bluetooth(false)` from
+> something that needs no link: a button that is held for some seconds, for example. Nothing generated does this for you.
+
+## Encryption
+
+Off at first: whoever reaches the port, or is in range of the radio, can use the device and listen. To turn it on:
+
+```sh
+fw key new                    # writes link-key.local: one key, for this one device. git ignores it
+# config/encryption.ini: enabled = yes
+fw build                      # or pio run. Without the key both stop and name the command
+```
+
+Then only a phone or a computer with the same key and the same `key_id` can open a session, over the wire and over Bluetooth. `fw test` works with both values: the host of
+your tests takes the key too. The protection is Link's own; Bluetooth's pairing is not used.
+
+- **Whoever can read the flash can read the key.** So can whoever has the firmware file, the folders `build/` and `.pio/`, or a copy of the flash in `build/backup/`.
+- **Nobody independent has reviewed** the design. It has never run on a board or against a phone.
+- **One key for one device.** With the same key in two devices, one opened device opens both.
+- Back to `no`: the next `fw build` or `fw test` removes every build folder that held the key. `pio run` empties only its own. Saved copies of the flash and `link-key.local` stay.
+- **PlatformIO does not see that the key is another one.** `fw key new` removes the old builds by itself. When you put a key file there, or take it away, by hand, delete `.pio/build` too.
+
+The size of the same firmware with encryption: 345,184 bytes over the wire, 571,136 over Bluetooth and 604,752 with both. With `no`, none of it is in the firmware.
 
 ## Flash it
 
-`fw flash` builds, looks at the board, saves its flash, asks and only then writes ([the steps](../tool/README.md#fw-flash)). `pio run -t upload` writes without all that.
+`fw flash` builds, looks at the board, saves its flash, asks and only then writes ([the steps](../tool/README.md#fw-flash)).
+
+**`pio run -t upload` does none of that.** It does not check the chip, the size of its flash or its security settings, it saves no copy, and it does not ask. What was on the board is gone.
 
 ## Arduino
 
 `fw new lamp --framework arduino` makes a project **without PlatformIO**: PlatformIO's own Arduino is 2.0.17, and its compiler is too old for the C++20 of the library. `fw build`
-builds it with arduino-cli and Espressif's core 4.0.0. It has no `config/`, no Bluetooth and no `fw test`; Link runs on UART0.
+builds it with arduino-cli and Espressif's core 4.0.0. It has no `config/`, no Bluetooth, no encryption and no `fw test`; Link runs on UART0.
 
 ## What was run
 
 Everything in the first block, in C++ and in C, and with the three values of `enabled`, with the network blocked and runtime-cpp from a folder. The Arduino project was built with `fw build`.
 PlatformIO also took runtime-cpp from a git repository on the same computer; it has **not** yet taken it from GitHub, where the parts that these projects need must be merged first.
-The choice between USB and Bluetooth is tested on the simulated chip. **No image of a new project has run on a board yet.**
+Encryption was built with both values, over the wire, over Bluetooth and with both, and switched from yes to no and back; `fw test` ran with it on. The choice between USB and Bluetooth is tested on the simulated chip. **No image of a new project has run on a board yet.**
 
 ## An older project
 

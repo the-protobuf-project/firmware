@@ -4,12 +4,13 @@
 //! must not see. The key is never printed, and an old one is never replaced.
 
 use crate::args::Args;
+use crate::call::Say;
 use crate::fsx::{R, io};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The file of the project that holds the key.
 pub const FILE: &str = "link-key.local";
@@ -83,6 +84,7 @@ pub fn new(a: &Args) -> R<i32> {
     let added = ignore(&a.project)?;
     let path = a.project.join(FILE);
     write(&path)?;
+    forget(&a.project, None)?; // what was built with an older key: PlatformIO does not see that the key is another one
     if added {
         println!("fw: added {FILE} to .gitignore.");
     }
@@ -93,13 +95,52 @@ pub fn new(a: &Args) -> R<i32> {
     Ok(0)
 }
 
+/// The file of a build folder that holds the key (firmware/crypto/encryption.cmake of runtime-cpp writes it). Where it is, objects and images hold the key too.
+const IN_BUILD: &str = "link_key.c";
+
+/// Removes the build folders of the project that hold a key: `out`, and in a project with config/ every one of fw and of PlatformIO. They are only output. Returns those removed.
+fn forget(project: &Path, out: Option<&Path>) -> R<Vec<PathBuf>> {
+    let mut found: Vec<PathBuf> = out.map(Path::to_path_buf).into_iter().collect();
+    if crate::layout::has_config(project) {
+        for dir in ["build", ".pio/build"].map(|d| project.join(d)) {
+            if fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+                let all = io("read", &dir, fs::read_dir(&dir))?;
+                found.extend(all.flatten().map(|e| e.path()));
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found.retain(|d| {
+        fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()) && d.join(IN_BUILD).is_file()
+    });
+    for dir in &found {
+        io("remove", dir, fs::remove_dir_all(dir))?;
+    }
+    Ok(found)
+}
+
+/// Before a build into `out`: with encryption there must be a key; without it no build folder may still hold one from before.
+pub fn ready(project: &Path, out: &Path, encrypted: bool, say: &mut Say) -> R<()> {
+    check(project, encrypted)?;
+    if !encrypted {
+        for dir in forget(project, Some(out))? {
+            say.line(format!(
+                "fw: encryption is off now, so `{}` was removed: it held the key.",
+                dir.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Refuses a build with encryption and no key, before anything is built.
-pub fn check(project: &Path, encrypted: bool) -> R<()> {
+fn check(project: &Path, encrypted: bool) -> R<()> {
     if !encrypted || project.join(FILE).is_file() {
         return Ok(());
     }
     Err(format!(
-        "fw: the firmware file has encryption on, and there is no key: `{}` is missing. Make one with `fw key new --project {}`.",
+        "fw: encryption is on, and there is no key: `{}` is missing. Make one with `fw key new --project {}`.",
         project.join(FILE).display(),
         project.display()
     ))

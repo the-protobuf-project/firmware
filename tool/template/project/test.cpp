@@ -15,7 +15,8 @@ using tpp::link::Rpc;
 
 /// The sizes of the host's link.
 constexpr tpp::link::Limits kHost{.max_packet = 244, .mtu = 244, .channels = @NAME@_host_table::kChannelsNeeded, .max_message = 64, .rx_slots = 1,
-                                  .tx_slots = 1, .max_calls = 2, .handlers = @NAME@_host_table::kRetired.size(), .stream = true, .stream_window = 0};
+                                  .tx_slots = 1, .max_calls = 2, .handlers = @NAME@_host_table::kRetired.size(), .stream = true, .stream_window = 0,
+                                  .secure = @NAME@::v1::kLimits.secure};
 
 /// The device and a host that calls it. Time is a number that the test moves.
 struct Desk {
@@ -39,7 +40,8 @@ struct Desk {
     if (!made) return false;
     device = made.value();
     if (!app.bind(device, runner) || !runner.start(now)) return false;
-    auto met = tpp::link::memory::Use(host_store, wire.b(), {.names = @NAME@_host_table::kNames, .schema_digest = @NAME@_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}});
+    auto met = tpp::link::memory::Use(host_store, wire.b(), {.names = @NAME@_host_table::kNames, .schema_digest = @NAME@_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf},
+                                                               .security = @NAME@::v1::LinkSecurity()});  // the same key as the device, when config/encryption.ini says yes
     if (!met) return false;
     computer = met.value();
     service.emplace(host::@CAMEL@::Use(computer, host::@CAMEL@::Codecs{}));

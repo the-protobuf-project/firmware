@@ -3,4 +3,6 @@
 cmake_minimum_required(VERSION 3.20)
 include("${CMAKE_CURRENT_LIST_DIR}/gen/build/firmware.cmake") # config/, runtime-cpp and the settings of ESP-IDF
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+include("${TPP_RUNTIME_CPP}/firmware/crypto/encryption.cmake") # does nothing unless config/encryption.ini says yes
+tpp_fw_encryption("${CMAKE_CURRENT_LIST_DIR}/gen" "${CMAKE_CURRENT_LIST_DIR}")
 project(@NAME@)

@@ -126,8 +126,8 @@ fn refuses_a_missing_file_an_unknown_one_and_a_local_one_that_configures() {
     f.remove("usb.ini");
     assert!(refused(&f).starts_with("config/usb.ini:1: the file is missing."));
     let mut f = good("no");
-    f.insert("encryption.ini".into(), "[encryption]\n".into());
-    assert!(refused(&f).starts_with("config/encryption.ini:1: fw knows no such file."));
+    f.insert("wifi.ini".into(), "[wifi]\n".into());
+    assert!(refused(&f).starts_with("config/wifi.ini:1: fw knows no such file."));
     let mut f = good("no");
     f.insert(
         "local.ini".into(),

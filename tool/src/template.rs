@@ -46,6 +46,7 @@ pub fn build_files(w: &Wiring) -> Vec<(String, String)> {
         ("NAME", w.name.clone()),
         ("BOARD", w.build.board.value.clone()),
         ("PIO_BOARD", "esp32-s3-devkitc-1".to_owned()), // the one board so far (config_check.rs of the plugin)
+        ("PIO_ABSENT", pio_absent()),
         ("PIO_ARGS", pio_args()),
         ("CHECKS", checks()),
         ("SOURCES", quoted(&sources, " ")),
@@ -100,6 +101,20 @@ pub fn build_files(w: &Wiring) -> Vec<(String, String)> {
     .into()
 }
 
+/// The sections of platformio.ini for a topic whose file may be missing. The file comes later and wins; "absent" is what tpp_absent of firmware.cmake looks for.
+fn pio_absent() -> String {
+    let mut out = String::new();
+    for t in TOPICS.iter().filter(|t| !t.absent.is_empty()) {
+        let head = format!(
+            "; For a project without config/{}.ini.\n[{}]\n",
+            t.name, t.name
+        );
+        let keys = t.keys.iter().map(|k| format!("{} = absent\n", k.name));
+        out += &(head + &keys.collect::<String>() + "\n");
+    }
+    out
+}
+
 /// The lines of platformio.ini that hand each key of config/ to CMake.
 fn pio_args() -> String {
     let line = |t: &str, k: &str| format!("  \"-D{}=${{{t}.{k}}}\"", variable(t, k));
@@ -114,6 +129,13 @@ fn pio_args() -> String {
 fn checks() -> String {
     let mut out = String::new();
     for t in TOPICS {
+        for (k, value) in t.keys.iter().zip(t.absent) {
+            let (v, name) = (variable(t.name, k.name), t.name);
+            out += &format!(
+                "tpp_absent({v} config/{name}.ini \"[{name}] {}\" {value})\n",
+                k.name
+            );
+        }
         for k in t.keys {
             let takes = match k.kind {
                 Kind::Word(words) => format!("WORD {}", words.join(" ")),

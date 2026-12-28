@@ -28,6 +28,10 @@ fn wiring(language: &str, more: &str) -> Wiring {
             include_str!("../template/project/config/bluetooth.ini"),
         ),
         ini(
+            "encryption.ini",
+            include_str!("../template/project/config/encryption.ini"),
+        ),
+        ini(
             "device.ini",
             include_str!("../template/project/config/device.ini"),
         ),
@@ -81,6 +85,8 @@ fn both_builds_get_every_key_of_config() {
             assert!(cmake.contains(&format!("tpp_check({v} ")), "{v}");
         }
     }
+    assert!(pio.contains("[encryption]\nenabled = absent\nkey_id = absent\n"));
+    assert!(cmake.contains("tpp_absent(TPP_CFG_ENCRYPTION_ENABLED config/encryption.ini"));
     assert!(
         !pio.contains("-DTPP_CFG_DEVICE_NAME=Lamp"),
         "a value of config/ is not in a generated file"

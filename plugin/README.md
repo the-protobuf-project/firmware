@@ -97,7 +97,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted, unless the next block is there: anyone in range can use the service.
 
 - Encryption, off by default: the block `encryption:` with `key_id: N` (0 to 255) turns on Link's own protection with a pre-shared key. The entries then set `Limits::secure` and `Config::security`, and one more file,
-  `gen/firmware/encryption.cmake`, tells the build. The key is never in `firmware.yaml` or `gen/`: `fw key new` makes it ([../tool/README.md](../tool/README.md)). Not with `framework: arduino`.
+  `gen/firmware/encryption.cmake`, tells the build. In a project with `config/`, `config/encryption.ini` says it instead and the output is the same for both values. The key is never in `firmware.yaml` or `gen/`: `fw key new` makes it ([../tool/README.md](../tool/README.md)). Not with `framework: arduino`.
   The one place that decides is `src/encryption.rs`. What it protects and what it does not: runtime-cpp, `firmware/README.md`, "Encryption".
 
 - The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and

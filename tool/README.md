@@ -37,8 +37,8 @@ Every command but `new`, `test`, `key`, `help` and `version` also takes `--wirin
 - The texts are in `template/`: `project/` has the files of the owner, `build/` the build files that `fw generate` writes. They are nowhere else.
 - A project with the folder `config/` gets its build files from `fw generate`: `platformio.ini`, `CMakeLists.txt`, `src/` and `host/CMakeLists.txt`, and
   `gen/build/`. `--check` compares them too. They hold no value of `config/`, so an edit there needs no generation. `--wiring` is refused in such a project.
-- The keys of `config/` are one table in the plugin (`src/config_topics.rs`). The lines of `platformio.ini` and the checks in `gen/build/firmware.cmake` are made from it. A new topic,
-  encryption for example, is a new row there, a new file in `template/project/config/` and its use in `template/build/firmware.cmake`.
+- The keys of `config/` are one table in the plugin (`src/config_topics.rs`). The lines of `platformio.ini` and the checks in `gen/build/firmware.cmake` are made from it. A new topic
+  is a new row there (with the values for a project that has no such file yet), a new file in `template/project/config/` and its use in `template/build/firmware.cmake`.
 - `fw test` runs the check, builds `host/` into `build/host` and runs the tests of `test/*.cpp`. It needs `TPP_RUNTIME`.
 
 ## fw generate
@@ -139,10 +139,11 @@ A project can have a second wiring file beside `firmware.yaml`, for example `fir
 
 ## fw key new
 
-Makes the key of a device whose `firmware.yaml` has `encryption:`: 32 bytes from the random generator of the operating system, as 64 hex digits in `DIR/link-key.local`.
+Makes the key of a device with encryption (`config/encryption.ini`, or `encryption:` in `firmware.yaml`): 32 bytes from the random generator of the operating system, as 64 hex digits in `DIR/link-key.local`.
 
 - Only you can read the file (mode 0600), and the command adds it to the project's `.gitignore` when no line covers it. It never prints the key and never replaces a file that is there.
 - `fw build` stops without it and names this command. The key goes into the image through a file below `build/`, never through `gen/`.
+- In a project with `config/`, the build folders of an older key are removed, those of PlatformIO too. A build with encryption off removes every build folder that held a key. Saved copies of the flash stay.
 - Give the phone or the computer the same file and the same `key_id`. Use one key for one device.
 - **Whoever can read the flash can read the key**, and so can whoever has the image, the folder `build/` or a copy that `fw flash` saved. There is no flash encryption, and Link's design has had no independent review.
 

@@ -9,7 +9,7 @@ Firmware for the ESP32-S3, made with `fw new`. You write what the device does; t
 | `@APPFILE@` | what the device does: one function for each method |
 | `proto/@NAME@/v1/@NAME@.proto` | what a computer or a phone can ask of it |
 | `firmware.yaml` | what is wired to which pin. **Check the pin of the LED on your board** |
-| `config/*.ini` | USB or Bluetooth, the name, the console, the build options. Each key has a comment |
+| `config/*.ini` | USB or Bluetooth, encryption, the name, the console, the build options. Each key has a comment |
 | `test/` | tests that run on your computer |
 | `link.yaml` | rules of the connection; leave it as it is at first |
 
@@ -24,6 +24,8 @@ fw build --image              # the same firmware, with ESP-IDF itself
 fw flash                      # builds, checks the board, saves its flash, asks, writes
 ```
 
+`pio run -t upload` writes too, but without the checks and the saved copy of `fw flash`.
+
 - After an edit of `@APPFILE@` or `config/`: build again.
 - After an edit of `firmware.yaml`: `fw generate`, then build.
 - After a new method in the proto: `fw generate --update-lock`, then build.
@@ -32,6 +34,8 @@ fw flash                      # builds, checks the board, saves its flash, asks,
 
 `config/bluetooth.ini` has the answer: `enabled = no`, `yes` or `switchable`. With `switchable` the device has both and uses one at a time; your app changes it with
 @SWITCHCALL@, and the next start follows.
+
+Any phone in range can use the device over Bluetooth, unless `config/encryption.ini` says `enabled = yes`. Then make a key once with `fw key new`, and read the comments in that file.
 
 ## Where runtime-cpp comes from
 

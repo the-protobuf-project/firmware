@@ -36,17 +36,32 @@ pub fn test(
     let runtime = tools.get("runtime").ok_or(
         "fw: runtime-cpp is missing: set TPP_RUNTIME or pass --runtime DIR, the checkout that holds link/ and firmware/.",
     )?;
+    let s = |p: &Path| p.display().to_string();
     let (cmake, out) = (tools.need("cmake")?, project.join("build/host"));
     real(&project, &out)?;
+    let config = protoc_gen_firmware::config::load(&s(&project.join("firmware.yaml")))?;
+    let config = config.ok_or("fw: the folder config/ is gone.")?;
+    let encrypted = config.get("encryption", "enabled") == "yes";
+    crate::key::ready(&project, &out, encrypted, say)?;
     io("make the folder", &out, fs::create_dir_all(&out))?;
-    let s = |p: &Path| p.display().to_string();
-    let configure = vec![
+    let mut configure = vec![
         "-S".to_owned(),
         s(&project.join("host")),
         "-B".into(),
         s(&out),
         format!("-DTPP_RUNTIME_CPP={}", s(runtime)),
     ];
+    configure.extend(
+        config
+            .defines()
+            .into_iter()
+            .filter(|d| d.contains("_ENCRYPTION_")),
+    );
+    if encrypted {
+        let idf = find(&["idf-path"], &a.flags, &w)?; // its Mbed TLS 4 is the cryptography of the computer too
+        let tls = idf.need("idf-path")?.join("components/mbedtls/mbedtls");
+        configure.push(format!("-DTPP_MBEDTLS4_DIR={}", s(&tls)));
+    }
     say.line(format!(
         "fw: building the project for this computer into {}",
         out.display()

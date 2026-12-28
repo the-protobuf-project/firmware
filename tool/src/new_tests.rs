@@ -103,6 +103,7 @@ fn without_the_tools_the_files_of_the_owner_are_there_and_the_message_says_how_t
         "link.yaml",
         "config/usb.ini",
         "config/bluetooth.ini",
+        "config/encryption.ini",
         "config/device.ini",
         "test/lamp_test.cpp",
         "README.md",

@@ -13,7 +13,7 @@ function(tpp_check var what kind)
   elseif(kind STREQUAL "NUMBER")
     list(GET ARGN 0 min)
     list(GET ARGN 1 max)
-    if("${v}" MATCHES "^[1-9][0-9]*$" AND NOT v LESS min AND NOT v GREATER max)
+    if("${v}" MATCHES "^(0|[1-9][0-9]*)$" AND NOT v LESS min AND NOT v GREATER max)
       set(good TRUE)
     endif()
   else()
@@ -27,6 +27,16 @@ function(tpp_check var what kind)
     message(FATAL_ERROR "${what} is '${v}'. It takes a ${kind} of: ${allowed}. \"fw check\" names the line. (Build with \"pio run\" or \"fw build\", which read config/.)")
   endif()
 endfunction()
+
+# A topic that is younger than the project. Without its file platformio.ini says "absent" and the value is this one; with the file, each key must be in it.
+macro(tpp_absent var file what value)
+  if("${${var}}" STREQUAL "absent")
+    if(EXISTS "${tpp_root}/${file}")
+      message(FATAL_ERROR "${file} has no ${what}. \"fw check\" names the line.")
+    endif()
+    set(${var} "${value}")
+  endif()
+endmacro()
 @CHECKS@
 if(TPP_CFG_BLUETOOTH_ENABLED STREQUAL "yes")
   set(tpp_wire 0)
@@ -64,7 +74,7 @@ if(TPP_PIO_ENV)
     endif()
   endforeach()
 endif()
-if(NOT EXISTS "${TPP_RUNTIME_CPP}/firmware/include/tpp/firmware/transport.hpp")
+if(NOT EXISTS "${TPP_RUNTIME_CPP}/firmware/crypto/encryption.cmake")
   message(FATAL_ERROR "runtime-cpp is not at '${TPP_RUNTIME_CPP}', or it is older than this project needs. fw build takes it from TPP_RUNTIME or --runtime; for pio run see README.md.")
 endif()
 set(ENV{TPP_RUNTIME_CPP} "${TPP_RUNTIME_CPP}")
@@ -85,9 +95,10 @@ file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/tpp/firmware_build.h" @ONLY CONTENT [
 #define TPP_FW_PORT "@TPP_CFG_USB_PORT@"
 #define TPP_FW_NAME "@TPP_CFG_DEVICE_NAME@"
 #define TPP_FW_VERSION "@TPP_CFG_DEVICE_VERSION@"
+#define TPP_FW_LINK_KEY_ID @TPP_CFG_ENCRYPTION_KEY_ID@
 ]])
 
-# The settings of ESP-IDF.
+# The settings of ESP-IDF. Those of encryption come after them, from runtime-cpp's firmware/crypto/encryption.cmake.
 set(PROJECT_VER "${TPP_CFG_DEVICE_VERSION}")
 file(READ "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults" tpp_settings)
 if(tpp_bluetooth)

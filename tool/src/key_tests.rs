@@ -1,8 +1,9 @@
 //! Tests of `fw key new` and of a build that has no key.
 
 use crate::args::{Cmd, parse};
+use crate::call::Say;
 use crate::fsx::Scratch;
-use crate::key::{FILE, check, new};
+use crate::key::{FILE, new, ready};
 use crate::testutil::temp;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -91,12 +92,58 @@ fn it_needs_a_project_and_takes_no_other_word() {
 #[test]
 fn a_build_with_encryption_and_no_key_names_the_command() {
     let p = project("key-build", None);
-    assert_eq!(check(&p.0, false), Ok(()));
-    let e = check(&p.0, true).expect_err("no key");
+    let check = |on| ready(&p.0, &p.0.join("build/b"), on, &mut Say::new(false));
+    assert_eq!(check(false), Ok(()));
+    let e = check(true).expect_err("no key");
     assert!(
         e.contains(&format!("fw key new --project {}", p.0.display())),
         "{e}"
     );
     run(&p.0).expect("makes");
-    assert_eq!(check(&p.0, true), Ok(()));
+    assert_eq!(check(true), Ok(()));
+}
+
+/// Makes build folders with and without the C file of the key.
+fn built(p: &Path) {
+    for (dir, file) in [
+        ("build/a", "link_key.c"),
+        ("build/b", "link_key.c"),
+        ("build/backup", "flash.bin"),
+        (".pio/build/esp32s3", "link_key.c"),
+    ] {
+        crate::testutil::put(&p.join(dir).join(file), "x");
+    }
+}
+
+#[test]
+fn a_build_without_encryption_leaves_no_folder_that_holds_the_key() {
+    let p = project("key-off", None);
+    let is = |d: &str| p.0.join(d).exists();
+    let go = |on| ready(&p.0, &p.0.join("build/a"), on, &mut Say::new(false));
+    built(&p.0);
+    assert_eq!(go(false), Ok(()));
+    assert!(
+        !is("build/a") && is("build/b") && is(".pio/build/esp32s3"),
+        "without config/ the other builds have a key of their own right"
+    );
+    fs::create_dir(p.0.join("config")).expect("makes");
+    built(&p.0);
+    fs::write(p.0.join(FILE), "k").expect("writes");
+    assert_eq!(go(true), Ok(()));
+    assert!(is("build/a") && is("build/b"), "encryption is on");
+    assert_eq!(go(false), Ok(()));
+    assert!(!is("build/a") && !is("build/b") && !is(".pio/build/esp32s3"));
+    assert!(
+        is("build/backup") && p.0.join(FILE).is_file(),
+        "a saved flash and the key itself stay"
+    );
+}
+
+#[test]
+fn a_new_key_removes_what_was_built_with_the_old_one() {
+    let p = project("key-again", None);
+    fs::create_dir(p.0.join("config")).expect("makes");
+    built(&p.0);
+    assert_eq!(run(&p.0), Ok(0));
+    assert!(!p.0.join(".pio/build/esp32s3").exists() && p.0.join("build/backup").exists());
 }

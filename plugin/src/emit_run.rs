@@ -80,6 +80,12 @@ pub fn render_all(
         if let Some(key) = &w.encryption {
             app = encryption::add(app, key.value)?;
             files.push((encryption::MARKER.into(), encryption::marker(&hash_head)));
+        } else if w.config.is_some() {
+            app = encryption::add_switch(app)?;
+            files.push((
+                encryption::MARKER.into(),
+                encryption::marker_switch(&hash_head),
+            ));
         }
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);

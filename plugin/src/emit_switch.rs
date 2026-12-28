@@ -12,7 +12,8 @@ const ENTRY: &str = r#"@HEAD@
 //   TPP_FW_HAS_WIRE, TPP_FW_HAS_BLUETOOTH  1 or 0: which of the two are in the program
 //   TPP_FW_START_BLUETOOTH                 1 or 0: with both, which one a device uses that nobody told otherwise
 //   TPP_FW_PORT, TPP_FW_NAME               the port of the wire; the name that phones see
-// The Bluetooth connection is not encrypted and nobody is asked who they are: any phone in range can use the service.
+// config/encryption.ini says who can use the service over Bluetooth. enabled = yes: a phone without the key of this device can connect, and Link then opens no session.
+// enabled = no: nothing is encrypted and nobody is asked who they are, so any phone in range can use it. Bluetooth's own pairing is not used in either case.
 
 #include <cstdio>
 

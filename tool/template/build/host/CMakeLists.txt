@@ -7,7 +7,7 @@ get_filename_component(tpp_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
 set(TPP_RUNTIME_CPP "" CACHE PATH "The runtime-cpp checkout that holds link/ and firmware/")
 option(TPP_SANITIZE "Build everything with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-if(NOT EXISTS "${TPP_RUNTIME_CPP}/firmware/include/tpp/firmware/transport.hpp")
+if(NOT EXISTS "${TPP_RUNTIME_CPP}/firmware/crypto/encryption.cmake")
   message(FATAL_ERROR "runtime-cpp is not at '${TPP_RUNTIME_CPP}', or it is older than this project needs. fw test takes it from TPP_RUNTIME or --runtime.")
 endif()
 set(TPP_NANOPB_DIR "${tpp_root}/gen/build/nanopb" CACHE PATH "nanopb's run-time files, copied by fw generate" FORCE)
@@ -22,6 +22,14 @@ if(TPP_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
 endif()
+
+# config/encryption.ini, which fw test hands over. With yes the device and the host of your tests have the key of link-key.local, and Mbed TLS 4 is needed (TPP_MBEDTLS4_DIR).
+set(TPP_CFG_ENCRYPTION_ENABLED no CACHE STRING "config/encryption.ini, enabled")
+set(TPP_CFG_ENCRYPTION_KEY_ID 1 CACHE STRING "config/encryption.ini, key_id")
+include("${TPP_RUNTIME_CPP}/firmware/crypto/encryption.cmake")
+tpp_fw_encryption("${tpp_root}/gen" "${tpp_root}")
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/tpp/firmware_build.h" CONTENT "#define TPP_FW_LINK_KEY_ID ${TPP_CFG_ENCRYPTION_KEY_ID}\n")
+
 set(TPP_BUILD_TESTS OFF CACHE BOOL "" FORCE) # those of runtime-cpp
 add_subdirectory("${TPP_RUNTIME_CPP}/firmware" firmware)
 
@@ -31,7 +39,7 @@ target_compile_options(@NAME@_warnings INTERFACE -Wall -Wextra -Wpedantic -Wconv
 # The messages, and what is compiled beside your app.
 file(GLOB_RECURSE tpp_messages CONFIGURE_DEPENDS "${tpp_root}/gen/nanopb/*.pb.c")
 add_library(@NAME@_app STATIC ${tpp_messages}@HOST_APP@)
-target_include_directories(@NAME@_app PUBLIC @HOST_INCLUDES@)
+target_include_directories(@NAME@_app PUBLIC @HOST_INCLUDES@ "${CMAKE_BINARY_DIR}/tpp")
 target_compile_options(@NAME@_app PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
 target_link_libraries(@NAME@_app PUBLIC tpp::link_nanopb tpp::firmware tpp::link_cpp PRIVATE @NAME@_warnings@HOST_DEVICE@)
 

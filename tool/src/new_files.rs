@@ -94,6 +94,10 @@ pub fn files(w: &Wish) -> Vec<(String, String)> {
                 include_str!("../template/project/config/usb.ini"),
             ),
             (
+                "config/encryption.ini",
+                include_str!("../template/project/config/encryption.ini"),
+            ),
+            (
                 "config/bluetooth.ini",
                 include_str!("../template/project/config/bluetooth.ini"),
             ),

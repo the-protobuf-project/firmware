@@ -1,7 +1,7 @@
 //! What the folder config/ can say: one file for each topic, one section with
 //! the same name in it, and what each key accepts. This table is the one place:
 //! the reader, the -D variables, platformio.ini and the checks of the CMake
-//! build are made from it. A new topic is a new row (such as encryption).
+//! build are made from it. A new topic is a new row.
 
 /// What a key accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub struct Topic {
     pub name: &'static str,
     /// The keys. Each must be in the file, so that no default is hidden anywhere.
     pub keys: &'static [Key],
+    /// The value of each key when the whole file is not there, for a topic that is younger than the first projects; empty when the file must be there.
+    pub absent: &'static [&'static str],
 }
 
 /// The most bytes of the name in the air: a scan response has room for 29.
@@ -43,6 +45,7 @@ pub const TOPICS: &[Topic] = &[
             name: "port",
             kind: Kind::Word(&["usb", "uart0"]),
         }],
+        absent: &[],
     },
     Topic {
         name: "bluetooth",
@@ -56,6 +59,21 @@ pub const TOPICS: &[Topic] = &[
                 kind: Kind::Word(&["usb", "bluetooth"]),
             },
         ],
+        absent: &[],
+    },
+    Topic {
+        name: "encryption",
+        keys: &[
+            Key {
+                name: "enabled",
+                kind: Kind::Word(&["no", "yes"]),
+            },
+            Key {
+                name: "key_id",
+                kind: Kind::Number(0, 255),
+            },
+        ],
+        absent: &["no", "1"],
     },
     Topic {
         name: "device",
@@ -85,6 +103,7 @@ pub const TOPICS: &[Topic] = &[
                 kind: Kind::Word(&["4MB", "8MB", "16MB"]),
             },
         ],
+        absent: &[],
     },
 ];
 
@@ -100,7 +119,7 @@ impl Kind {
             Kind::Word(words) => words.contains(&v),
             Kind::Number(min, max) => {
                 v.bytes().all(|b| b.is_ascii_digit())
-                    && !v.starts_with('0')
+                    && (v == "0" || !v.starts_with('0'))
                     && v.parse::<u32>().is_ok_and(|n| (min..=max).contains(&n))
             }
             Kind::Text(max) => {

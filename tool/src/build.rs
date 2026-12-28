@@ -110,7 +110,12 @@ pub fn make(
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
     let out: PathBuf = project.join("build").join(&name);
     real(&project, &out)?;
-    crate::key::check(&project, wiring.encryption.is_some())?;
+    crate::key::ready(
+        &project,
+        &out,
+        protoc_gen_firmware::encryption::is_on(&wiring),
+        say,
+    )?;
     let info = match framework.as_str() {
         "host" => {
             let tools = find(&["cmake"], &a.flags, &w)?;

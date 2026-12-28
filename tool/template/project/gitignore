@@ -3,3 +3,5 @@ build/
 .pio/
 # Where this computer has its own copy of runtime-cpp.
 config/local.ini
+# The key of the device (fw key new): a secret.
+link-key.local
