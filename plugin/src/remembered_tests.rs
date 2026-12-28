@@ -152,3 +152,25 @@ fn the_name_the_number_and_the_count_have_limits() {
     let five = (1..=5).map(|n| field(&format!("a{n}"), n, "bool", &[]));
     refused(five.collect(), "at most 4 values");
 }
+
+#[test]
+fn with_a_claim_the_values_follow_it_and_without_one_they_are_only_loaded() {
+    let base = "#include \"tpp/firmware.hpp\"\n  tpp::fw::Store store;  ///< Values that survive a restart.\n    return st ? this->bind_runner(conn, runner) : st;\n";
+    let all = [one(field("speed", 1, "int32", &[]))];
+    let p = crate::emit_model::Proj::default();
+    let add = |claim| crate::emit_remembered::add(base.into(), &p, &all, claim).expect("added");
+    let with = add(true);
+    let hook = with.find("claim.on_remembered(").expect("the hook");
+    let load = with
+        .find("remembered.speed.load(runner, claim.kept());")
+        .expect("the load");
+    assert!(
+        hook < load && with.contains("remembered.speed.follow(counts);"),
+        "{with}"
+    );
+    let without = add(false);
+    assert!(
+        without.contains("    remembered.speed.load(runner);\n") && !without.contains("claim"),
+        "{without}"
+    );
+}

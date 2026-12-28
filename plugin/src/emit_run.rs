@@ -76,7 +76,7 @@ pub fn render_all(
             proj.remembered = crate::remembered::values(f)?;
         }
         if !proj.remembered.is_empty() {
-            app = crate::emit_remembered::add(app, &proj, &proj.remembered)?;
+            app = crate::emit_remembered::add(app, &proj, &proj.remembered, w.claim.is_some())?;
             files.push((
                 format!("{stem}.remembered.hpp"),
                 crate::emit_remembered::remembered_hpp(&proj, &proj.remembered, &head),

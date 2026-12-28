@@ -82,7 +82,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 
 - The claim, off by default: the line `claim: BUTTON` at the top of
   `firmware.yaml` names a wired button. A new device then waits, outputs safe,
-  until a host sends the command `claim`; holding the button gives the claim up. That is a factory reset: the settings and their secrets are erased first.
+  until a host sends the command `claim`; holding the button gives the claim up. That is a factory reset: the settings, their secrets and the remembered values are erased first.
   The store keeps room for the claim and the settings: an application's own keys are refused before it is used (on NVS that is likely, not guaranteed).
   Without the line the output is unchanged. **The claim is a flag and no
   protection: it has no secret.**
@@ -114,7 +114,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 
 - What the device remembers over a power cut: each field of a top-level message `Remembered` in the project's proto, a value of its own. The message is found by its name, as `Settings` is, so
   no option and no import is needed, and a field can be renamed freely. One more file, `NAME.remembered.hpp`, has the values with their store keys (1000 + the field number); the application base gets
-  the member `remembered` and loads it before `started()`. In C++: `remembered.color.get(v)`, `.keep(v)`, `.forget()`; in C: `NAME_remembered_color_get(app, &v)`, `_keep`, `_forget`.
+  the member `remembered` and loads it before `started()`. With `claim:` they belong to the owner: a factory reset and a claim erase them, those of fields that are gone too. In C++: `remembered.color.get(v)`, `.keep(v)`, `.forget()`; in C: `NAME_remembered_color_get(app, &v)`, `_keep`, `_forget`.
   A field is a number, a bool, an enum, a message, or a string with `max_bytes` (a `char` array in both languages). A message with strings, bytes or lists in it must be one that a method carries, because only those have
   bounds. Not taken: lists, maps, `oneof` members, a field of type `bytes`, types of another file, field numbers above 999, and more than 4 fields, the room that the smallest store has. The shape number of a value
   covers its types, field numbers, rules and enum numbers: when one of them changes, the stored value is ignored after the update. No method carries the message, so Link's ids and the digest stay as they are.

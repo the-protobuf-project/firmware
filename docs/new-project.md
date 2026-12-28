@@ -72,8 +72,8 @@ remembered.brightness.forget();
 ```
 
 The flash is written once the value stood still for 2 seconds, and at most once in 10 seconds, so call `keep` as often as you like; a power cut in the first seconds can lose the last change.
-At most 4 fields: put values that belong together in one message. After an update that changes a field's type or rules its old value is ignored. A factory reset does not erase
-these values: call `forget()` for that. [All the rules](../plugin/README.md).
+At most 4 fields: put values that belong together in one message. After an update that changes a field's type or rules its old value is ignored. With the line
+`claim:` in `firmware.yaml` the values belong to the owner: a factory reset and a new claim erase them. Without it only `forget()` does. [All the rules](../plugin/README.md).
 
 ## config/
 

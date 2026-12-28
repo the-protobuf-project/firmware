@@ -50,8 +50,8 @@ pub fn remembered_hpp(p: &Proj, values: &[Value], head: &str) -> String {
     o
 }
 
-/// Adds the values to the text of NAME.app.hpp, after the claim and the settings.
-pub fn add(mut text: String, p: &Proj, values: &[Value]) -> Result<String, String> {
+/// Adds the values to the text of NAME.app.hpp, after the claim and the settings. With a claim they count only while the device has a kept owner.
+pub fn add(mut text: String, p: &Proj, values: &[Value], claim: bool) -> Result<String, String> {
     let t = &mut text;
     swap(
         t,
@@ -75,10 +75,18 @@ pub fn add(mut text: String, p: &Proj, values: &[Value]) -> Result<String, Strin
         ),
     )?;
     let bound = "    return st ? this->bind_runner(conn, runner) : st;\n";
-    let load: String = values
-        .iter()
-        .map(|v| format!("    remembered.{}.load(runner);\n", v.name))
-        .collect();
+    let each = |line: &dyn Fn(&str) -> String| -> String {
+        values.iter().map(|v| line(&v.name)).collect()
+    };
+    let load = if claim {
+        format!(
+            "    claim.on_remembered(tpp::fw::Hook<bool>([this](bool counts) {{  // a factory reset and a claim erase them\n{}    }}));\n{}",
+            each(&|n| format!("      remembered.{n}.follow(counts);\n")),
+            each(&|n| format!("    remembered.{n}.load(runner, claim.kept());\n"))
+        )
+    } else {
+        each(&|n| format!("    remembered.{n}.load(runner);\n"))
+    };
     swap(t, bound, &format!("{load}{bound}"))?;
     Ok(text)
 }
