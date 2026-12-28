@@ -14,7 +14,7 @@ board** (see "Tested with fakes only" below). `new` does not exist yet.
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
 $ fw check    [--project DIR] [--release] [--runtime DIR]
 $ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
-$ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
+$ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release] [TOOL FLAGS]
 $ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
 $ fw help | fw version
 ```
@@ -125,7 +125,7 @@ With `framework: arduino` in `firmware.yaml`, `fw build` makes `build/esp32s3-ar
 | `hardware/espressif/esp32` | a link to the unpacked core, only with `--arduino-core` |
 | `out/`, `cache/`, `downloads/`, `arduino-cli.yaml` | what arduino-cli writes, and its settings |
 
-- Only files that changed are written, and a file of `NAME/` or `libraries/` that is no longer wanted is removed. **Do not edit there:** the next build writes it again. A link in there is removed and not followed. fw writes nothing outside this folder.
+- Only files that changed are written, and a file of `NAME/` or `libraries/` that is no longer wanted is removed. **Do not edit there:** the next build writes it again. A link in there is removed and not followed, and a file is replaced by a new one, so a hard link does not carry the change elsewhere. fw writes nothing outside this folder. When `build/` or `build/BOARD-FRAMEWORK/` is itself a link, `fw build` and `fw flash` stop (with every framework).
 - arduino-cli runs with a proxy that nobody listens on, and with its folders inside `build/`. fw never installs a core or a library and never calls `upload`.
 - **A usual install** (the board package `esp32` by Espressif, installed with the Boards Manager) needs no flag but arduino-cli on the PATH. This way was tested only as the arguments of the call: the computer it was written on has no such install.
 - **Unpacked files**: `--arduino-core`, with `--arduino-core-libs`, `--arduino-compiler` and `--arduino-esptool`. The real builds were made this way, with the core 4.0.0 and arduino-cli 1.6.1.
@@ -146,7 +146,7 @@ listed too, unless it is one of the core.
 ## fw flash
 
 ```console
-$ fw flash [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release]
+$ fw flash [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release]
 ```
 
 The ten stages of the design (E), for the ESP32-S3. Each stop prints why; nothing is
@@ -159,10 +159,17 @@ written to the board before stage 7.
 | 4 | secure boot or flash encryption on, or Secure Download Mode, or an answer fw does not understand: stop, exit 1 | `esptool --port P get_security_info` |
 | 5 | shows board and build side by side (chip, flash size, security, build, backup file and the floor of its time); a different chip or flash size stops with no way on; then `Write? [y/N]`. `--yes` answers only the question. Without `--yes` and without a terminal: stop | none |
 | 6 | save the whole flash to `build/backup/MAC-YYYYMMDD-HHMMSS.bin`, file mode 0600 (made before esptool writes into it); the size must be exactly the flash size, else failure (nothing written; the file is left and named) | `esptool --port P -b 921600 read_flash 0 SIZE FILE` |
-| 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own); an Arduino build: `esptool --chip esp32s3 --port P -b 921600 write_flash ...` with the four files and the addresses of `out/flash_args`, which must fit into the flash and not overlap |
+| 6, after the save | looks into the save: would the owner and the settings on the board (its partition `nvs`) be lost? See below | none |
+| 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own); an Arduino build: `esptool --chip esp32s3 --port P -b 921600 write_flash ...` with the four files and the addresses of `out/flash_args`. Each must be at its place: boot loader 0x0, partition table 0x8000, `boot_app0.bin` at `otadata`, the program at the start of its partition and not larger than it (the built partition table says where; `app/partitions.csv` may change it), and nothing else. A `PartitionScheme` without `otadata` is refused, also by `fw build` |
 | 8 | restart: esptool's reset when the write ends | none |
 | 9 | says how to watch: `fw watch --port P` | none |
 | 10 | one line: what, where, backup, time (UTC) | none |
+
+**The owner and the settings.** They are in the partition `nvs`. ESP-IDF's default puts it at 0x9000 to 0xefff, Arduino's at 0x9000 to 0xdfff, so changing the
+framework of a board that has an owner can lose them. fw reads the partition table of the board from the save (at 0x8000) and stops, exit 1, when this build has
+`nvs` at another place, of another size or name, or writes a file over that of the board, or when the board's table cannot be read. It does not stop when that `nvs` is
+empty (all 0xFF). `--lose-owner-and-settings` goes on all the same: fw then asks `Write, and lose them? [y/N]`, which `--yes` answers. The checksum of the table is not
+computed. A build of ESP-IDF that puts its table at another address than 0x8000 always counts as different.
 
 A failed write says where the backup is and how to put it back
 (`esptool --port P write_flash 0 FILE`, spelled for the version; `fw` has no restore
