@@ -79,6 +79,10 @@ pub fn render_all(
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);
         let mut board = match w.build.framework.value.as_str() {
+            framework::ESP_IDF if w.config.is_some() => Some((
+                "app_main.cpp",
+                crate::emit_switch::app_main_cpp(&proj, &head),
+            )),
             framework::ESP_IDF => Some(("app_main.cpp", emit_entry::app_main_cpp(&proj, &head))),
             framework::ARDUINO => Some(("ino", crate::emit_sketch::sketch(&proj, &head))),
             _ => None,

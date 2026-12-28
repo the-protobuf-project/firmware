@@ -1,60 +1,23 @@
 //! Reads firmware.yaml into the model of model.rs: the shape only (keys, kinds
 //! of value). The rules about the wiring are in check.rs.
 
+use crate::config::Config;
 use crate::error::Error;
 use crate::keys;
-use crate::model::{At, Build, Language, Setting, Switches, Wiring};
+use crate::model::{At, Language, Setting, Switches, Wiring};
 use crate::names::{self, Kind};
+use crate::read_build::build;
 use crate::read_cx::{Cx, find, plain_block};
 use crate::read_part::part;
-use crate::yaml::{self, Node, Value};
+use crate::yaml::{self, Node};
 
-/// Reads a word that becomes a folder name or a text in the generated files, by the one rule of names.rs.
-fn word_name(cx: &Cx, n: &Node, path: &str) -> Result<String, Error> {
-    let w = cx.word(n, path, &[])?;
-    match names::check(Kind::Word, &cx.loc(n.pos), path, w) {
-        Some(e) => Err(e),
-        None => Ok(w.to_owned()),
-    }
-}
-
-/// Reads the build: block.
-fn build(cx: &Cx, at: yaml::Pos, n: &Node) -> Result<Build, Error> {
-    let map = cx.map(n, "build")?;
-    keys::check(cx.file, "build", map, keys::BUILD)?;
-    let hint = "Write the name of Link's board folder, such as esp32s3.";
-    let board = cx.required(map, at, "build.", "board", hint)?;
-    let fw = cx.required(
-        map,
-        at,
-        "build.",
-        "framework",
-        "Write the framework, such as esp-idf.",
-    )?;
-    let tr = cx.required(
-        map,
-        at,
-        "build.",
-        "transports",
-        "Write a list, such as [serial].",
-    )?;
-    let Value::List(items) = &tr.value else {
-        return Err(cx.bad(tr, "build.transports", "a list such as [serial]"));
-    };
-    let ok = ["serial", "usb", "bluetooth", "memory", "udp"];
-    let transports = items.iter().map(|i| {
-        cx.word(i, "build.transports", &ok)
-            .map(|w| cx.at(w.to_owned(), i))
-    });
-    Ok(Build {
-        board: cx.at(word_name(cx, board, "build.board")?, board),
-        framework: cx.at(word_name(cx, fw, "build.framework")?, fw),
-        transports: transports.collect::<Result<_, _>>()?,
-    })
-}
-
-/// Reads firmware.yaml text. file names it in the messages.
+/// Reads firmware.yaml text of a project without config/. file names it in the messages.
 pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
+    read_with(file, text, None)
+}
+
+/// Reads firmware.yaml text, beside the ini files of config/ when the project has them.
+pub fn read_with(file: &str, text: &str, config: Option<Config>) -> Result<Wiring, Error> {
     let root = yaml::parse(file, text)?;
     let cx = Cx { file };
     let map = cx.map(&root, "firmware.yaml")?;
@@ -102,6 +65,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
             "build",
             "Write the build: block (board, framework, transports).",
         )?,
+        config.is_some(),
     )?;
     crate::framework::check(&build)?;
     let libraries = crate::framework::libraries(&cx, map, &build, name)?;
@@ -180,6 +144,8 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         find: crate::read_find::read(&cx, map)?,
         device_service,
         libraries,
+        config,
     };
+    crate::config_check::fits(&wiring, find(map, "find").map(|n| cx.loc(n.pos)))?;
     crate::bluetooth::check(wiring, &cx.at(name.to_owned(), n))
 }

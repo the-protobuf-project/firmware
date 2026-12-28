@@ -102,7 +102,8 @@ pub fn load(p: &Params) -> Result<Wiring, String> {
         )
         .to_string());
     }
-    let w = read::read(&p.wiring, &text).map_err(|e| e.to_string())?;
+    let config = crate::config::load(&p.wiring)?;
+    let w = read::read_with(&p.wiring, &text, config).map_err(|e| e.to_string())?;
     let rules = Rules {
         release: p.release,
         runtime: p.runtime.as_ref().map(PathBuf::from),

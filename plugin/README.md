@@ -130,6 +130,8 @@ src/read*.rs        firmware.yaml into the model, with the shape errors
 src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
+src/config*.rs      the folder config/: ini.rs reads a file, config_topics.rs is the table of the keys, config_check.rs compares them with firmware.yaml
+src/emit_switch.rs  the entry of a project with config/: the wire, Bluetooth, or a choice between them
 src/framework.rs    the known frameworks, libraries:; arduino_names.rs has the names that Arduino takes; emit_sketch.rs writes NAME.ino
 src/check.rs        the build checks of safety-and-faults.md, part 9
 src/error*.rs       the one error type and its words

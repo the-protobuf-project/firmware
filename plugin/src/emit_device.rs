@@ -14,10 +14,9 @@ use std::fmt::Write;
 pub fn device_hpp(w: &Wiring, t: &PinTable, head: &str) -> String {
     let (name, b) = (&w.name, &w.build);
     let g = format!("{}_DEVICE_HPP_", name.to_uppercase());
-    let radio = b
-        .transports
-        .iter()
-        .any(|t| t.value == "udp" || t.value == "bluetooth");
+    let by_radio = |t: &str| t == "udp" || t == "bluetooth";
+    let listed = b.transports.iter().any(|t| by_radio(&t.value));
+    let radio = listed || w.config.is_some(); // with config/ the ini files decide later: the safe answer
     let build = format!("{}-{}", b.board.value, b.framework.value);
     let mut o = format!(
         "{head}\n\n#ifndef {g}\n#define {g}\n\n#include <span>\n\n#include \"{name}.wiring.hpp\"\n#include \"tpp/firmware/device_service.hpp\"\n\n#ifndef TPP_FW_VERSION\n#define TPP_FW_VERSION \"dev\"  ///< The version of the firmware, at most 16 bytes; a build sets it.\n#endif\n\nnamespace {name} {{\n\n"
@@ -37,11 +36,13 @@ pub fn device_hpp(w: &Wiring, t: &PinTable, head: &str) -> String {
     );
     let _ = write!(
         o,
-        "/// How a peer reaches the device when the caller of bind does not say: the transports of firmware.yaml {}.\ninline constexpr tpp::fw::Reach kReach = tpp::fw::Reach::{};\n\n",
-        if radio {
-            "have a radio, over which only reading is allowed"
+        "/// How a peer reaches the device when the caller of bind does not say: {}.\ninline constexpr tpp::fw::Reach kReach = tpp::fw::Reach::{};\n\n",
+        if listed {
+            "the transports of firmware.yaml have a radio, over which only reading is allowed"
+        } else if w.config.is_some() {
+            "a radio, over which only reading is allowed (the entry says what is open)"
         } else {
-            "have no radio"
+            "the transports of firmware.yaml have no radio"
         },
         if radio { "Radio" } else { "Cable" }
     );
@@ -92,6 +93,7 @@ pub fn reach_param(p: &Proj) -> String {
 
 /// Makes an entry say that its link is a cable, when it opens a serial line. Over Bluetooth it says nothing: bind then takes kReach, the radio.
 pub fn entry(text: &str) -> String {
+    // An entry of a project with config/ says it by itself (emit_switch.rs).
     if text.contains("bluetooth::Connect(") {
         return text.to_owned();
     }

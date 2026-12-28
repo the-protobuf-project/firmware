@@ -2,6 +2,7 @@
 //! checks the shape (keys, kinds of value); check.rs holds the rules about the
 //! wiring.
 
+use crate::config::Config;
 use crate::error::Loc;
 
 /// A value and the place it was written.
@@ -82,7 +83,7 @@ pub struct Build {
     pub board: At<String>,
     /// The framework, such as esp-idf.
     pub framework: At<String>,
-    /// The transports: serial, usb, bluetooth, memory, udp.
+    /// The transports: serial, usb, bluetooth, memory, udp. Empty in a project with config/.
     pub transports: Vec<At<String>>,
 }
 
@@ -158,4 +159,6 @@ pub struct Wiring {
     pub device_service: bool,
     /// The Arduino libraries of the project (libraries:); a project that lists one builds only for Arduino.
     pub libraries: Vec<At<String>>,
+    /// The ini files of config/, when the project has that folder: they say how Link reaches the device, and not firmware.yaml.
+    pub config: Option<Config>,
 }

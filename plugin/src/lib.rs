@@ -19,6 +19,11 @@ mod check_tests;
 pub mod claim;
 #[cfg(test)]
 mod claim_tests;
+pub mod config;
+mod config_check;
+#[cfg(test)]
+mod config_tests;
+pub mod config_topics;
 pub mod emit;
 pub mod emit_c;
 pub mod emit_c_parts;
@@ -42,6 +47,9 @@ pub mod emit_settings;
 pub mod emit_sketch;
 #[cfg(test)]
 mod emit_sketch_tests;
+pub mod emit_switch;
+#[cfg(test)]
+mod emit_switch_tests;
 #[cfg(test)]
 mod emit_tests;
 pub mod error;
@@ -60,6 +68,7 @@ mod framework_tests;
 pub mod generate;
 #[cfg(test)]
 mod generate_tests;
+pub mod ini;
 pub mod keys;
 mod limits;
 #[cfg(test)]
@@ -80,6 +89,7 @@ mod parts_limit_tests;
 mod parts_tests;
 pub mod pin_table;
 pub mod read;
+mod read_build;
 mod read_cx;
 mod read_find;
 mod read_part;
