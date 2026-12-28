@@ -70,6 +70,7 @@ A backend calls the LED with gRPC, and the gateway makes the same call to the de
    [`examples/blink-arduino`](examples/blink-arduino) the same app built with Arduino, and
    [`examples/parts-c`](examples/parts-c) a button, an analog sensor and a dimmer in C;
    [`examples/dial-c`](examples/dial-c) reads settings in C.
+   [`examples/kinds`](examples/kinds) tests the generated command-line client.
    [`examples/build-light`](examples/build-light) shows on the board's RGB LED how a software build is going ([README](examples/build-light/README.md)).
 3. [`docs/design.md`](docs/design.md): every decision in one table, with links to the details.
 4. [`docs/design/parking.md`](docs/design/parking.md): a battery parking sensor, all the way through.

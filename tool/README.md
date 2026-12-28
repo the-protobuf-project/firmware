@@ -39,7 +39,7 @@ Every command but `new`, `test`, `key`, `help` and `version` also takes `--wirin
   `gen/build/`. `--check` compares them too. They hold no value of `config/`, so an edit there needs no generation. `--wiring` is refused in such a project.
 - The keys of `config/` are one table in the plugin (`src/config_topics.rs`). The lines of `platformio.ini` and the checks in `gen/build/firmware.cmake` are made from it. A new topic
   is a new row there (with the values for a project that has no such file yet), a new file in `template/project/config/` and its use in `template/build/firmware.cmake`.
-- `fw test` runs the check, builds `host/` into `build/host` and runs the tests of `test/*.cpp`. It needs `TPP_RUNTIME`.
+- `fw test` runs the check, builds `host/` into `build/host` (the tests, `NAME_device` and its client `NAME_ctl`) and runs the tests of `test/*.cpp`. It needs `TPP_RUNTIME`.
 
 ## fw generate
 
@@ -56,7 +56,8 @@ options. It writes nothing until every step has worked:
    `link.yaml` made from the project's own (services read from the proto);
 5. nanopb's generator (Python, called, not rewritten) into `gen/nanopb`;
 6. `protoc-gen-firmware` with `wiring=`, `contract=` and `runtime=`: the
-   wiring table `gen/firmware/NAME.wiring.hpp`.
+   wiring table `gen/firmware/NAME.wiring.hpp`, the application base, the entries and
+   the command-line client `gen/host/NAME.ctl.cpp`.
 
 A project with `device_service: true` also gets nanopb's structs for the standard protos. If it has no
 `proto:`, it needs no `link.yaml` and no `link.lock` either: the standard ones (`TPP_FW_PROTO`) are used, with

@@ -32,6 +32,7 @@ fn generated(tag: &str, package: &str, framework: &str) -> Result<(), String> {
     ]);
     let mut f = file();
     f.package = package.into();
+    f.services[0].methods.clear(); // they have no messages here
     let out = render_all(&map, Some(&f));
     std::fs::remove_dir_all(&t).expect("cleaned");
     out.map(|_| ())

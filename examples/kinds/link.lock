@@ -1,0 +1,45 @@
+# link.lock: generated, commit it, do not edit, do not merge textually.
+version: 1
+entries:
+  - id: 32
+    kind: call
+    name: tpp.firmware.v1.Device.ExecuteCommand
+    input: tpp.firmware.v1.ExecuteCommandRequest
+    output: tpp.firmware.v1.ExecuteCommandResponse
+    hash: 3cf95e58
+    digest: 9515cb6a
+  - id: 33
+    kind: topic
+    name: tpp.firmware.v1.Device.PublishEvent
+    input: tpp.firmware.v1.PublishEventRequest
+    output: tpp.firmware.v1.PublishEventResponse
+    hash: 8c48e44f
+    digest: eb0b1e81
+  - id: 34
+    kind: client_stream
+    name: kinds.v1.Kinds.AddUp
+    input: kinds.v1.AddUpRequest
+    output: kinds.v1.AddUpResponse
+    hash: 0db8a55e
+    digest: b6a6eb51
+  - id: 35
+    kind: server_stream
+    name: kinds.v1.Kinds.CountUp
+    input: kinds.v1.CountUpRequest
+    output: kinds.v1.CountUpResponse
+    hash: a1c3dd02
+    digest: 133a3678
+  - id: 36
+    kind: bidi_stream
+    name: kinds.v1.Kinds.Double
+    input: kinds.v1.DoubleRequest
+    output: kinds.v1.DoubleResponse
+    hash: cb63e47f
+    digest: 6267d450
+  - id: 37
+    kind: call
+    name: kinds.v1.Kinds.Echo
+    input: kinds.v1.EchoRequest
+    output: kinds.v1.EchoResponse
+    hash: 63b7ef73
+    digest: ea294606

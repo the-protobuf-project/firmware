@@ -55,6 +55,10 @@ pub fn render_all(
             emit_device::bare_app(&proj, &head)
         } else {
             files.push((format!("{stem}.codec.hpp"), emit::codec(&proj, &head)));
+            files.push((
+                format!("gen/host/{}.ctl.cpp", w.name),
+                crate::emit_ctl::ctl_cpp(&proj, f, &head)?,
+            ));
             emit::app(&proj, &head)
         };
         if let Some(c) = &w.claim {

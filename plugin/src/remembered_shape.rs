@@ -57,6 +57,12 @@ impl<'a> Types<'a> {
         Type::Named(format!("{}_{own}", self.package).replace('.', "_"))
     }
 
+    /// The message of this name.
+    pub fn message(&self, name: &str) -> Result<&'a irv1::Message, String> {
+        let found = self.messages.get(name).copied();
+        found.ok_or_else(|| format!("its type {name} must be in the same file"))
+    }
+
     /// The enum of this name.
     pub fn enum_(&self, name: &str) -> Result<&irv1::Enum, String> {
         let found = self.enums.get(name).copied();
@@ -76,10 +82,7 @@ impl<'a> Types<'a> {
 
     /// The same inside the messages of path.
     fn bounded_in(&self, name: &str, path: &mut Vec<String>) -> Result<(), String> {
-        let m = self
-            .messages
-            .get(name)
-            .ok_or_else(|| format!("its type {name} must be in the same file"))?;
+        let m = self.message(name)?;
         if path.iter().any(|p| p == name) {
             return Err(format!("the message {name} contains itself"));
         }

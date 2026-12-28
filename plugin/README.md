@@ -119,6 +119,10 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   bounds. Not taken: lists, maps, `oneof` members, a field of type `bytes`, types of another file, field numbers above 999, and more than 4 fields, the room that the smallest store has. The shape number of a value
   covers its types, field numbers, rules and enum numbers: when one of them changes, the stored value is ignored after the update. No method carries the message, so Link's ids and the digest stay as they are.
 
+- The command-line client: `gen/host/NAME.ctl.cpp`, with one command for each method, streams too, and one flag for each field. It is a table and a `main()`; the code is the library `firmware/ctl` of
+  runtime-cpp. The comments of the proto are its help. The name of a singleton (`"led"`) is filled in. The host build of a new project makes it; a project with its own CMake files adds it as
+  `examples/build-light/CMakeLists.txt` does. It is C++ because Link's runtime for a computer is. A project with only the standard device service gets none.
+
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
 strapping pins, wake pins; today only the device checks, for commands), and the build files of each framework.
 
@@ -140,6 +144,7 @@ src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
 src/model.rs        the typed wiring: build, parts, settings, switches
 src/read*.rs        firmware.yaml into the model, with the shape errors
 src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
+src/emit_ctl.rs     the command-line client
 src/remembered*.rs  the message Remembered into values, with their shape numbers; emit_remembered.rs and emit_c_remembered.rs write them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service

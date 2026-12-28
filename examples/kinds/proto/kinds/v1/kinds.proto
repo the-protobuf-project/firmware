@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package kinds.v1;
+
+import "buf/validate/validate.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "KindsProto";
+option java_package = "com.example.kinds.v1";
+
+// Every kind of call and every type of field, for the test of the generated
+// command-line client. It is no example of a good service.
+service Kinds {
+  // Sends the request back.
+  rpc Echo(EchoRequest) returns (EchoResponse);
+
+  // Counts up to a number, one item each.
+  rpc CountUp(CountUpRequest) returns (stream CountUpResponse);
+
+  // Adds the numbers of the items.
+  rpc AddUp(stream AddUpRequest) returns (AddUpResponse);
+
+  // Answers each item with twice its number.
+  rpc Double(stream DoubleRequest) returns (stream DoubleResponse);
+}
+
+// The request and the answer of Echo.
+message EchoRequest {
+  // All the fields.
+  All all = 1;
+}
+
+// The answer of Echo.
+message EchoResponse {
+  // All the fields, as they came.
+  All all = 1;
+}
+
+// Every type of field.
+message All {
+  // How strong.
+  enum Level {
+    // Nobody said.
+    LEVEL_UNSPECIFIED = 0;
+
+    // Little.
+    LOW = 1;
+
+    // Much.
+    HIGH = 2;
+  }
+
+  // Two numbers.
+  message Point {
+    // To the right.
+    sint32 x = 1;
+
+    // Up.
+    sint32 y = 2;
+  }
+
+  // Yes or no.
+  bool flag = 1;
+
+  // A number with a sign.
+  int32 small = 2;
+
+  // A long number with a sign.
+  sint64 big = 3;
+
+  // A long number without a sign.
+  uint64 count = 4;
+
+  // Four bytes on the line.
+  fixed32 fixed = 5;
+
+  // A float.
+  float ratio = 6;
+
+  // A double.
+  double exact = 7;
+
+  // A text, "quoted" or not.
+  string text = 8 [(buf.validate.field).string.max_bytes = 16];
+
+  // Some bytes.
+  bytes data = 9 [(buf.validate.field).bytes.max_len = 4];
+
+  // An enum.
+  Level level = 10;
+
+  // A number that may be absent.
+  optional int32 maybe = 11;
+
+  // One of two.
+  oneof choice {
+    // A number.
+    uint32 number = 12;
+
+    // A point.
+    Point point = 13;
+  }
+
+  // A list of numbers.
+  repeated int32 numbers = 14 [(buf.validate.field).repeated.max_items = 3];
+
+  // A list of messages.
+  repeated Point points = 15 [(buf.validate.field).repeated.max_items = 2];
+
+  // A list of texts.
+  repeated string words = 16 [
+    (buf.validate.field).repeated.max_items = 2,
+    (buf.validate.field).repeated.items.string.max_bytes = 8
+  ];
+}
+
+// The request of CountUp.
+message CountUpRequest {
+  // The last number. 0 counts until the caller has enough.
+  uint32 last = 1;
+}
+
+// One item of CountUp.
+message CountUpResponse {
+  // The number.
+  uint32 number = 1;
+}
+
+// One item for AddUp.
+message AddUpRequest {
+  // The number to add.
+  int32 number = 1;
+
+  // What it is for; it is not used.
+  string note = 2 [(buf.validate.field).string.max_bytes = 16];
+}
+
+// The answer of AddUp.
+message AddUpResponse {
+  // The sum.
+  int32 sum = 1;
+
+  // How many items came.
+  uint32 items = 2;
+}
+
+// One item for Double.
+message DoubleRequest {
+  // The number.
+  int32 number = 1;
+}
+
+// One item from Double.
+message DoubleResponse {
+  // Twice the number.
+  int32 number = 1;
+}

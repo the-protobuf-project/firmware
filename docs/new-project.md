@@ -24,7 +24,7 @@ then writes `config/local.ini`, so that PlatformIO uses that folder too. `pio ru
 | --- | --- |
 | `app/app.hpp` (or `app/app.c`): what the device does | `platformio.ini`, `CMakeLists.txt`, `src/CMakeLists.txt` |
 | `proto/lamp/v1/lamp.proto`: what can be asked of it | `host/CMakeLists.txt`: the build for this computer |
-| `firmware.yaml`: board, framework, parts and pins | `gen/`: messages, tables, the entries, nanopb, the settings of ESP-IDF |
+| `firmware.yaml`: board, framework, parts and pins | `gen/`: messages, tables, the entries, the command-line client, nanopb, the settings of ESP-IDF |
 | `config/*.ini`: how Link reaches it, name, build options | `link.lock` (with `--update-lock`) |
 | `test/`, `link.yaml`, `README.md`, `.gitignore` | |
 
@@ -36,6 +36,19 @@ and writes nothing. Commit both columns.
 | `app/`, `test/` or `config/` | the build |
 | `firmware.yaml` | `fw generate`, then the build |
 | the proto, with a new method | `fw generate --update-lock`, then the build |
+
+## Call it from the command line
+
+`fw test` also builds `build/host/lamp_ctl`, a program made from your proto: one command for each method and one flag for each field. Nobody writes it.
+
+```sh
+build/host/lamp_ctl help                          # the commands; help switch-led has the fields
+build/host/lamp_ctl PORT switch-led --on          # {"name":"led","on":true}
+build/host/lamp_ctl --stay 10 PORT switch-led --on
+```
+
+PORT is the serial port of the board, or that of `build/host/lamp_device`, the same app on this computer. **It speaks over the wire only, and it has no key:** not over Bluetooth, and not with
+`encryption.ini` on. [Its rules](https://github.com/the-protobuf-project/runtime-cpp/blob/main/firmware/README.md) are with the library.
 
 ## What comes back after a power cut
 

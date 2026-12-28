@@ -39,6 +39,9 @@ pub mod emit_c_settings;
 mod emit_c_settings_tests;
 #[cfg(test)]
 mod emit_c_tests;
+pub mod emit_ctl;
+#[cfg(test)]
+mod emit_ctl_tests;
 pub mod emit_device;
 #[cfg(test)]
 mod emit_device_tests;

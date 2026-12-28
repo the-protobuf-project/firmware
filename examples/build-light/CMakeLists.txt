@@ -61,10 +61,17 @@ target_compile_options(buildlight_app INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-e
 add_executable(buildlight_device gen/firmware/buildlight.main.cpp)
 target_link_libraries(buildlight_device PRIVATE buildlight_app tpp::firmware_hw_sim tpp_link_serial buildlight_warnings)
 
-# The program of the computer.
-add_executable(light_ctl host/light_ctl.cpp)
-target_include_directories(light_ctl PRIVATE gen/test)
-target_link_libraries(light_ctl PRIVATE buildlight_app tpp_link_serial buildlight_warnings)
+# The program of the computer, generated from the proto: buildlight_ctl PORT report-build --phase RUNNING.
+add_executable(buildlight_ctl gen/host/buildlight.ctl.cpp)
+target_include_directories(buildlight_ctl PRIVATE gen/firmware gen/link gen/test)
+target_link_libraries(buildlight_ctl PRIVATE buildlight_messages tpp::firmware_ctl buildlight_warnings)
+
+# The same by hand, for the device with encryption: the generated program has no key.
+if(LIGHT_ENCRYPTION)
+  add_executable(light_ctl host/light_ctl.cpp)
+  target_include_directories(light_ctl PRIVATE gen/test)
+  target_link_libraries(light_ctl PRIVATE buildlight_app tpp_link_serial buildlight_warnings)
+endif()
 
 # The tests: the same app on the simulated chip, a host on the other end of Link's memory wire (test/). googletest when installed, else Link's stand-in.
 enable_testing()
@@ -82,10 +89,10 @@ target_include_directories(buildlight_test PRIVATE test gen/test "${TPP_RUNTIME_
 target_link_libraries(buildlight_test PRIVATE buildlight_app tpp::firmware_hw_sim tpp_link_memory ${buildlight_gtest} Threads::Threads buildlight_warnings)
 add_test(NAME buildlight_test COMMAND buildlight_test)
 
-# The end-to-end test: the real device program and the real light_ctl on two pseudo-terminals that pty_wire (the one of Blink) joins.
+# The end-to-end test: the real device program and the generated buildlight_ctl on two pseudo-terminals that pty_wire (the one of Blink) joins.
 add_executable(pty_wire ../blink/test/pty_wire.c)
 target_compile_options(pty_wire PRIVATE -Wall -Wextra -Wpedantic -Werror)
-add_test(NAME buildlight_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:buildlight_device> $<TARGET_FILE:light_ctl> $<TARGET_FILE:pty_wire>)
+add_test(NAME buildlight_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:buildlight_device> $<TARGET_FILE:buildlight_ctl> $<TARGET_FILE:pty_wire>)
 set_tests_properties(buildlight_e2e PROPERTIES TIMEOUT 120)
 
 # The encrypted device: the same app and tests' rig over the generated files of firmware.bluetooth-encrypted.yaml.

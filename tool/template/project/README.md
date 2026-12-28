@@ -24,6 +24,8 @@ fw build --image              # the same firmware, with ESP-IDF itself
 fw flash                      # builds, checks the board, saves its flash, asks, writes
 ```
 
+`fw test` also makes `build/host/@NAME@_ctl`, which calls the device from this computer: `build/host/@NAME@_ctl help`.
+
 `pio run -t upload` writes too, but without the checks and the saved copy of `fw flash`.
 
 - After an edit of `@APPFILE@` or `config/`: build again.

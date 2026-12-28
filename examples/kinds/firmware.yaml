@@ -1,0 +1,15 @@
+# Kinds: a service with every kind of call and every type of field, for the test of the generated command-line client. It is for a computer only.
+firmware: v1
+name: kinds
+proto: proto/kinds/v1/kinds.proto
+build:
+  board: esp32s3
+  framework: host
+  transports: [serial]
+wiring:
+  led:
+    part: led
+    kind: gpio
+    pin: 2              # a test value: no board runs this
+    active: high
+    safe: "off"
