@@ -56,6 +56,8 @@ fn arduinos_preprocessing_finds_two_plain_functions() {
         .filter(|l| l.starts_with("void ") || (l.ends_with(") {") && !l.starts_with(' ')))
         .collect();
     assert_eq!(functions, ["void setup() {", "void loop() {"]);
+    // The device library fills this hook of the core itself; a second one would not link.
+    assert!(!t.contains("verifyRollbackLater"));
     assert!(!t.contains('@'), "every place is filled: {t}");
 }
 

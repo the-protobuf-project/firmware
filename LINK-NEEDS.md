@@ -56,9 +56,9 @@ Part numbers and file names are those of `docs/design/` in the firmware reposito
 
 ## 7. Boards and frameworks
 
-- **What.** (a) An ESP32-C6 board folder. (b) The ESP32 boards built with Arduino ("not built" today [checked: runtime-cpp platforms/README.md:256; link docs/api.md:1951]). (c) A Zephyr module that is not tied to one board: its Kconfig gate names the nRF52840 DK [checked: platforms/zephyr/Kconfig:12, 20, 41]; power.md also names the nRF54L15, which has no Link board. (d) An os port for an Arduino core with no RTOS (AVR, the plain RP2040 core): a flag, wait-for-interrupt, and `millis` widened to 64 bits. Link has OS ports `critical`, `freertos`, `posix` and `zephyr` only.
+- **What.** (a) An ESP32-C6 board folder. (b) The ESP32 boards built with Arduino: **done for the ESP32-S3** (compiles and links; nothing ran on a board). The others are not built. (c) A Zephyr module that is not tied to one board: its Kconfig gate names the nRF52840 DK [checked: platforms/zephyr/Kconfig:12, 20, 41]; power.md also names the nRF54L15, which has no Link board. (d) An os port for an Arduino core with no RTOS (AVR, the plain RP2040 core): a flag, wait-for-interrupt, and `millis` widened to 64 bits. Link has OS ports `critical`, `freertos`, `posix` and `zephyr` only.
 - **Why.** Link has the boards `host`, `esp32s3`, `pico2w` and `nrf52840dk`. A firmware board needs a Link board of the same name (folders-build-flash.md, A.2). The owner wants Arduino as a full framework, the C6 as a second board, and Zephyr possible as a fourth framework.
-- **Meanwhile.** The design names only what exists and says "needs a Link board or port" for the rest. `fw build --framework arduino` stops with a plain message. First light is the ESP32-S3 on ESP-IDF, which Link has.
+- **Meanwhile.** The design names only what exists and says "needs a Link board or port" for the rest. `framework: arduino` on another board than the ESP32-S3 stops with a plain message. First light is the ESP32-S3 on ESP-IDF, which Link has.
 
 ## 8. A runtime for the other end, in Rust or Go
 
