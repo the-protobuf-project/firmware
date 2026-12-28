@@ -1,2 +1,7 @@
-# build/ is the output of fw build and fw flash (docs/design/folders-build-flash.md, A.3). gen/ is committed in this project.
-build/
+# What fw build, fw test and PlatformIO make. gen/ is committed, so that a build needs no generator.
+/build/
+/.pio/
+# Where this computer has its own copy of runtime-cpp.
+config/local.ini
+# The key of the device (fw key new): a secret.
+link-key.local

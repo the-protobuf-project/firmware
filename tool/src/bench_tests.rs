@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 #[test]
-fn bench_needs_only_firmware_yaml_and_its_gen_is_current() {
+fn bench_needs_only_firmware_yaml_and_config_and_its_gen_is_current() {
     let real = |n: &str| std::env::var(n).ok();
     let bench = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/bench");
     let w = Where {
@@ -27,6 +27,7 @@ fn bench_needs_only_firmware_yaml_and_its_gen_is_current() {
     let yaml = fs::read_to_string(bench.join("firmware.yaml")).expect("read");
     fs::create_dir_all(&p).expect("made");
     put(&p.join("firmware.yaml"), &yaml);
+    copy_tree(&bench.join("config"), &p.join("config")).expect("copied");
     let scratch = t.0.join("scratch").display().to_string();
     let env = |n: &str| {
         if n == "TPP_SCRATCH" {

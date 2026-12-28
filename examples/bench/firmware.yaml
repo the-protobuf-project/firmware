@@ -6,7 +6,6 @@ pins: open              # development only: commands may use every pin that is f
 build:
   board: esp32s3        # the name of the board folder; its pins.yaml says which pins the board needs for itself
   framework: esp-idf
-  transports: [serial]  # Link on the board's UART0 (GPIO 43 and 44)
 wiring:
   led:
     part: led           # one wired part, to show that commands cannot reach its pin

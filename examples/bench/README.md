@@ -1,7 +1,7 @@
 # Bench
 
 A device with **no service of its own**. It answers the standard device service, `tpp.firmware.v1.Device`, so a program on a computer can ask what the device is, read its
-health and its log, use the free pins of the board, and restart it. The project is two files: `firmware.yaml` and an empty `app/app.hpp`. There is no proto, no `link.yaml` and no `link.lock`.
+health and its log, use the free pins of the board, and restart it. You write two files and `config/`: `firmware.yaml` and an empty `app/app.hpp`. There is no proto, no `link.yaml` and no `link.lock`.
 
 > **Status: draft.** Tested on a computer, on the simulated chip over Link's memory wire. The ESP32-S3 image compiles and links. **Nothing here has run on a board.**
 
@@ -26,15 +26,19 @@ It is off by default. `pins: open` is a second, separate line: without it every 
 
 It publishes `started`, `pin_changed` and `fault`. Over a radio transport only the reading commands work, unless `firmware.yaml` says `dev_open_radio: true`.
 
-## Build and test on a computer
+## Build and test
+
+The project has the layout of [`fw new`](../../docs/new-project.md): `config/` says USB or Bluetooth, encryption, the name and the console, and the build files are generated.
 
 ```sh
-cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp checkout> -DTPP_NANOPB_DIR=<nanopb 0.4 folder>
-cmake --build BUILD && ctest --test-dir BUILD --output-on-failure      # add -DTPP_SANITIZE=ON for the sanitizers
+fw test            # builds into build/host and runs the tests
+fw build           # the firmware for the ESP32-S3, with ESP-IDF
 ```
 
-`BUILD/bench_device SERIAL_DEVICE` runs the device on the simulated chip over a tty. After a change of `firmware.yaml` run `fw generate --project .`.
-For the board, `fw build --project .` makes the ESP-IDF image; the pin of the LED is a test pin, so set yours first. `TPP_FW_VERSION` (a compiler define, default "dev") is the version that `describe` tells.
+`build/host/bench_device SERIAL_DEVICE` runs the device on the simulated chip over a tty. The pin of the LED is a test pin, so set yours in `firmware.yaml` and run `fw generate` before you flash. `describe` tells the `version` of `config/device.ini` (the
+program for a computer says "dev").
+
+Link is on UART0 (GPIO 43 and 44) and the console on the USB socket. `config/usb.ini` and `config/device.ini` change that. The project has no proto, so it has no command-line client.
 
 ## The tests
 
