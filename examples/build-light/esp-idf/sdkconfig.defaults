@@ -4,7 +4,7 @@ CONFIG_IDF_TARGET="esp32s3"
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # The runner is the only task of the application and runs in ESP-IDF's main task (gen/firmware/buildlight.app_main.cpp); this is its stack. The figure is Blink's,
 # ESTIMATED and not measured. Lower it after a high-water mark has been read on a board.
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 # Link runs over the chip's own USB socket, so the console stays on UART0 only: its text would be mixed with Link's frames.
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
