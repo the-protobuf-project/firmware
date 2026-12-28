@@ -1,0 +1,15 @@
+# Blink for Arduino, as the owner writes it. The generator and the build's wiring check read this file; the owner writes only app/app.hpp.
+firmware: v1
+name: blink
+proto: proto/blink/v1/blink.proto
+build:
+  board: esp32s3        # the name of Link's board folder
+  framework: arduino    # the one line that differs from ../blink; fw then makes the sketch blink.ino
+  transports: [serial]  # Link on the board's UART0 (GPIO 43 and 44); Arduino's Serial is on the USB port of the chip
+wiring:
+  led:
+    part: led           # a part: the LED
+    kind: ws2812        # the board's built-in addressable RGB LED (one data pin)
+    pin: unknown        # NOT KNOWN: ESP32-S3-DevKitC-1 boards use GPIO 48 (first version) or 38 (v1.1) as far as we know; check the print on your board
+    active: high        # the LED is lit when the pin is high
+    safe: "off"         # the state the runner gives the part at start. Quoted: an unquoted off is the boolean false in YAML 1.1
