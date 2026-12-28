@@ -9,8 +9,9 @@
 #include "buildlight/v1/buildlight.pb.h"
 namespace buildlight::v1::host_link {
 inline constexpr std::size_t kGetLightRequestMaxSize = 10;  ///< The largest GetLightRequest, in bytes.
-inline constexpr std::size_t kLightMaxSize = 46;  ///< The largest Light, in bytes.
+inline constexpr std::size_t kLightMaxSize = 55;  ///< The largest Light, in bytes.
 inline constexpr std::size_t kReportBuildRequestMaxSize = 46;  ///< The largest ReportBuildRequest, in bytes.
+inline constexpr std::size_t kShowColorRequestMaxSize = 19;  ///< The largest ShowColorRequest, in bytes.
 
 /// Call GetLight: host to device, channel 2, acknowledged.
 /// Reads what the light shows.
@@ -20,6 +21,10 @@ inline constexpr std::chrono::milliseconds kGetLightDeadline{5000};  ///< The de
 /// Tells the light how a build is going, and returns what it shows now.
 inline constexpr tpp::link::Method<::buildlight::v1::ReportBuildRequest, ::buildlight::v1::Light> kReportBuild{.id = 35, .channel = 2};
 inline constexpr std::chrono::milliseconds kReportBuildDeadline{5000};  ///< The default deadline of ReportBuild.
+/// Call ShowColor: host to device, channel 2, acknowledged.
+/// Shows a color that a person chose, and returns what the light shows now.
+inline constexpr tpp::link::Method<::buildlight::v1::ShowColorRequest, ::buildlight::v1::Light> kShowColor{.id = 36, .channel = 2};
+inline constexpr std::chrono::milliseconds kShowColorDeadline{5000};  ///< The default deadline of ShowColor.
 
 /// The payload codecs of BuildLight: a witness, no data (13.1).
 struct BuildLightCodecs {
@@ -32,7 +37,7 @@ class BuildLight {
  public:
   using Codecs = BuildLightCodecs;  ///< The payload codecs: the encoders are CodecFor<T>, chosen at compile time.
   /// The largest payload of this service, in bytes. A member, so that two services of one namespace do not collide.
-  static constexpr std::uint32_t kMaxMessage = 46;
+  static constexpr std::uint32_t kMaxMessage = 55;
   /// The largest encoded reply of the methods this role serves with one reply (unary and request stream), in bytes; 0 when it serves none.
   /// An application may size Limits::scratch by it: a reply is encoded into that buffer before the core takes it, or the layer keeps it.
   static constexpr std::uint32_t kMaxReplySize = 0;
@@ -42,8 +47,8 @@ class BuildLight {
   static constexpr std::uint32_t kHandlersNeeded = 0;
   /// True when limits are enough for this service: channels, max_message and stream_window (the handlers: kHandlersNeeded of the table unit).
   static constexpr bool Fits(const tpp::link::Limits& limits) {
-    return limits.channels > kGetLight.channel && limits.channels > kReportBuild.channel && limits.max_message >= kMaxMessage &&
-           limits.stream_window >= kStreamWindowNeeded;
+    return limits.channels > kGetLight.channel && limits.channels > kReportBuild.channel && limits.channels > kShowColor.channel &&
+           limits.max_message >= kMaxMessage && limits.stream_window >= kStreamWindowNeeded;
   }
   /// Borrows link (a Link<Limits>, or *connection). Refuses a link of another table, and takes the handler entries of the service and the retired ids: see status().
   [[nodiscard]] static BuildLight Use(tpp::link::LinkBase& link, const Codecs&) {
@@ -64,6 +69,9 @@ class BuildLight {
   tpp::link::UnaryCaller<::buildlight::v1::ReportBuildRequest, ::buildlight::v1::Light> ReportBuild() const {
     return {bound_, kReportBuild, kReportBuildDeadline};
   }
+  /// The call ShowColor: Call (host side).
+  /// Shows a color that a person chose, and returns what the light shows now.
+  tpp::link::UnaryCaller<::buildlight::v1::ShowColorRequest, ::buildlight::v1::Light> ShowColor() const { return {bound_, kShowColor, kShowColorDeadline}; }
 
  private:
   /// The service of a binding.

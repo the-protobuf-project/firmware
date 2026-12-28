@@ -6,3 +6,4 @@ buildlight.v1.Light.name max_length:8
 buildlight.v1.Light.build max_length:32
 buildlight.v1.ReportBuildRequest.name max_length:8
 buildlight.v1.ReportBuildRequest.build max_length:32
+buildlight.v1.ShowColorRequest.name max_length:8

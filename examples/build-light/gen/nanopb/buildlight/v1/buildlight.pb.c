@@ -9,10 +9,16 @@
 PB_BIND(buildlight_v1_Light, buildlight_v1_Light, AUTO)
 
 
+PB_BIND(buildlight_v1_Light_Color, buildlight_v1_Light_Color, AUTO)
+
+
 PB_BIND(buildlight_v1_GetLightRequest, buildlight_v1_GetLightRequest, AUTO)
 
 
 PB_BIND(buildlight_v1_ReportBuildRequest, buildlight_v1_ReportBuildRequest, AUTO)
+
+
+PB_BIND(buildlight_v1_ShowColorRequest, buildlight_v1_ShowColorRequest, AUTO)
 
 
 

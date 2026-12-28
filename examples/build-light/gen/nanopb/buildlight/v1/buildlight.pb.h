@@ -21,20 +21,36 @@ typedef enum _buildlight_v1_Light_Phase {
     buildlight_v1_Light_Phase_PASSED = 2,
     /* The build failed. The light is red. */
     buildlight_v1_Light_Phase_FAILED = 3,
-    /* Nothing is known. The light is dark. The device starts like this,
- and it forgets the last report when it loses the computer. */
+    /* Nothing is known. The light is dark, or it shows a color that a person
+ chose. The device starts like this, and it forgets the last report when
+ it loses the computer. */
     buildlight_v1_Light_Phase_CLEARED = 4
 } buildlight_v1_Light_Phase;
 
 /* Struct definitions */
+/* A color that a person chooses, as on a color wheel. A number that is not
+ set is 0. The device refuses a number out of its range. */
+typedef struct _buildlight_v1_Light_Color {
+    /* The place on the color wheel: 0 is red, 120 green, 240 blue. */
+    int32_t hue_degrees;
+    /* How strong the color is: 0 is white, 100 the pure color. */
+    int32_t saturation_percent;
+    /* How bright it looks: 0 is dark. 100 is comfortable on a desk, and not
+ the most that the LED can do. */
+    int32_t brightness_percent;
+} buildlight_v1_Light_Color;
+
 /* The light. It is a singleton: the device has one, so it has no id. */
 typedef struct _buildlight_v1_Light {
     /* The name of the light. It is always "light". */
     char name[9];
-    /* What the light shows. */
+    /* The phase that the light shows. CLEARED while it shows a chosen color. */
     buildlight_v1_Light_Phase phase;
     /* The build of the last report. Empty when the report had none. */
     char build[33];
+    /* The color that a person chose. Set only while the light shows it. */
+    bool has_color;
+    buildlight_v1_Light_Color color;
 } buildlight_v1_Light;
 
 /* The request to read the light. */
@@ -53,6 +69,15 @@ typedef struct _buildlight_v1_ReportBuildRequest {
     char build[33];
 } buildlight_v1_ReportBuildRequest;
 
+/* The request to show a color. */
+typedef struct _buildlight_v1_ShowColorRequest {
+    /* The name of the light. It is "light". */
+    char name[9];
+    /* The color to show. A request without it is refused. */
+    bool has_color;
+    buildlight_v1_Light_Color color;
+} buildlight_v1_ShowColorRequest;
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -66,33 +91,54 @@ extern "C" {
 #define buildlight_v1_Light_phase_ENUMTYPE buildlight_v1_Light_Phase
 
 
+
 #define buildlight_v1_ReportBuildRequest_phase_ENUMTYPE buildlight_v1_Light_Phase
 
 
+
 /* Initializer values for message structs */
-#define buildlight_v1_Light_init_default         {"", _buildlight_v1_Light_Phase_MIN, ""}
+#define buildlight_v1_Light_init_default         {"", _buildlight_v1_Light_Phase_MIN, "", false, buildlight_v1_Light_Color_init_default}
+#define buildlight_v1_Light_Color_init_default   {0, 0, 0}
 #define buildlight_v1_GetLightRequest_init_default {""}
 #define buildlight_v1_ReportBuildRequest_init_default {"", _buildlight_v1_Light_Phase_MIN, ""}
-#define buildlight_v1_Light_init_zero            {"", _buildlight_v1_Light_Phase_MIN, ""}
+#define buildlight_v1_ShowColorRequest_init_default {"", false, buildlight_v1_Light_Color_init_default}
+#define buildlight_v1_Light_init_zero            {"", _buildlight_v1_Light_Phase_MIN, "", false, buildlight_v1_Light_Color_init_zero}
+#define buildlight_v1_Light_Color_init_zero      {0, 0, 0}
 #define buildlight_v1_GetLightRequest_init_zero  {""}
 #define buildlight_v1_ReportBuildRequest_init_zero {"", _buildlight_v1_Light_Phase_MIN, ""}
+#define buildlight_v1_ShowColorRequest_init_zero {"", false, buildlight_v1_Light_Color_init_zero}
 
 /* Field tags (for use in manual encoding/decoding) */
+#define buildlight_v1_Light_Color_hue_degrees_tag 1
+#define buildlight_v1_Light_Color_saturation_percent_tag 2
+#define buildlight_v1_Light_Color_brightness_percent_tag 3
 #define buildlight_v1_Light_name_tag             1
 #define buildlight_v1_Light_phase_tag            2
 #define buildlight_v1_Light_build_tag            3
+#define buildlight_v1_Light_color_tag            4
 #define buildlight_v1_GetLightRequest_name_tag   1
 #define buildlight_v1_ReportBuildRequest_name_tag 1
 #define buildlight_v1_ReportBuildRequest_phase_tag 2
 #define buildlight_v1_ReportBuildRequest_build_tag 3
+#define buildlight_v1_ShowColorRequest_name_tag  1
+#define buildlight_v1_ShowColorRequest_color_tag 2
 
 /* Struct field encoding specification for nanopb */
 #define buildlight_v1_Light_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, STRING,   name,              1) \
 X(a, STATIC,   SINGULAR, UENUM,    phase,             2) \
-X(a, STATIC,   SINGULAR, STRING,   build,             3)
+X(a, STATIC,   SINGULAR, STRING,   build,             3) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  color,             4)
 #define buildlight_v1_Light_CALLBACK NULL
 #define buildlight_v1_Light_DEFAULT NULL
+#define buildlight_v1_Light_color_MSGTYPE buildlight_v1_Light_Color
+
+#define buildlight_v1_Light_Color_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, INT32,    hue_degrees,       1) \
+X(a, STATIC,   SINGULAR, INT32,    saturation_percent,   2) \
+X(a, STATIC,   SINGULAR, INT32,    brightness_percent,   3)
+#define buildlight_v1_Light_Color_CALLBACK NULL
+#define buildlight_v1_Light_Color_DEFAULT NULL
 
 #define buildlight_v1_GetLightRequest_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, STRING,   name,              1)
@@ -106,20 +152,33 @@ X(a, STATIC,   SINGULAR, STRING,   build,             3)
 #define buildlight_v1_ReportBuildRequest_CALLBACK NULL
 #define buildlight_v1_ReportBuildRequest_DEFAULT NULL
 
+#define buildlight_v1_ShowColorRequest_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, STRING,   name,              1) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  color,             2)
+#define buildlight_v1_ShowColorRequest_CALLBACK NULL
+#define buildlight_v1_ShowColorRequest_DEFAULT NULL
+#define buildlight_v1_ShowColorRequest_color_MSGTYPE buildlight_v1_Light_Color
+
 extern const pb_msgdesc_t buildlight_v1_Light_msg;
+extern const pb_msgdesc_t buildlight_v1_Light_Color_msg;
 extern const pb_msgdesc_t buildlight_v1_GetLightRequest_msg;
 extern const pb_msgdesc_t buildlight_v1_ReportBuildRequest_msg;
+extern const pb_msgdesc_t buildlight_v1_ShowColorRequest_msg;
 
 /* Defines for backwards compatibility with code written before nanopb-0.4.0 */
 #define buildlight_v1_Light_fields &buildlight_v1_Light_msg
+#define buildlight_v1_Light_Color_fields &buildlight_v1_Light_Color_msg
 #define buildlight_v1_GetLightRequest_fields &buildlight_v1_GetLightRequest_msg
 #define buildlight_v1_ReportBuildRequest_fields &buildlight_v1_ReportBuildRequest_msg
+#define buildlight_v1_ShowColorRequest_fields &buildlight_v1_ShowColorRequest_msg
 
 /* Maximum encoded size of messages (where known) */
 #define BUILDLIGHT_V1_BUILDLIGHT_V1_BUILDLIGHT_PB_H_MAX_SIZE buildlight_v1_Light_size
 #define buildlight_v1_GetLightRequest_size       10
-#define buildlight_v1_Light_size                 46
+#define buildlight_v1_Light_Color_size           33
+#define buildlight_v1_Light_size                 81
 #define buildlight_v1_ReportBuildRequest_size    46
+#define buildlight_v1_ShowColorRequest_size      45
 
 #ifdef __cplusplus
 } /* extern "C" */

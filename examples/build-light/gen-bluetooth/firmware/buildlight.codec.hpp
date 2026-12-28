@@ -18,6 +18,7 @@ namespace buildlight::v1 {
 using Light = ::buildlight_v1_Light;  ///< The message Light, as nanopb made it.
 using GetLightRequest = ::buildlight_v1_GetLightRequest;  ///< The message GetLightRequest, as nanopb made it.
 using ReportBuildRequest = ::buildlight_v1_ReportBuildRequest;  ///< The message ReportBuildRequest, as nanopb made it.
+using ShowColorRequest = ::buildlight_v1_ShowColorRequest;  ///< The message ShowColorRequest, as nanopb made it.
 }  // namespace buildlight::v1
 
 #include "buildlight/v1/BuildLight.service.hpp"  // Link's output, role=device; its bounds are used below
@@ -30,5 +31,8 @@ TPP_LINK_NANOPB_CODEC_FOR(buildlight::v1::GetLightRequest, buildlight_v1_GetLigh
 
 /// The codec of ReportBuildRequest.
 TPP_LINK_NANOPB_CODEC_FOR(buildlight::v1::ReportBuildRequest, buildlight_v1_ReportBuildRequest, buildlight::v1::link::kReportBuildRequestMaxSize);
+
+/// The codec of ShowColorRequest.
+TPP_LINK_NANOPB_CODEC_FOR(buildlight::v1::ShowColorRequest, buildlight_v1_ShowColorRequest, buildlight::v1::link::kShowColorRequestMaxSize);
 
 #endif  // BUILDLIGHT_CODEC_HPP_

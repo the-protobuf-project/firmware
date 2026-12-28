@@ -8,13 +8,13 @@
 #include "tpp/firmware/v1/device.pb.h"
 namespace tpp::firmware::v1::link {
 /// The number of table entries, removed ones included.
-inline constexpr std::size_t kTableSize = 4;
-/// The digest d(4) of all names of the table.
-inline constexpr std::uint32_t kNamesDigest = 0x4270596bu;
+inline constexpr std::size_t kTableSize = 5;
+/// The digest d(5) of all names of the table.
+inline constexpr std::uint32_t kNamesDigest = 0xe08f321du;
 /// The digest of the schema of the payload messages.
-inline constexpr std::uint32_t kSchemaDigest = 0x3a93a37eu;
-/// The digests d(0)..d(4) of the first 0 to 4 names of the table.
-inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x890264d5u, 0x4270596bu};
+inline constexpr std::uint32_t kSchemaDigest = 0x76d99a8eu;
+/// The digests d(0)..d(5) of the first 0 to 5 names of the table.
+inline constexpr std::array<std::uint32_t, 6> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x890264d5u, 0x4270596bu, 0xe08f321du};
 /// The removed ids: pass each to link.retire.
 inline constexpr std::array<std::uint32_t, 0> kRetired{};
 /// The number of channels this table needs.

@@ -6,13 +6,13 @@
 #include <tpp/link.hpp>
 namespace buildlight_table {
 /** The number of table entries of all services, removed ones included. */
-inline constexpr std::size_t kTableSize = 4;
+inline constexpr std::size_t kTableSize = 5;
 /** The names digest of the table: d(n), the digest of all n names. */
-inline constexpr std::uint32_t kNamesDigest = 0x4270596bu;
+inline constexpr std::uint32_t kNamesDigest = 0xe08f321du;
 /** The digest of the payload schemas of all services. */
-inline constexpr std::uint32_t kSchemaDigest = 0x3a93a37eu;
+inline constexpr std::uint32_t kSchemaDigest = 0x76d99a8eu;
 /** The digests of the table prefixes, d(0)..d(n). */
-inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x890264d5u, 0x4270596bu};
+inline constexpr std::array<std::uint32_t, 6> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x890264d5u, 0x4270596bu, 0xe08f321du};
 /** The names of the table as the link takes them: count, names digest and prefix digests. */
 inline constexpr tpp::link::Names kNames{.count = kTableSize, .digest = kNamesDigest, .prefix_digests = kPrefixDigests.data()};
 /** The ids of the removed entries: every Use passes each to link.retire. */
@@ -23,8 +23,8 @@ inline constexpr std::uint32_t kChannelsNeeded = 3;
 inline constexpr std::uint32_t kMaxMessage = 240;
 /** The stream_window the table needs: 1 when a live method of any service streams, else 0. */
 inline constexpr std::uint32_t kStreamWindowNeeded = 0;
-/** The handlers the role needs, in all services together (role=device: BuildLight 2 + Device 1). */
-inline constexpr std::uint32_t kHandlersNeeded = 3;
+/** The handlers the role needs, in all services together (role=device: BuildLight 3 + Device 1). */
+inline constexpr std::uint32_t kHandlersNeeded = 4;
 
 /** True when limits are enough for the whole link: channels, max_message, handlers and stream_window. */
 constexpr bool Fits(const tpp::link::Limits& limits) {

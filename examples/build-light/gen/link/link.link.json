@@ -5,7 +5,8 @@
       "9515cb6a",
       "eb0b1e81",
       "d5640289",
-      "6b597042"
+      "6b597042",
+      "1d328fe0"
   ],
   "entries": [
     {
@@ -47,11 +48,21 @@
       "name": "buildlight.v1.BuildLight.ReportBuild",
       "output": "buildlight.v1.Light",
       "removed": false
+    },
+    {
+      "digest": "1d328fe0",
+      "hash": "f43dffa9",
+      "id": 36,
+      "input": "buildlight.v1.ShowColorRequest",
+      "kind": "call",
+      "name": "buildlight.v1.BuildLight.ShowColor",
+      "output": "buildlight.v1.Light",
+      "removed": false
     }
   ],
   "facts": "none",
   "max_message": 244,
-  "schema_digest": {"hex": "7ea3933a", "u32": 982754174},
+  "schema_digest": {"hex": "8e9ad976", "u32": 1993972366},
   "services": [
     {
       "c_prefix": "build_light_link",
@@ -74,7 +85,7 @@
           "kind": "call",
           "method_class": "get",
           "name": "get_light",
-          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 46},
+          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 55},
           "position": 3,
           "read_only": false,
           "resource": null
@@ -93,8 +104,27 @@
           "kind": "call",
           "method_class": "custom",
           "name": "report_build",
-          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 46},
+          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 55},
           "position": 4,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Shows a color that a person chose, and returns what the light shows now.",
+          "full_name": "buildlight.v1.BuildLight.ShowColor",
+          "id": 36,
+          "idempotent": true,
+          "input": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.ShowColorRequest", "max_size": 19},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "show_color",
+          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 55},
+          "position": 5,
           "read_only": false,
           "resource": null
         }

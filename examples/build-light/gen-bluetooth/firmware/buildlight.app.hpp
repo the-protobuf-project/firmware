@@ -21,8 +21,8 @@ namespace buildlight::v1 {
 
 /// The sizes of the link of the device, from the numbers Link generated for the service BuildLight. The link is a serial line: a byte stream.
 inline constexpr tpp::link::Limits kLimits{.max_packet = 244, .mtu = 244, .channels = buildlight_table::kChannelsNeeded, .max_message = link::BuildLight::kMaxMessage,
-                                           .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = link::BuildLight::kHandlersNeeded, .stream = true,
-                                           .stream_window = 0, .parked = 2};
+                                           .rx_slots = 1, .tx_slots = 1, .max_calls = 3, .handlers = link::BuildLight::kHandlersNeeded, .stream = true,
+                                           .stream_window = 0, .parked = 3};
 static_assert(link::BuildLight::Fits(kLimits), "the limits must fit the service");
 
 /// The memory of the link of the device: no heap.
@@ -71,6 +71,15 @@ class BuildlightApp : public tpp::fw::AppBase<App> {
         return app->answer(reply, out, [&](Light& l) {
           std::memcpy(l.name, "light", 6);  // the name of the singleton, filled in for the owner
           return IsLight(q.name) ? app->ReportBuild(q, l) : tpp::link::Rpc::InvalidArgument;
+        });
+      });
+    }
+    if constexpr (requires(App& a, const ShowColorRequest& q, Light& l) { a.ShowColor(q, l); }) {
+      if (st) st = service.ShowColor().Serve([app](const ShowColorRequest& q, tpp::link::Reply<Light> reply) -> tpp::link::Status {
+        Light out = buildlight_v1_Light_init_zero;
+        return app->answer(reply, out, [&](Light& l) {
+          std::memcpy(l.name, "light", 6);  // the name of the singleton, filled in for the owner
+          return IsLight(q.name) ? app->ShowColor(q, l) : tpp::link::Rpc::InvalidArgument;
         });
       });
     }

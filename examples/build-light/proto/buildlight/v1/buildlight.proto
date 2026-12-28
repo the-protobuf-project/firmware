@@ -33,6 +33,19 @@ service BuildLight {
     option (google.api.method_signature) = "name,phase,build";
     option idempotency_level = IDEMPOTENT;
   }
+
+  // Shows a color that a person chose, and returns what the light shows now.
+  // The color stays until the next ReportBuild, which also clears it, or the
+  // next ShowColor. It forgets the last report. Call it as often as a slider
+  // moves: the light goes on from the color of that moment.
+  rpc ShowColor(ShowColorRequest) returns (Light) {
+    option (google.api.http) = {
+      post: "/v1/{name=light}:showColor"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name,color";
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 // The light. It is a singleton: the device has one, so it has no id.
@@ -59,9 +72,42 @@ message Light {
     // The build failed. The light is red.
     FAILED = 3;
 
-    // Nothing is known. The light is dark. The device starts like this,
-    // and it forgets the last report when it loses the computer.
+    // Nothing is known. The light is dark, or it shows a color that a person
+    // chose. The device starts like this, and it forgets the last report when
+    // it loses the computer.
     CLEARED = 4;
+  }
+
+  // A color that a person chooses, as on a color wheel. A number that is not
+  // set is 0. The device refuses a number out of its range.
+  message Color {
+    // The place on the color wheel: 0 is red, 120 green, 240 blue.
+    int32 hue_degrees = 1 [
+      (google.api.field_behavior) = OPTIONAL,
+      (buf.validate.field).int32 = {
+        gte: 0
+        lte: 359
+      }
+    ];
+
+    // How strong the color is: 0 is white, 100 the pure color.
+    int32 saturation_percent = 2 [
+      (google.api.field_behavior) = OPTIONAL,
+      (buf.validate.field).int32 = {
+        gte: 0
+        lte: 100
+      }
+    ];
+
+    // How bright it looks: 0 is dark. 100 is comfortable on a desk, and not
+    // the most that the LED can do.
+    int32 brightness_percent = 3 [
+      (google.api.field_behavior) = OPTIONAL,
+      (buf.validate.field).int32 = {
+        gte: 0
+        lte: 100
+      }
+    ];
   }
 
   // The name of the light. It is always "light".
@@ -70,7 +116,7 @@ message Light {
     (buf.validate.field).string.max_bytes = 8
   ];
 
-  // What the light shows.
+  // The phase that the light shows. CLEARED while it shows a chosen color.
   Phase phase = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   // The build of the last report. Empty when the report had none.
@@ -78,6 +124,9 @@ message Light {
     (google.api.field_behavior) = OUTPUT_ONLY,
     (buf.validate.field).string.max_bytes = 32
   ];
+
+  // The color that a person chose. Set only while the light shows it.
+  Color color = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // The request to read the light.
@@ -112,5 +161,21 @@ message ReportBuildRequest {
   string build = 3 [
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).string.max_bytes = 32
+  ];
+}
+
+// The request to show a color.
+message ShowColorRequest {
+  // The name of the light. It is "light".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "buildlight.example.com/Light"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // The color to show. A request without it is refused.
+  Light.Color color = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
   ];
 }

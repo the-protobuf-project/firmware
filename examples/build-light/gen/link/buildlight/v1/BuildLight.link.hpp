@@ -8,13 +8,13 @@
 #include "buildlight/v1/buildlight.pb.h"
 namespace buildlight::v1::link {
 /// The number of table entries, removed ones included.
-inline constexpr std::size_t kTableSize = 4;
-/// The digest d(4) of all names of the table.
-inline constexpr std::uint32_t kNamesDigest = 0x4270596bu;
+inline constexpr std::size_t kTableSize = 5;
+/// The digest d(5) of all names of the table.
+inline constexpr std::uint32_t kNamesDigest = 0xe08f321du;
 /// The digest of the schema of the payload messages.
-inline constexpr std::uint32_t kSchemaDigest = 0x3a93a37eu;
-/// The digests d(0)..d(4) of the first 0 to 4 names of the table.
-inline constexpr std::array<std::uint32_t, 5> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x890264d5u, 0x4270596bu};
+inline constexpr std::uint32_t kSchemaDigest = 0x76d99a8eu;
+/// The digests d(0)..d(5) of the first 0 to 5 names of the table.
+inline constexpr std::array<std::uint32_t, 6> kPrefixDigests{0x00000000u, 0x6acb1595u, 0x811e0bebu, 0x890264d5u, 0x4270596bu, 0xe08f321du};
 /// The removed ids: pass each to link.retire.
 inline constexpr std::array<std::uint32_t, 0> kRetired{};
 /// The number of channels this table needs.
@@ -22,9 +22,11 @@ inline constexpr std::uint32_t kChannelsNeeded = 3;
 /// The largest encoded buildlight.v1.GetLightRequest, in bytes.
 inline constexpr std::size_t kGetLightRequestMaxSize = 10;
 /// The largest encoded buildlight.v1.Light, in bytes.
-inline constexpr std::size_t kLightMaxSize = 46;
+inline constexpr std::size_t kLightMaxSize = 55;
 /// The largest encoded buildlight.v1.ReportBuildRequest, in bytes.
 inline constexpr std::size_t kReportBuildRequestMaxSize = 46;
+/// The largest encoded buildlight.v1.ShowColorRequest, in bytes.
+inline constexpr std::size_t kShowColorRequestMaxSize = 19;
 
 /// Call GetLight: host to device, channel 2, acknowledged.
 inline constexpr tpp::link::Method<::buildlight::v1::GetLightRequest, ::buildlight::v1::Light> kGetLight{.id = 34, .channel = 2};
@@ -35,4 +37,9 @@ inline constexpr std::chrono::milliseconds kGetLightDeadline{5000};
 inline constexpr tpp::link::Method<::buildlight::v1::ReportBuildRequest, ::buildlight::v1::Light> kReportBuild{.id = 35, .channel = 2};
 /// The deadline of ReportBuild, the whole call.
 inline constexpr std::chrono::milliseconds kReportBuildDeadline{5000};
+
+/// Call ShowColor: host to device, channel 2, acknowledged.
+inline constexpr tpp::link::Method<::buildlight::v1::ShowColorRequest, ::buildlight::v1::Light> kShowColor{.id = 36, .channel = 2};
+/// The deadline of ShowColor, the whole call.
+inline constexpr std::chrono::milliseconds kShowColorDeadline{5000};
 }  // namespace buildlight::v1::link

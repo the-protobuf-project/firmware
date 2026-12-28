@@ -9,19 +9,25 @@ struct App : buildlight::v1::BuildlightApp<App> {
   using Colour = tpp::fw::Colour;       ///< How much red, green and blue light, 0 to 255.
   static constexpr Colour kBreathLow{0, 0, 20}, kBreathHigh{0, 0, 90};  ///< Running: blue looks dimmer than the others, so it gets more.
   static constexpr Colour kGreen{0, 28, 0}, kRed{44, 0, 0};             ///< Passed and failed.
+  static constexpr std::uint8_t kFull = 60;                             ///< Of 255, what a chosen colour at 100 percent gives its strongest channel: clear in a lit room, and no glare on a desk.
   static constexpr Colour kAlone{6, 6, 6};                              ///< No computer: a faint white that does not move. It is no result, and it is not off.
 
   Light light = buildlight_v1_Light_init_zero;  ///< What was reported last.
   tpp::fw::Glow glow{parts.led};                ///< Smooth changes of the LED.
+  std::uint64_t chosen_at = 0;                  ///< When a person last changed the colour, on the runner's clock.
 
   /// The device has started: nobody is there yet. It asks for the computer all the time, to notice when it is gone without a word.
   void started() { runner().check_peer(true); link_lost(); }
   /// The computer is there and has said nothing: dark.
   void link_up() { glow.to(runner(), tpp::fw::kDark, 1000); }
-  /// The computer is gone: what it said may be wrong by now, so the light forgets it.
-  void link_lost() {
+  /// Forgets the report and the chosen colour.
+  void forget() {
     light = buildlight_v1_Light_init_zero;
     light.phase = buildlight_v1_Light_Phase_CLEARED;
+  }
+  /// The computer is gone: what it said may be wrong by now, so the light forgets it.
+  void link_lost() {
+    forget();
     glow.to(runner(), kAlone, 1000);
   }
 
@@ -29,13 +35,15 @@ struct App : buildlight::v1::BuildlightApp<App> {
   tpp::link::Rpc GetLight(const buildlight::v1::GetLightRequest&, Light& out) {
     out.phase = light.phase;
     std::memcpy(out.build, light.build, sizeof out.build);
+    out.has_color = light.has_color;
+    out.color = light.color;
     return tpp::link::Rpc::Ok;
   }
 
   /// Answers ReportBuild: shows the phase, then says what the light shows.
   tpp::link::Rpc ReportBuild(const buildlight::v1::ReportBuildRequest& report, Light& out) {
     const int phase = tpp::fw::NumberOf(report.phase);
-    if (phase != light.phase) {  // the same phase again does not start the breath again
+    if (phase != light.phase || light.has_color) {  // the same phase again does not start the breath again
       switch (phase) {
         case buildlight_v1_Light_Phase_RUNNING: glow.breathe(runner(), kBreathLow, kBreathHigh, 4000, 600); break;
         case buildlight_v1_Light_Phase_PASSED: glow.to(runner(), kGreen, 600); break;
@@ -45,8 +53,28 @@ struct App : buildlight::v1::BuildlightApp<App> {
       }
     }
     light.phase = report.phase;
+    light.has_color = false;
     std::memcpy(light.build, report.build, sizeof light.build);
     GetLight({}, out);
     return parts.led.status() == 0 ? tpp::link::Rpc::Ok : tpp::link::Rpc::Internal;  // an LED that refuses is not a light
+  }
+
+  /// Answers ShowColor: goes to the colour that a person chose, and forgets the last report.
+  tpp::link::Rpc ShowColor(const buildlight::v1::ShowColorRequest& request, Light& out) {
+    const auto& c = request.color;
+    const auto within = [](std::int32_t number, std::int32_t most) { return number >= 0 && number <= most; };
+    if (!request.has_color || !within(c.hue_degrees, 359) || !within(c.saturation_percent, 100) || !within(c.brightness_percent, 100)) return tpp::link::Rpc::InvalidArgument;
+    const Light before = light;
+    forget();
+    light.has_color = true;
+    light.color = c;
+    if (!before.has_color || std::memcmp(&before.color, &c, sizeof c) != 0) {
+      const std::uint64_t now = runner().now();
+      const bool sliding = before.has_color && now - chosen_at < 400;  // a finger on a slider: follow it closely, from the colour of this moment
+      glow.to(runner(), tpp::fw::FromHsv(static_cast<std::uint32_t>(c.hue_degrees), static_cast<std::uint32_t>(c.saturation_percent), static_cast<std::uint32_t>(c.brightness_percent), kFull), sliding ? 150 : 600);
+      chosen_at = now;
+    }
+    GetLight({}, out);
+    return parts.led.status() == 0 ? tpp::link::Rpc::Ok : tpp::link::Rpc::Internal;
   }
 };

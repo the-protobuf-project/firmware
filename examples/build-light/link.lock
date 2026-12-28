@@ -29,3 +29,10 @@ entries:
     output: buildlight.v1.Light
     hash: f2c6a79f
     digest: 6b597042
+  - id: 36
+    kind: call
+    name: buildlight.v1.BuildLight.ShowColor
+    input: buildlight.v1.ShowColorRequest
+    output: buildlight.v1.Light
+    hash: f43dffa9
+    digest: 1d328fe0
