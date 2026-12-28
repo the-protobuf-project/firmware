@@ -24,8 +24,8 @@ if(TPP_SANITIZE)
 endif()
 
 # Encryption (Link's own protection): off, as in the builds that people use. ON also builds and tests the device of firmware.bluetooth-encrypted.yaml, with a throwaway key
-# made in the build folder, and lets light_ctl take --key-file. It needs the Mbed TLS 4 that ESP-IDF 6.1 has: -DTPP_MBEDTLS4_DIR, or the variable TPP_IDF_PATH.
-option(LIGHT_ENCRYPTION "Build and test the encrypted device, and light_ctl --key-file" OFF)
+# made in the build folder, and lets buildlight_ctl take --key-file. It needs the Mbed TLS 4 that ESP-IDF 6.1 has: -DTPP_MBEDTLS4_DIR, or the variable TPP_IDF_PATH.
+option(LIGHT_ENCRYPTION "Build and test the encrypted device, and buildlight_ctl --key-file" OFF)
 if(LIGHT_ENCRYPTION)
   set(TPP_LINK_SECURITY ON)
   set(buildlight_key "${CMAKE_BINARY_DIR}/test-key/link-key.local")
@@ -66,13 +66,6 @@ add_executable(buildlight_ctl gen/host/buildlight.ctl.cpp)
 target_include_directories(buildlight_ctl PRIVATE gen/firmware gen/link gen/test)
 target_link_libraries(buildlight_ctl PRIVATE buildlight_messages tpp::firmware_ctl buildlight_warnings)
 
-# The same by hand, for the device with encryption: the generated program has no key.
-if(LIGHT_ENCRYPTION)
-  add_executable(light_ctl host/light_ctl.cpp)
-  target_include_directories(light_ctl PRIVATE gen/test)
-  target_link_libraries(light_ctl PRIVATE buildlight_app tpp_link_serial buildlight_warnings)
-endif()
-
 # The tests: the same app on the simulated chip, a host on the other end of Link's memory wire (test/). googletest when installed, else Link's stand-in.
 enable_testing()
 find_package(Threads REQUIRED)
@@ -108,7 +101,7 @@ if(LIGHT_ENCRYPTION)
   target_link_libraries(buildlight_secure_test PRIVATE buildlight_secure tpp_link_memory ${buildlight_gtest} Threads::Threads)
   add_test(NAME buildlight_secure_test COMMAND buildlight_secure_test)
   add_test(NAME buildlight_secure_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/secure_e2e.sh" $<TARGET_FILE:buildlight_secure_device> $<TARGET_FILE:buildlight_device>
-           $<TARGET_FILE:light_ctl> $<TARGET_FILE:pty_wire> "${buildlight_key}")
+           $<TARGET_FILE:buildlight_ctl> $<TARGET_FILE:pty_wire> "${buildlight_key}")
   set_tests_properties(buildlight_secure_e2e PROPERTIES TIMEOUT 120)
 endif()
 

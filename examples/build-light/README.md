@@ -47,7 +47,6 @@ Red and green alone are hard to tell apart for some people: change the colours a
 | `light-run` | runs a build command and reports it |
 | `gateway/` | gRPC for a backend: `light_gateway` ([README](gateway/README.md)). Built with `-DLIGHT_GATEWAY=ON` |
 | `gen/host/buildlight.ctl.cpp` | `buildlight_ctl`, generated from the proto: tries the light without a gateway. `buildlight_ctl help` lists its commands |
-| `host/light_ctl.cpp` | the same by hand, only for the test of the device with encryption: the generated program has no key |
 | `test/` | unit tests on the simulated chip, and the end-to-end test |
 | `esp-idf/` | the ESP-IDF project: Link on the chip's own USB socket, the console on UART0 |
 
@@ -109,7 +108,7 @@ In the phone's app enter key number 1 and the file `link-key.local`. Without the
 - Link's design has had no independent review. Make a new key for each device.
 - **Compiled for the board and tested on the computer. It has not run on a board or with a phone.**
 
-The tests on the computer use a throwaway key. They need the Mbed TLS 4 sources of ESP-IDF 6.1 (`TPP_IDF_PATH`). `light_ctl`, which only this build makes, takes `--key-file PATH` and `--key-id N` (1 if left out); it speaks over a
+The tests on the computer use a throwaway key. They need the Mbed TLS 4 sources of ESP-IDF 6.1 (`TPP_IDF_PATH`). In this build `buildlight_ctl` takes `--key-file PATH` and `--key-id N` (1 if left out); it speaks over a
 serial line, so it reaches the encrypted test device and not the Bluetooth board.
 
 ```sh

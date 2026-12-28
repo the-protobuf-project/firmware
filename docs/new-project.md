@@ -47,8 +47,8 @@ build/host/lamp_ctl PORT switch-led --on          # {"name":"led","on":true}
 build/host/lamp_ctl --stay 10 PORT switch-led --on
 ```
 
-PORT is the serial port of the board, or that of `build/host/lamp_device`, the same app on this computer. **It speaks over the wire only, and it has no key:** not over Bluetooth, and not with
-`encryption.ini` on. [Its rules](https://github.com/the-protobuf-project/runtime-cpp/blob/main/firmware/README.md) are with the library.
+PORT is the serial port of the board, or that of `build/host/lamp_device`, the same app on this computer. **It speaks over the wire only,** not over Bluetooth. With
+`encryption.ini` on it needs the key: `lamp_ctl --key-file link-key.local --key-id 1 PORT switch-led --on`. [Its rules](https://github.com/the-protobuf-project/runtime-cpp/blob/main/firmware/README.md) are with the library.
 
 ## What comes back after a power cut
 

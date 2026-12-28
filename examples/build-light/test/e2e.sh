@@ -71,6 +71,8 @@ for args in "" "on" "get-light x" "get-light --phase PASSED" "report-build --pha
 done
 "$CTL" --stay x "$B" get-light 2>/dev/null; [ $? -eq 2 ] || fail "--stay x was taken"
 "$CTL" help show-color | grep -q -- "--color.hue_degrees NUMBER" || fail "the help lacks a field"
+"$CTL" --key-file "$DIR/none" "$B" get-light 2>"$DIR/err"; [ $? -eq 2 ] || fail "it took a key file that is missing"
+grep -q "without encryption\|cannot read the key file" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
 start_wire "--solo"
 if "$CTL" "$B" get-light >"$DIR/out" 2>"$DIR/err"; then fail "it succeeded with no device"; fi
 grep -q "nothing answered" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"

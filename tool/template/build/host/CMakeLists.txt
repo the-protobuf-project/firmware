@@ -46,7 +46,7 @@ target_link_libraries(@NAME@_app PUBLIC tpp::link_nanopb tpp::firmware tpp::link
 add_executable(@NAME@_device "${tpp_root}/gen/firmware/@NAME@.main.cpp")
 target_link_libraries(@NAME@_device PRIVATE @NAME@_app tpp::firmware_hw_sim tpp_link_serial @NAME@_warnings)
 
-# The command-line client of your service, from the proto: @NAME@_ctl PORT COMMAND --field value. "@NAME@_ctl help" lists the commands. It has no key: a device with encryption refuses it.
+# The command-line client of your service, from the proto: @NAME@_ctl PORT COMMAND --field value. "@NAME@_ctl help" lists the commands. With encryption on it takes --key-file link-key.local.
 if(EXISTS "${tpp_root}/gen/host/@NAME@.ctl.cpp")
   add_executable(@NAME@_ctl "${tpp_root}/gen/host/@NAME@.ctl.cpp" ${tpp_messages})
   target_include_directories(@NAME@_ctl PRIVATE "${tpp_root}/gen/firmware" "${tpp_root}/gen/link" "${tpp_root}/gen/nanopb" "${tpp_root}/gen/test")
