@@ -25,6 +25,8 @@ $ fw help | fw version
 
 One `fw generate` runs six steps in order and writes nothing until all have worked; build, flash and watch follow.
 
+Every command but `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
+
 ## fw generate
 
 It does what the old shell script of Blink did, in the same order, with the same
@@ -112,6 +114,14 @@ the image at `DIR/esp-idf/CMakeLists.txt` (with `sdkconfig.defaults` beside it) 
 the computer build, `DIR/host/CMakeLists.txt`. A missing one is one message with the
 path. (The design says `fw` writes an entry into `build/`; the owner's CMake files are
 another worker's, so this is the convention until that is settled.)
+
+## Two builds of one project
+
+A project can have a second wiring file beside `firmware.yaml`, for example `firmware.bluetooth.yaml` with another transport. `--wiring firmware.bluetooth.yaml` picks it:
+
+- Its files of `firmware/` go into `gen-bluetooth/`. The rest of `gen/` and `link.lock` are shared: they must be the same for both, and are written only without `--wiring`.
+- It is built into `build/BOARD-FRAMEWORK-bluetooth/`, with `esp-idf/sdkconfig.bluetooth` read after `sdkconfig.defaults`. The CMake variable `TPP_FW_GEN` says which folder has the entry.
+- Only ESP-IDF builds can do this today. `examples/build-light` is one.
 
 ## Arduino
 

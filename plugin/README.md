@@ -91,6 +91,9 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   (required then). With this key `proto:` may be left out: the project has the standard service only
   (`examples/bench`), and no `NAME.codec.hpp`.
 
+- The transport: `transports: [bluetooth]` (ESP32-S3 with ESP-IDF only, and alone in the list, as `usb` is) writes an entry that starts Bluetooth
+  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted: anyone in range can use the service.
+
 - The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and
   writes by field number. One more file, `NAME.settings.hpp`, has their table; the range comes from `buf.validate`, the default from the block
   `settings:` of `firmware.yaml` (every field needs one but `bytes`, which start empty), and `INPUT_ONLY` makes a setting a secret. The application base gets the
