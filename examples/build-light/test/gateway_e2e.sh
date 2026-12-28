@@ -1,5 +1,5 @@
 #!/bin/sh
-# A backend's gRPC call reaches the light and comes back, on this computer: grpcurl -> light_gateway -> Link -> the device program. Then the board is unplugged and
+# A backend's gRPC call reaches the light and comes back, on this computer: grpcurl -> buildlight_gateway -> Link -> the device program. Then the board is unplugged and
 # plugged in, swapped, and silent for a while. Usage: gateway_e2e.sh GATEWAY DEVICE PTY_WIRE GRPCURL
 . "$(dirname "$0")/rig.sh"
 

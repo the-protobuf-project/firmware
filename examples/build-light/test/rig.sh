@@ -1,4 +1,4 @@
-# rig.sh: what the two end-to-end tests of the gateway share; sourced with the arguments GATEWAY DEVICE PTY_WIRE GRPCURL. The "board" is the real device program on
+# rig.sh: what the end-to-end tests of the gateway share; sourced with the arguments GATEWAY DEVICE PTY_WIRE GRPCURL. The "board" is the real device program on
 # a pseudo-terminal, and its port is the symbolic link $DIR/board: it goes when the board is unplugged and comes back under the same name, as a USB serial port does.
 set -u
 GATEWAY=$1; DEVICE=$2; WIRE=$3; CURL=$4

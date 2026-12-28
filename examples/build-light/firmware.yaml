@@ -5,6 +5,7 @@ proto: proto/buildlight/v1/buildlight.proto
 build:
   board: esp32s3        # the name of Link's board folder
   framework: esp-idf
+gateway: true           # gen/gateway: gRPC for a backend, over the USB cable. fw build --gateway builds it
 wiring:
   led:
     part: led
