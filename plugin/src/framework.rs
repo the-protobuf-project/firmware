@@ -18,6 +18,14 @@ pub const ARDUINO: &str = "arduino";
 /// A build for the computer itself.
 pub const HOST: &str = "host";
 
+/// The transport over the chip's own USB socket.
+const USB: &str = "usb";
+
+/// True when Link runs over the chip's own USB socket.
+pub(crate) fn usb(b: &Build) -> bool {
+    b.transports.iter().any(|t| t.value == USB)
+}
+
 /// The one board with an Arduino build.
 const ARDUINO_BOARD: &str = "esp32s3";
 
@@ -27,7 +35,7 @@ fn ours(name: &str, project: &str) -> bool {
     n == "nanopb" || n.starts_with("tpp_") || n == format!("{project}_messages")
 }
 
-/// Refuses a framework that is not known, and a board that has no Arduino build.
+/// Refuses a framework that is not known, a board that has no Arduino build, and `usb` where it cannot work.
 pub(crate) fn check(b: &Build) -> Result<(), Error> {
     let bad = |v: &At<String>, path: &str, want: &str| {
         Err(Error::BadValue {
@@ -37,6 +45,17 @@ pub(crate) fn check(b: &Build) -> Result<(), Error> {
             got: v.value.clone(),
         })
     };
+    if let Some(t) = b.transports.iter().find(|t| t.value == USB)
+        && (b.transports.len() > 1
+            || b.framework.value != ESP_IDF
+            || b.board.value != ARDUINO_BOARD)
+    {
+        return bad(
+            t,
+            "build.transports",
+            "used alone, on the board esp32s3 with the framework esp-idf, when it is usb",
+        );
+    }
     match b.framework.value.as_str() {
         ESP_IDF | HOST => Ok(()),
         ARDUINO if b.board.value == ARDUINO_BOARD => Ok(()),

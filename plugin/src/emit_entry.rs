@@ -16,10 +16,28 @@ pub fn main_cpp(p: &Proj, head: &str) -> String {
     body.replace("@NS@", &p.ns)
 }
 
-/// Returns NAME.app_main.cpp. Link's serial line is UART0 ("uart0", GPIO 43 and 44); the console is on USB Serial/JTAG.
+/// What changes in app_main.cpp when Link runs over the chip's own USB socket. The console must be elsewhere: its text would be mixed with Link's frames.
+const USB: [(&str, &str); 3] = [
+    (
+        "// Link's serial line is UART0, opened as \"uart0\" (GPIO 43 and 44); the console of ESP-IDF is on USB Serial/JTAG.\n",
+        "// Link's serial line is the chip's own USB socket, opened as \"usb\"; the console of ESP-IDF is on UART0 (GPIO 43 and 44) or off.\n",
+    ),
+    (
+        "#include \"link/platforms/os/os.h\"\n",
+        "#include \"link/platforms/os/os.h\"\n#include \"sdkconfig.h\"\n\n#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG || CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG\n#error \"Link uses the USB socket (transports: [usb]), so the console cannot: set CONFIG_ESP_CONSOLE_UART_DEFAULT=y and CONFIG_ESP_CONSOLE_SECONDARY_NONE=y in esp-idf/sdkconfig.defaults\"\n#endif\n",
+    ),
+    ("Connect(store, \"uart0\",", "Connect(store, \"usb\","),
+];
+
+/// Returns NAME.app_main.cpp. Link's serial line is UART0 ("uart0", GPIO 43 and 44) and the console is on USB Serial/JTAG, or the other way round with transports: [usb].
 pub fn app_main_cpp(p: &Proj, head: &str) -> String {
     let body = format!(
         "{head}\n\n// The entry of the build for the ESP32-S3 with ESP-IDF: app_main. The runner is the only task of the application.\n// Link's serial line is UART0, opened as \"uart0\" (GPIO 43 and 44); the console of ESP-IDF is on USB Serial/JTAG.\n\n#include \"app.hpp\"\n#include \"link/drivers/serial/serial.hpp\"\n#include \"link/platforms/os/os.h\"\n\n/// The entry of ESP-IDF. Returns only when something could not start; the outputs are then at their safe levels.\nextern \"C\" void app_main(void) {{\n{START}  const auto wired = app.wire(runner);\n  (void)runner.boot(tpp_os_now_ms());  // boot() runs even when wire() failed: every part that was added goes to its safe state; a faulty part does not stop the device\n  if (!wired) return;  // the outputs are at their safe levels\n  auto conn = tpp::link::serial::Connect(store, \"uart0\", @NS@::LinkConfig());\n  if (!conn) return;\n  if (!app.bind(conn.value(), runner)) return;\n  (void)runner.start(tpp_os_now_ms());  // same: a faulty part is not fatal\n  runner.run();\n}}\n"
     );
+    let body = if p.usb {
+        USB.iter().fold(body, |b, (from, to)| b.replace(from, to))
+    } else {
+        body
+    };
     body.replace("@NS@", &p.ns)
 }

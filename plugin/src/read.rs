@@ -41,7 +41,7 @@ fn build(cx: &Cx, at: yaml::Pos, n: &Node) -> Result<Build, Error> {
     let Value::List(items) = &tr.value else {
         return Err(cx.bad(tr, "build.transports", "a list such as [serial]"));
     };
-    let ok = ["serial", "bluetooth", "memory", "udp"];
+    let ok = ["serial", "usb", "bluetooth", "memory", "udp"];
     let transports = items.iter().map(|i| {
         cx.word(i, "build.transports", &ok)
             .map(|w| cx.at(w.to_owned(), i))

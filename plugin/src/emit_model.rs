@@ -69,6 +69,8 @@ pub struct Proj {
     pub language: Language,
     /// True when the device answers the standard service (device_service: true).
     pub device: bool,
+    /// True when Link runs over the chip's own USB socket (transports: [usb]).
+    pub usb: bool,
 }
 
 /// The last segment of a dotted name.
@@ -130,6 +132,7 @@ pub fn bare(contract: &str, w: &Wiring) -> Result<Proj, String> {
         max_message: number(contract, "max_message").ok_or("the contract has no max_message")?,
         parts: parts(w),
         device: true,
+        usb: crate::framework::usb(&w.build),
         ..Proj::default()
     })
 }
@@ -190,6 +193,7 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         retired: contract.replace(' ', "").contains("\"removed\":true"),
         parts: parts(w),
         device: w.device_service,
+        usb: crate::framework::usb(&w.build),
         language: w.language,
         settings: None,
     })
