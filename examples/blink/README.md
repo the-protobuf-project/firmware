@@ -3,6 +3,10 @@
 A device with one LED that a computer switches over Link. The owner writes `app/app.hpp` (two handlers), `firmware.yaml` and `proto/`; `gen/` is generated and is
 committed. **The same app source builds for a computer and for the ESP32-S3.** The LED of `firmware.yaml` is the board's built-in addressable RGB LED (`kind: ws2812`).
 
+> **Which way is which.** This is the smallest project that shows every step by hand: its own `CMakeLists.txt`, its own ESP-IDF project in `esp-idf/`, and `transports:` in `firmware.yaml`. For a project of your
+> own use [`fw new`](../../docs/new-project.md): `config/` says USB or Bluetooth and the rest, and the build files are generated. [`../build-light`](../build-light), [`../parts`](../parts),
+> [`../dial`](../dial) and [`../bench`](../bench) have that layout.
+
 **Nothing has run on a board.** On this computer the tests pass and the device program talks to `blink_ctl` over a pseudo-terminal; the ESP32-S3 image compiles and links.
 
 <p align="center">
