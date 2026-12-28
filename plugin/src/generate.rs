@@ -8,10 +8,10 @@
 //!
 //! ```text
 //! struct Wire { const char* part; std::uint32_t pin; Role role; Active active;
-//!               std::uint8_t safe; bool needs_link; };
+//!               std::uint8_t safe; bool needs_link; std::uint32_t max_hold_ms; };
 //! ```
 //!
-//! `safe` is the pin LEVEL (0 or 1) the part is given at start, not "on" or "off".
+//! `safe` is the pin LEVEL (0 or 1) the part is given at start, not "on" or "off". `max_hold_ms` is 0 when the file has none: no limit.
 
 use crate::check::{self, Rules, safe_level};
 use crate::error::Error;
@@ -135,8 +135,10 @@ fn row(out: &mut String, p: &Part) -> std::fmt::Result {
     let safe = u8::from(safe_level(p) == Some(Level::High));
     writeln!(
         out,
-        "    {{.part = \"{}\", .pin = {pin}, .role = tpp::fw::Role::{role}, .active = tpp::fw::Active::{active}, .safe = {safe}, .needs_link = {}}},",
-        p.name, p.needs_link.value
+        "    {{.part = \"{}\", .pin = {pin}, .role = tpp::fw::Role::{role}, .active = tpp::fw::Active::{active}, .safe = {safe}, .needs_link = {}, .max_hold_ms = {}}},",
+        p.name,
+        p.needs_link.value,
+        p.max_hold_ms.as_ref().map_or(0, |h| h.value)
     )
 }
 

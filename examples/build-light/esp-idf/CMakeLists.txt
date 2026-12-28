@@ -17,4 +17,11 @@ set(ENV{TPP_NANOPB_DIR} "${TPP_NANOPB_DIR}") # the component of Link's adapter r
 list(APPEND EXTRA_COMPONENT_DIRS "${TPP_RUNTIME_CPP}/link/platforms/boards/esp32s3/tpp_link" "${TPP_RUNTIME_CPP}/firmware/boards/esp32s3/tpp_firmware"
      "${TPP_RUNTIME_CPP}/link/adapters/nanopb")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# TPP_FW_GEN: the folder with the generated files of this build, "gen" (firmware.yaml) or "gen-NAME" (firmware.NAME.yaml); fw build --wiring sets it.
+if(NOT TPP_FW_GEN)
+  set(TPP_FW_GEN gen)
+endif()
+include("${TPP_RUNTIME_CPP}/firmware/crypto/encryption.cmake") # does nothing unless the firmware file has "encryption:"
+get_filename_component(buildlight_project "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+tpp_fw_encryption("${buildlight_project}/${TPP_FW_GEN}" "${buildlight_project}")
 project(buildlight)

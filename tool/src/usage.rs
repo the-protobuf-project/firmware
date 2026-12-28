@@ -9,9 +9,10 @@ usage: fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|ard
        fw test     [--project DIR] [TOOL FLAGS]
        fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
        fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
+       fw key new  [--project DIR]
        fw help | fw version
 
---wiring firmware.NAME.yaml, for every command but new, test, help and version: a second firmware file
+--wiring firmware.NAME.yaml, for every command but new, test, key, help and version: a second firmware file
           of the same project. Its files go into gen-NAME/ and build/BOARD-FRAMEWORK-NAME/,
           and esp-idf/sdkconfig.NAME is added to the settings of ESP-IDF
 new       writes a project that builds at once, for PlatformIO and fw build; config/*.ini configure it
@@ -27,6 +28,8 @@ flash     build, find the board, read the chip, compare, save the flash, write, 
           --yes          answer the question \"Write?\"; never the comparison of chip and flash size
           --lose-owner-and-settings  write although what the board has stored is lost, and empty nvs then
 watch     prints the command that shows the board's console, then runs it (--dry-run: only prints)
+key new   makes the key of a device with encryption: 32 random bytes in link-key.local, which
+          only you can read and git leaves alone. It never prints a key and never replaces one
 
 Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
 --protoc-gen-firmware, --nanopb-dir, --python, --inc-google, --inc-buf, --fw-proto,

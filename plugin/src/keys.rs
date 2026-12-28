@@ -12,6 +12,7 @@ pub const TOP: &[&str] = &[
     "build",
     "wiring",
     "claim",
+    "encryption",
     "settings",
     "power",
     "beacon",
@@ -41,6 +42,8 @@ pub const PART: &[&str] = &[
     "debounce_ms",
     "pwm_hz",
 ];
+/// Keys of the encryption: block.
+pub const ENCRYPTION: &[&str] = &["key_id"];
 /// Keys of the power: block.
 pub const POWER: &[&str] = &["deepest", "deep_sleep_min_ms", "bound_ms"];
 /// Keys of the beacon: block.

@@ -52,6 +52,9 @@ pub mod emit_switch;
 mod emit_switch_tests;
 #[cfg(test)]
 mod emit_tests;
+pub mod encryption;
+#[cfg(test)]
+mod encryption_tests;
 pub mod error;
 pub mod error_text;
 #[cfg(test)]

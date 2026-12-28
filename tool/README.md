@@ -18,6 +18,7 @@ $ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
 $ fw test     [--project DIR] [TOOL FLAGS]
 $ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release] [TOOL FLAGS]
 $ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
+$ fw key new  [--project DIR]
 $ fw help | fw version
 ```
 
@@ -27,7 +28,7 @@ $ fw help | fw version
 
 One `fw generate` runs six steps in order and writes nothing until all have worked; build, flash and watch follow.
 
-Every command but `new`, `test`, `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
+Every command but `new`, `test`, `key`, `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
 
 ## fw new and fw test
 
@@ -134,6 +135,16 @@ A project can have a second wiring file beside `firmware.yaml`, for example `fir
 - Its files of `firmware/` go into `gen-bluetooth/`. The rest of `gen/` and `link.lock` are shared: they must be the same for both, and are written only without `--wiring`.
 - It is built into `build/BOARD-FRAMEWORK-bluetooth/`, with `esp-idf/sdkconfig.bluetooth` read after `sdkconfig.defaults`. The CMake variable `TPP_FW_GEN` says which folder has the entry.
 - Only ESP-IDF builds can do this today. `examples/build-light` is one.
+- A NAME of several words also takes the settings of its first words: `bluetooth-encrypted` reads `sdkconfig.bluetooth`, then `sdkconfig.bluetooth-encrypted`; a file that is not there is left out.
+
+## fw key new
+
+Makes the key of a device whose `firmware.yaml` has `encryption:`: 32 bytes from the random generator of the operating system, as 64 hex digits in `DIR/link-key.local`.
+
+- Only you can read the file (mode 0600), and the command adds it to the project's `.gitignore` when no line covers it. It never prints the key and never replaces a file that is there.
+- `fw build` stops without it and names this command. The key goes into the image through a file below `build/`, never through `gen/`.
+- Give the phone or the computer the same file and the same `key_id`. Use one key for one device.
+- **Whoever can read the flash can read the key**, and so can whoever has the image, the folder `build/` or a copy that `fw flash` saved. There is no flash encryption, and Link's design has had no independent review.
 
 ## Arduino
 

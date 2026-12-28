@@ -11,6 +11,7 @@
 #include "buildlight.codec.hpp"
 #include "buildlight/v1/BuildLightHost.service.hpp"
 #include "link/drivers/serial/serial.hpp"
+#include "link_key.hpp"
 #include "tpp/firmware/app.hpp"  // NumberOf
 
 namespace {
@@ -100,17 +101,23 @@ bool PumpUntil(const tpp::link::Connection& conn, std::uint64_t ms, const F& don
 
 /// Runs one command against the device on the port named by argv[1].
 int main(int argc, char** argv) {
+  static light_ctl::Key key;  // it must outlive the link
+  key = light_ctl::TakeKey(argc, argv);
+  if (key.wrong != nullptr) {
+    std::fprintf(stderr, "light_ctl: %s\n", key.wrong);
+    return 2;
+  }
   const Wish wish = Read(argc, argv);
   if (wish.phase < 0) {
     std::fputs("usage: light_ctl PORT get|running|passed|failed|clear [SECONDS]\n"
                "       light_ctl PORT color HUE [SATURATION BRIGHTNESS [SECONDS]]   (HUE 0 to 359: 0 red, 120 green, 240 blue; the others 0 to 100, 100 when not given)\n"
-               "SECONDS: how long the light goes on showing it, 5 when not given\n", stderr);
+               "SECONDS: how long the light goes on showing it, 5 when not given\n"
+               "--key-file PATH [--key-id N]: for a device with encryption: the file that \"fw key new\" wrote, and the number of the key (1 when not given)\n", stderr);
     return 2;
   }
-  static tpp::link::Storage<kLimits> store;
   const tpp::link::Config settings{.names = buildlight_host_table::kNames, .schema_digest = buildlight_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}};
   int os_error = 0;
-  auto made = tpp::link::serial::Connect(store, argv[1], settings, tpp::link::serial::Options{.os_error = &os_error});
+  auto made = light_ctl::Open<kLimits>(argv[1], settings, key, os_error);
   if (!made) {
     std::fprintf(stderr, "light_ctl: cannot open the port %s (%s)\n", argv[1], os_error != 0 ? std::strerror(os_error) : "see the port's name and rights");
     return 1;
@@ -120,11 +127,15 @@ int main(int argc, char** argv) {
   if (!service.status().ok()) return Fail("cannot use the BuildLight service on the link");
   bool opened = false;
   bool lost = false;
-  conn->on_event([&opened, &lost](const tpp::link::Event& e) {
+  const char* closed = nullptr;
+  conn->on_event([&opened, &lost, &closed](const tpp::link::Event& e) {
+    if (closed == nullptr) closed = light_ctl::WhyClosed(e);
     opened = opened || e.code == tpp::link::Ev::Open;
     lost = lost || e.code == tpp::link::Ev::Lost;
   });
-  if (!PumpUntil(conn, kOpenWaitMs, [&opened] { return opened; })) return Fail("nothing answered on the port: no Link handshake (is the device on, and is this its Link port?)");
+  if (!PumpUntil(conn, kOpenWaitMs, [&opened, &closed] { return opened || closed != nullptr; }) || !opened) {
+    return Fail(closed != nullptr ? closed : "nothing answered on the port: no Link handshake (is the device on, is this its Link port, and does it have encryption?)");
+  }
 
   Answer answer;
   const auto take = [&answer](const tpp::link::Outcome<Light>& o) { answer = Answer{true, o.status, tpp::fw::NumberOf(o.value.phase), o.value.has_color, o.value.color}; };

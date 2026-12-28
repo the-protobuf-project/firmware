@@ -23,6 +23,21 @@ if(TPP_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# Encryption (Link's own protection): off, as in the builds that people use. ON also builds and tests the device of firmware.bluetooth-encrypted.yaml, with a throwaway key
+# made in the build folder, and lets light_ctl take --key-file. It needs the Mbed TLS 4 that ESP-IDF 6.1 has: -DTPP_MBEDTLS4_DIR, or the variable TPP_IDF_PATH.
+option(LIGHT_ENCRYPTION "Build and test the encrypted device, and light_ctl --key-file" OFF)
+if(LIGHT_ENCRYPTION)
+  set(TPP_LINK_SECURITY ON)
+  set(buildlight_key "${CMAKE_BINARY_DIR}/test-key/link-key.local")
+  set(TPP_FW_LINK_KEY_C "${CMAKE_BINARY_DIR}/test-key/link_key.c")
+  if(NOT EXISTS "${buildlight_key}")
+    string(RANDOM LENGTH 64 ALPHABET 0123456789abcdef buildlight_digits) # for the tests of this computer only: not fit for a device (use fw key new)
+    file(WRITE "${buildlight_key}" "${buildlight_digits}\n")
+  endif()
+  include("${TPP_RUNTIME_CPP}/firmware/crypto/encryption.cmake")
+  tpp_fw_link_key_source("${buildlight_key}" "${TPP_FW_LINK_KEY_C}" "${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
+
 # Link and the device library, built here without their own tests. Link finds nanopb from TPP_NANOPB_DIR (its adapter: tpp::link_nanopb).
 set(TPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TPP_RUNTIME_CPP}/firmware" firmware)
@@ -72,6 +87,23 @@ add_executable(pty_wire ../blink/test/pty_wire.c)
 target_compile_options(pty_wire PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME buildlight_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:buildlight_device> $<TARGET_FILE:light_ctl> $<TARGET_FILE:pty_wire>)
 set_tests_properties(buildlight_e2e PROPERTIES TIMEOUT 120)
+
+# The encrypted device: the same app and tests' rig over the generated files of firmware.bluetooth-encrypted.yaml.
+if(LIGHT_ENCRYPTION)
+  add_library(buildlight_secure INTERFACE)
+  target_include_directories(buildlight_secure INTERFACE app gen-bluetooth-encrypted/firmware gen/link)
+  target_link_libraries(buildlight_secure INTERFACE buildlight_messages tpp::firmware tpp::link_cpp tpp::firmware_hw_sim buildlight_warnings)
+  target_compile_options(buildlight_secure INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+  add_executable(buildlight_secure_device gen-bluetooth-encrypted/firmware/buildlight.main.cpp)
+  target_link_libraries(buildlight_secure_device PRIVATE buildlight_secure tpp_link_serial)
+  add_executable(buildlight_secure_test test/secure_test.cpp test/host.cpp)
+  target_include_directories(buildlight_secure_test PRIVATE test gen/test "${TPP_RUNTIME_CPP}")
+  target_link_libraries(buildlight_secure_test PRIVATE buildlight_secure tpp_link_memory ${buildlight_gtest} Threads::Threads)
+  add_test(NAME buildlight_secure_test COMMAND buildlight_secure_test)
+  add_test(NAME buildlight_secure_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/secure_e2e.sh" $<TARGET_FILE:buildlight_secure_device> $<TARGET_FILE:buildlight_device>
+           $<TARGET_FILE:light_ctl> $<TARGET_FILE:pty_wire> "${buildlight_key}")
+  set_tests_properties(buildlight_secure_e2e PROPERTIES TIMEOUT 120)
+endif()
 
 # The bridge to a backend: gRPC on one side, Link on the other. Needs gRPC for C++, so it is off unless asked for.
 option(LIGHT_GATEWAY "Build gateway/: light_gateway and its end-to-end test" OFF)

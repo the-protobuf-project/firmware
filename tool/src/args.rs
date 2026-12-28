@@ -21,6 +21,8 @@ pub enum Cmd {
     Flash,
     /// `fw watch`: show the board's console.
     Watch,
+    /// `fw key new`: make the key of a device with encryption.
+    KeyNew,
     /// `fw help`: print the usage.
     Help,
     /// `fw version`: print the version.
@@ -75,11 +77,15 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         Some("build") => Cmd::Build,
         Some("flash") => Cmd::Flash,
         Some("watch") => Cmd::Watch,
+        Some("key") => match it.next().map(String::as_str) {
+            Some("new") => Cmd::KeyNew,
+            _ => return Err("the command is `fw key new`.".into()),
+        },
         None | Some("help" | "--help" | "-h") => Cmd::Help,
         Some("version" | "--version" | "-V") => Cmd::Version,
         Some(other) => {
             return Err(format!(
-                "unknown command `{other}`. The commands are new, generate, check, build, test, flash, watch, help, version."
+                "unknown command `{other}`. The commands are new, generate, check, build, test, flash, watch, key new, help, version."
             ));
         }
     };
@@ -152,8 +158,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                     "build" => matches!(cmd, Cmd::Build | Cmd::Flash | Cmd::Watch),
                     "port" => matches!(cmd, Cmd::Flash | Cmd::Watch),
                     "board" | "language" | "framework" => cmd == Cmd::New,
-                    "wiring" => !matches!(cmd, Cmd::New | Cmd::Test),
-                    n => n == "project" || spec(n).is_some(),
+                    "wiring" => !matches!(cmd, Cmd::New | Cmd::Test | Cmd::KeyNew),
+                    "project" => true,
+                    n => cmd != Cmd::KeyNew && spec(n).is_some(),
                 };
                 if !known || matches!(cmd, Cmd::Help | Cmd::Version) {
                     return Err(format!("unknown flag `--{name}`. Run `fw help`."));

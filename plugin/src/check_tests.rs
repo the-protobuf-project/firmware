@@ -89,6 +89,20 @@ fn refuses_needs_link_without_a_hold_time_or_a_pull() {
 }
 
 #[test]
+fn a_hold_time_is_above_zero_and_for_an_output_only() {
+    let zero = BASE.replacen("safe: off", "safe: off\n    max_hold_ms: 0", 1);
+    let e = read("f.yaml", &zero).expect_err("0 would be no limit");
+    assert!(e.to_string().contains("above 0"), "{e}");
+    assert!(with("safe: off", "safe: off\n    max_hold_ms: 1").is_empty());
+    let e = with(
+        "part: output\n    pin: 2\n    safe: off",
+        "part: button\n    pin: 2\n    max_hold_ms: 100",
+    );
+    assert_eq!(e.len(), 1);
+    assert!(e[0].contains("wiring.led.max_hold_ms"), "{e:?}");
+}
+
+#[test]
 fn refuses_a_pull_that_is_not_the_safe_level() {
     let e = with(
         "safe: off",

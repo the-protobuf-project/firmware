@@ -64,12 +64,6 @@ pub(crate) fn part(cx: &Cx, e: &Entry) -> Result<Part, Error> {
         };
     let safe =
         get("safe").map(|(n, p)| cx.word(n, &p, &["on", "off"]).map(|w| cx.at(w == "on", n)));
-    let hold = get("max_hold_ms").map(|(n, p)| {
-        let v = cx.number(n, &p, "a number of milliseconds")?;
-        u32::try_from(v)
-            .map(|v| cx.at(v, n))
-            .map_err(|_| cx.bad(n, &p, "a number of milliseconds"))
-    });
     let number = |k: &str, want: &str| {
         get(k).map(|(n, p)| {
             let v = cx.number(n, &p, want)?;
@@ -101,7 +95,7 @@ pub(crate) fn part(cx: &Cx, e: &Entry) -> Result<Part, Error> {
             value: false,
             at: cx.loc(e.pos),
         }),
-        max_hold_ms: hold.transpose()?,
+        max_hold_ms: number("max_hold_ms", "a number of milliseconds, above 0").transpose()?,
         pull: pull.transpose()?,
         debounce_ms: number("debounce_ms", "a number of milliseconds, above 0").transpose()?,
         pwm_hz: number("pwm_hz", "a frequency in Hz, above 0").transpose()?,

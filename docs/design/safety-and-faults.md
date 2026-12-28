@@ -29,7 +29,7 @@ Marks are those of design.md ("How to read the marks"). A decision has no mark.
 5. **A refused pin gets an error, never silence.** The Link status is PERMISSION_DENIED (7) or OUT_OF_RANGE (11). Link has no name for either; the device sends the number with a cast until Link names them (LINK-NEEDS entry 5).
 6. **Checked twice.** `firmware.yaml` is checked when building. The same table is checked again on the device.
 7. **Hardware first.** Before our code runs a pin is what the chip and the board make it. The safe state of anything that matters is made by a pull resistor on the board, and the safe value in the wiring must be the same level. The build check enforces it.
-8. **Hold time.** An output marked "needs the link" is written with a time. Without a new write it returns to safe when the time ends, whether the link is up or not.
+8. **Hold time** (built in part, see "What is built" below). An output marked "needs the link" is written with a time. Without a new write it returns to safe when the time ends, whether the link is up or not.
 9. **Link lost.** Part 4 stays as it is: PING and `safe_after`. The hold time is added beside them.
 10. **A load that moves or heats needs a hardware interlock.** Firmware is not the safety device.
 
@@ -129,6 +129,8 @@ A pin is what the chip and the board make it until Boot's first act. Boot's firs
 **In the order of Boot.** Write the level first, then enable the output, never the reverse. On the RP2350: `gpio_put`, then `gpio_set_dir`, then `gpio_set_function` (that clears the isolation) [checked: SDK gpio.c:49-51 for the last]. Whether the S3 allows the same order with `gpio_set_level` before the direction is [assumed].
 
 ### An output with a hold time
+
+**What is built (28 December 2026).** `max_hold_ms` of the wiring is in the wiring table and the device enforces it: without a new write of the application for that long, an output that is away from its safe level goes there. It does not matter whether the link is up, in which life state the device is, or whether the alarm table is full (the runner looks at the outputs in every round and uses no alarm). It holds for every output that has the key, with or without `needs_link`, in C++ and in C. A repeated write of the same value starts the time again; a refused write does not. For a `Glow` on an RGB LED the write is the call of `to()` or `breathe()`, not its frames. When the chip refuses the safe level, the runner tries again every second. The first run on a simulated chip was on this day; it has not run on a board. **Not built:** a time for each write (`hold_ms` in a command and in the application function), the count of hold expiries, the log entry, the health bit, `output_safe(pin)`, and the BAD_STATE for a write outside Running. The list below is the design; where the two differ, this paragraph is what the code does.
 
 An output marked "needs the link" is written with a time.
 

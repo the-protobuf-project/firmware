@@ -59,9 +59,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   `runtime=` has no folder for, and a development switch (`dev_open_radio`,
   `dev_identity`, `pins: open`, the memory transport) with `release=true`.
 - `gen/firmware/NAME.wiring.hpp`: a constexpr table of the wired pins (part,
-  pin, role, active level, safe level, `needs_link`) in namespace `NAME`.
+  pin, role, active level, safe level, `needs_link`, `max_hold_ms`) in namespace `NAME`.
   It includes `<tpp/firmware/wiring.hpp>`, where the device library defines
   the row type.
+- `max_hold_ms: N` (1 or more, for an output): the device puts the output at its safe level when the application has not written it for
+  N ms, with a link or without one. A repeated write of the same value starts the time again. It is required with `needs_link: true` and allowed without it.
 
 - With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
@@ -92,7 +94,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   (`examples/bench`), and no `NAME.codec.hpp`.
 
 - The transport: `transports: [bluetooth]` (ESP32-S3 with ESP-IDF only, and alone in the list, as `usb` is) writes an entry that starts Bluetooth
-  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted: anyone in range can use the service.
+  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted, unless the next block is there: anyone in range can use the service.
+
+- Encryption, off by default: the block `encryption:` with `key_id: N` (0 to 255) turns on Link's own protection with a pre-shared key. The entries then set `Limits::secure` and `Config::security`, and one more file,
+  `gen/firmware/encryption.cmake`, tells the build. The key is never in `firmware.yaml` or `gen/`: `fw key new` makes it ([../tool/README.md](../tool/README.md)). Not with `framework: arduino`.
+  The one place that decides is `src/encryption.rs`. What it protects and what it does not: runtime-cpp, `firmware/README.md`, "Encryption".
 
 - The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and
   writes by field number. One more file, `NAME.settings.hpp`, has their table; the range comes from `buf.validate`, the default from the block
@@ -107,8 +113,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
 
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
-strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the
-`max_hold_ms` column of the wiring table.
+strapping pins, wake pins; today only the device checks, for commands), and the build files of each framework.
 
 ```console
 $ kiln --emit=firmware=out -C firmware.wiring=firmware.yaml proto
@@ -132,6 +137,7 @@ src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
 src/config*.rs      the folder config/: ini.rs reads a file, config_topics.rs is the table of the keys, config_check.rs compares them with firmware.yaml
 src/emit_switch.rs  the entry of a project with config/: the wire, Bluetooth, or a choice between them
+src/encryption.rs   the block encryption:, the one place that decides it, and what it adds to the output
 src/framework.rs    the known frameworks, libraries:; arduino_names.rs has the names that Arduino takes; emit_sketch.rs writes NAME.ino
 src/check.rs        the build checks of safety-and-faults.md, part 9
 src/error*.rs       the one error type and its words

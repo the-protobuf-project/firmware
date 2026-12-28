@@ -83,6 +83,7 @@ pub fn read_with(file: &str, text: &str, config: Option<Config>) -> Result<Wirin
     crate::names::same_identifier(&parts)?;
     crate::framework::names(&build, &cx.at(name.to_owned(), n), &parts)?;
     let claim = crate::claim::read(&cx, map, &parts)?;
+    let encryption = crate::encryption::read(&cx, map, &build)?;
     crate::settings_service::check(&cx, map, device_service)?;
     let mut settings = Vec::new();
     for e in find(map, "settings").map_or(Ok(&[][..]), |n| cx.map(n, "settings"))? {
@@ -139,6 +140,7 @@ pub fn read_with(file: &str, text: &str, config: Option<Config>) -> Result<Wirin
         build,
         parts,
         claim,
+        encryption,
         settings,
         switches,
         find: crate::read_find::read(&cx, map)?,

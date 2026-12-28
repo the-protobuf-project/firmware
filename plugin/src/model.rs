@@ -149,6 +149,8 @@ pub struct Wiring {
     pub parts: Vec<Part>,
     /// The button that gives up the claim, when the claim is on (claim:).
     pub claim: Option<At<String>>,
+    /// The number of the pre-shared key, when Link protects the link (encryption:); None is a plain link.
+    pub encryption: Option<At<u8>>,
     /// The defaults of the settings, in the order of the file.
     pub settings: Vec<Setting>,
     /// The development switches.
