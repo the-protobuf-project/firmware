@@ -1,0 +1,80 @@
+# The build light for a computer: the owner's App (app/app.hpp) on the simulated chip, the device program, and the tests. The same app source builds for the ESP32-S3
+# with ESP-IDF (esp-idf/). Out of tree only; the paths are yours, none is written here:
+#   cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp checkout> -DTPP_NANOPB_DIR=<nanopb 0.4 folder>
+#   cmake --build BUILD && ctest --test-dir BUILD --output-on-failure        (add -DTPP_SANITIZE=ON for AddressSanitizer and UndefinedBehaviorSanitizer)
+cmake_minimum_required(VERSION 3.20)
+project(buildlight LANGUAGES C CXX)
+
+set(TPP_RUNTIME_CPP "" CACHE PATH "The runtime-cpp checkout that holds link/ and firmware/ (never downloaded)")
+set(TPP_NANOPB_DIR "" CACHE PATH "The nanopb 0.4 folder with pb.h and pb_encode.c (never downloaded)")
+option(TPP_SANITIZE "Build everything with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(NOT EXISTS "${TPP_RUNTIME_CPP}/firmware/CMakeLists.txt" OR NOT EXISTS "${TPP_NANOPB_DIR}/pb_encode.c")
+  message(FATAL_ERROR "buildlight: set -DTPP_RUNTIME_CPP=<runtime-cpp> and -DTPP_NANOPB_DIR=<nanopb 0.4> (see README.md); now '${TPP_RUNTIME_CPP}' and '${TPP_NANOPB_DIR}'")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+if(TPP_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+# Link and the device library, built here without their own tests. Link finds nanopb from TPP_NANOPB_DIR (its adapter: tpp::link_nanopb).
+set(TPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${TPP_RUNTIME_CPP}/firmware" firmware)
+
+# Our files: the warnings of Link, as errors.
+add_library(buildlight_warnings INTERFACE)
+target_compile_options(buildlight_warnings INTERFACE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
+
+# The messages, as nanopb's generator wrote them (gen/nanopb).
+add_library(buildlight_messages STATIC gen/nanopb/buildlight/v1/buildlight.pb.c)
+target_include_directories(buildlight_messages PUBLIC gen/nanopb)
+target_link_libraries(buildlight_messages PUBLIC tpp::link_nanopb PRIVATE buildlight_warnings)
+
+# The application of the build: the owner's app/, the generated base (gen/firmware), Link's generated code (gen/link), the library and the messages.
+add_library(buildlight_app INTERFACE)
+target_include_directories(buildlight_app INTERFACE app gen/firmware gen/link)
+target_link_libraries(buildlight_app INTERFACE buildlight_messages tpp::firmware tpp::link_cpp)
+target_compile_options(buildlight_app INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+
+# The device program for a computer: the app on the simulated chip over a serial line (gen/firmware/buildlight.main.cpp).
+add_executable(buildlight_device gen/firmware/buildlight.main.cpp)
+target_link_libraries(buildlight_device PRIVATE buildlight_app tpp::firmware_hw_sim tpp_link_serial buildlight_warnings)
+
+# The program of the computer.
+add_executable(light_ctl host/light_ctl.cpp)
+target_include_directories(light_ctl PRIVATE gen/test)
+target_link_libraries(light_ctl PRIVATE buildlight_app tpp_link_serial buildlight_warnings)
+
+# The tests: the same app on the simulated chip, a host on the other end of Link's memory wire (test/). googletest when installed, else Link's stand-in.
+enable_testing()
+find_package(Threads REQUIRED)
+find_package(GTest QUIET)
+if(GTest_FOUND)
+  set(buildlight_gtest GTest::gtest_main)
+else()
+  add_library(buildlight_minigtest STATIC "${TPP_RUNTIME_CPP}/link/tests/minigtest/gtest_main.cc")
+  target_include_directories(buildlight_minigtest PUBLIC "${TPP_RUNTIME_CPP}/link/tests/minigtest")
+  set(buildlight_gtest buildlight_minigtest)
+endif()
+add_executable(buildlight_test test/light_test.cpp test/look_test.cpp test/bad_test.cpp test/life_test.cpp test/host.cpp)
+target_include_directories(buildlight_test PRIVATE test gen/test "${TPP_RUNTIME_CPP}")
+target_link_libraries(buildlight_test PRIVATE buildlight_app tpp::firmware_hw_sim tpp_link_memory ${buildlight_gtest} Threads::Threads buildlight_warnings)
+add_test(NAME buildlight_test COMMAND buildlight_test)
+
+# The end-to-end test: the real device program and the real light_ctl on two pseudo-terminals that pty_wire (the one of Blink) joins.
+add_executable(pty_wire ../blink/test/pty_wire.c)
+target_compile_options(pty_wire PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME buildlight_e2e COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test/e2e.sh" $<TARGET_FILE:buildlight_device> $<TARGET_FILE:light_ctl> $<TARGET_FILE:pty_wire>)
+set_tests_properties(buildlight_e2e PROPERTIES TIMEOUT 120)
+
+# The bridge to a backend: gRPC on one side, Link on the other. Needs gRPC for C++, so it is off unless asked for.
+option(LIGHT_GATEWAY "Build gateway/: light_gateway and its end-to-end test" OFF)
+if(LIGHT_GATEWAY)
+  add_subdirectory(gateway)
+endif()

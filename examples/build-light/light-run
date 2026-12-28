@@ -1,0 +1,31 @@
+#!/bin/sh
+# light-run: runs any build command and shows on the light how it goes: running, then passed or failed.
+#   light-run make test
+# It gives the command's own output and exit status. A light or a gateway that is not there gives one line on stderr and never fails the build. Ctrl-C clears the light.
+# LIGHT_GATEWAY is the address of the gateway (127.0.0.1:50051 when not set). LIGHT_BUILD is the name of the build (the command when not set; at most 32 characters).
+# Needs grpcurl.
+if [ $# -eq 0 ]; then
+  echo "usage: light-run COMMAND [ARGUMENT...]" >&2
+  exit 2
+fi
+gateway=${LIGHT_GATEWAY:-127.0.0.1:50051}
+# Only characters that need no care in JSON, and one byte each.
+build=$(printf '%s' "${LIGHT_BUILD:-$*}" | LC_ALL=C tr '\n\t' '  ' | LC_ALL=C tr -cd 'A-Za-z0-9 ._/=:+@,-' | cut -c1-32)
+
+report() {
+  if said=$(grpcurl -plaintext -connect-timeout 2 -max-time 10 -d "{\"name\":\"light\",\"phase\":\"$1\",\"build\":\"$build\"}" "$gateway" buildlight.v1.BuildLight/ReportBuild 2>&1 </dev/null); then return; fi
+  echo "light-run: the light does not show $1: $(printf '%s' "$said" | tr -s '\n ' '  ' | cut -c1-200)" >&2
+}
+
+stopped=""
+trap 'stopped=yes' INT
+report RUNNING &  # beside the build, which does not wait for the light
+first=$!
+"$@"
+status=$?
+wait $first       # the reports arrive in their order
+if [ -n "$stopped" ]; then report CLEARED
+elif [ $status -eq 0 ]; then report PASSED
+else report FAILED
+fi
+exit $status
