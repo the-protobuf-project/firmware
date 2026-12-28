@@ -34,8 +34,8 @@ struct Rig {
     auto made = tpp::link::memory::Connect(store, wire.a(), dial::v1::LinkConfig());
     EXPECT_TRUE(made);
     device = made.value();
-    EXPECT_TRUE(app.bind(device, runner).ok() && runner.start(now).ok() && host.Start(wire.b()));
-    EXPECT_TRUE(RunUntil([this] { return host.opened; }));
+    EXPECT_TRUE(app.bind(device, runner, tpp::fw::Reach::Cable).ok() && runner.start(now).ok() && host.Start(wire.b()));
+    EXPECT_TRUE(RunUntil([this] { return host.opened && runner.life() != tpp::fw::Life::LinkWait; }));  // with encryption the host is first by a round
   }
   /// Closes both ends before the wire goes.
   ~Rig() {

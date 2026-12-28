@@ -13,9 +13,11 @@ The project [`../dial`](../dial) again, a lamp that shines as its settings say, 
 - With `claim:`, `app->claim_hold` is the hold time of the button.
 - **`settings_allowed` is for C++ only.** A C application cannot refuse a value that is inside its range.
 
-**Nothing here has run on a board.** `dial_c_test` is the test source of `../dial`, unchanged, on the C app.
+**Nothing here has run on a board.** `dial_c_test` is the test source of `../dial`, unchanged, on the C app; `test/more.cmake` adds it to the generated build. The ESP32-S3 image compiles and links.
+
+The project has the layout of [`fw new`](../../docs/new-project.md): `config/` says USB or Bluetooth, encryption, the name and the console, and the build files are generated.
 
 ```sh
-cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> [-DTPP_SANITIZE=ON]
-cmake --build BUILD && ctest --test-dir BUILD --output-on-failure
+fw test            # builds into build/host and runs the tests
+fw build           # the firmware for the ESP32-S3, with ESP-IDF
 ```
