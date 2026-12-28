@@ -10,12 +10,17 @@ use crate::flash_way::{NO_WATCH, is_arduino};
 use crate::fsx::R;
 use crate::idf_env::{IDF_NEEDS, Idf, IdfVerb};
 use crate::ports::candidates;
+use crate::variant::Variant;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// The Python module behind `idf.py monitor`; ESP-IDF's installer brings it, a bare copy of ESP-IDF does not.
+const PACKAGE: &str = "esp_idf_monitor";
 
 /// Finds the build folder: `--build NAME`, or the one folder of `build/` that holds a fw-build.json.
 fn build_dir(a: &Args, project: &Path) -> Result<PathBuf, String> {
     let base = project.join("build");
+    let variant = Variant::of(a)?;
     if let Some(n) = &a.build {
         return Ok(base.join(n));
     }
@@ -23,14 +28,17 @@ fn build_dir(a: &Args, project: &Path) -> Result<PathBuf, String> {
         .map(|rd| {
             rd.filter_map(Result::ok)
                 .map(|e| e.path())
-                .filter(|p| p.join(FILE).is_file())
+                .filter(|p| p.join(FILE).is_file() && variant.owns(p))
                 .collect()
         })
         .unwrap_or_default();
     match found.as_slice() {
         [one] => Ok(one.clone()),
         [] => Err("fw: there is no build to watch: run `fw build` first.".to_owned()),
-        _ => Err("fw: there is more than one build: say which with --build NAME.".to_owned()),
+        _ => Err(
+            "fw: there is more than one build: say which with --build NAME, or with --wiring FILE."
+                .to_owned(),
+        ),
     }
 }
 
@@ -51,7 +59,7 @@ pub fn watch(
     let dir = build_dir(a, &project);
     let arduino = match &dir {
         Ok(d) => d.to_string_lossy().ends_with("-arduino"),
-        Err(_) => is_arduino(&project),
+        Err(_) => is_arduino(a, &project),
     };
     if arduino {
         return Err(NO_WATCH.to_owned());
@@ -94,7 +102,13 @@ pub fn watch(
             out.join(FILE).display()
         ));
     }
-    call.exec()?;
+    call.exec().map_err(|e| match e.contains(PACKAGE) {
+        true => format!(
+            "fw: the console cannot be shown, because the Python package esp-idf-monitor (`{PACKAGE}`) is missing from ESP-IDF's Python `{}`; use any serial terminal instead, such as `screen PORT 115200`, on the port of the board's console (UART0 for a build with transports: [usb], whose USB socket carries Link).",
+            idf.python.display()
+        ),
+        false => e,
+    })?;
     Ok(0)
 }
 

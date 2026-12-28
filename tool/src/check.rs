@@ -4,6 +4,7 @@ use crate::args::Args;
 use crate::find::{Where, find};
 use crate::fsx::R;
 use crate::generate::wiring;
+use crate::variant::Variant;
 use std::path::Path;
 
 /// Runs the checks and prints every finding. Returns 0, or 1 when there is a finding.
@@ -14,10 +15,11 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
         env,
     };
     let tools = find(&["runtime"], &a.flags, &w)?;
-    match wiring(&a.project, a.release, tools.get("runtime")) {
+    match wiring(a, tools.get("runtime")) {
         Ok(w) => {
             println!(
-                "fw: firmware.yaml is fine ({} wired part(s), board {}).",
+                "fw: {} is fine ({} wired part(s), board {}).",
+                Variant::of(a)?.file(),
                 w.parts.len(),
                 w.build.board.value
             );

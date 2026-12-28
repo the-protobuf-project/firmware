@@ -1,7 +1,7 @@
 //! One program call that fw plans, shows or makes, and the lines fw says.
 
 use crate::fsx::R;
-use crate::run::{Done, run};
+use crate::run::{Done, Failed, run};
 use std::path::{Path, PathBuf};
 
 /// One call of a vendor program: what it is for, how it is spelled, where it
@@ -67,12 +67,18 @@ impl Call {
 
     /// Runs the call. A failure is an error that names `why` and says what the program said.
     pub fn exec(&self) -> R<Done> {
+        self.exec_or_how().map_err(|f| f.text)
+    }
+
+    /// Runs the call. A failure says how the program ended too. A call to the board shows the end of what was said, without the lines of progress.
+    pub fn exec_or_how(&self) -> Result<Done, Failed> {
         let env: Vec<(&str, &str)> = self
             .env
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
-        run(&self.why, &self.program, &self.args, &self.cwd, &env)
+        let (why, board) = (&self.why, self.board);
+        run(why, &self.program, &self.args, &self.cwd, &env, board)
     }
 }
 

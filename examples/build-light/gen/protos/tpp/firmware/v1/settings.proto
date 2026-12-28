@@ -1,0 +1,132 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/rpc/code.proto";
+import "tpp/firmware/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "SettingsProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The input of setting_list. It lists the settings that the device has, in the order of their numbers, four at a time.
+message SettingListCommand {
+  // The number of the last setting that the host has. The list goes on with the next setting. 0 starts at the first setting.
+  int32 last_number = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 536870911}
+  ];
+}
+
+// One setting in a list: its number and its value.
+message SettingEntry {
+  // The field number of the setting in the Settings message of the product.
+  int32 number = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 1, lte: 536870911}
+  ];
+
+  // The value of the setting.
+  SettingValue value = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The result of setting_list.
+message SettingListReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The settings of this page, at most four.
+  repeated SettingEntry entries = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).repeated.max_items = 4
+  ];
+
+  // The number to give as last_number to get the next page. 0 means there is no next page.
+  int32 next_number = 4 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {gte: 0, lte: 536870911}
+  ];
+}
+
+// The input of setting_read.
+message SettingReadCommand {
+  // The field number of the setting in the Settings message of the product.
+  int32 number = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 536870911}
+  ];
+}
+
+// The result of setting_read.
+message SettingReadReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The value of the setting.
+  SettingValue value = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The input of setting_write. The member of the value must be the type of the setting.
+message SettingWriteCommand {
+  // The field number of the setting in the Settings message of the product.
+  int32 number = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 1, lte: 536870911}
+  ];
+
+  // The new value.
+  SettingValue value = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The result of setting_write.
+message SettingWriteReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}
+
+// The input of settings_reset. It has no fields.
+message SettingsResetCommand {}
+
+// The result of settings_reset.
+message SettingsResetReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}

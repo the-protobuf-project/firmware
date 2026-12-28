@@ -34,5 +34,5 @@ pub fn one_board(name: &str) -> (Fx, String) {
 pub fn nothing_after_the_check(fx: &Fx) -> bool {
     !fx.calls()
         .iter()
-        .any(|c| c.contains("read_flash") || c.contains("read-flash") || c.starts_with("python"))
+        .any(|c| c.contains("read_flash") || c.contains("read-flash") || c.contains(" write"))
 }

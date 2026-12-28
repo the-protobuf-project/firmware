@@ -136,7 +136,6 @@ impl Idf {
             verb.name().to_owned(),
         ];
         let why = match verb {
-            IdfVerb::Flash => "write the image with ESP-IDF's own flash command",
             IdfVerb::Monitor => "show the board's console",
         };
         Call::new(why, &self.python, args, entry)

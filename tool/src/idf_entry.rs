@@ -20,11 +20,9 @@ pub fn defines(t: &Tools) -> Vec<String> {
 }
 
 /// The `idf.py` commands fw may call (the allow-list of the design; `build` is run
-/// as cmake calls, see `Idf::configure` and `Idf::build`).
+/// as cmake calls, see `Idf::configure` and `Idf::build`; the write is esptool's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdfVerb {
-    /// Writes the image to the board.
-    Flash,
     /// Shows the console of the board.
     Monitor,
 }
@@ -33,7 +31,6 @@ impl IdfVerb {
     /// The word on the command line.
     pub fn name(self) -> &'static str {
         match self {
-            IdfVerb::Flash => "flash",
             IdfVerb::Monitor => "monitor",
         }
     }

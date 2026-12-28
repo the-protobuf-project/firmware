@@ -1,6 +1,6 @@
 //! esptool, the vendor program that reads the board. The calls fw can make are
-//! the variants of `Verb`, and the write of `flash_write.rs` (the parts of an Arduino image, and the file
-//! that empties the nvs of a build): nothing else can be built, so no wiping and no fuse command exists in this program. The spelling follows the version
+//! the variants of `Verb`, and the one write of `flash_write.rs` (the parts of an image, and the file that
+//! empties the nvs of a build): nothing else can be built, so no wiping and no fuse command exists in this program. The spelling follows the version
 //! that is found (4.x `flash_id`, 5.x `flash-id`); it is read with `version`, never guessed.
 
 use crate::call::Call;

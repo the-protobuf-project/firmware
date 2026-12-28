@@ -82,7 +82,7 @@ pub struct Build {
     pub board: At<String>,
     /// The framework, such as esp-idf.
     pub framework: At<String>,
-    /// The transports: serial, bluetooth, memory, udp.
+    /// The transports: serial, usb, bluetooth, memory, udp.
     pub transports: Vec<At<String>>,
 }
 

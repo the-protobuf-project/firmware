@@ -98,3 +98,28 @@ fn names_that_arduino_h_uses_are_refused_for_arduino_only() {
         assert!(read("f.yaml", &idf).is_ok(), "{to} is fine for ESP-IDF");
     }
 }
+
+#[test]
+fn usb_stands_alone_and_needs_esp_idf() {
+    let usb = |framework: &str, list: &str| {
+        let y = BASE
+            .replace("framework: arduino", &format!("framework: {framework}"))
+            .replace("[serial]", list);
+        read("f.yaml", &y)
+            .map(|w| crate::framework::usb(&w.build))
+            .map_err(|e| e.to_string())
+    };
+    assert_eq!(usb("esp-idf", "[usb]"), Ok(true));
+    assert_eq!(usb("esp-idf", "[serial]"), Ok(false));
+    for (f, l) in [
+        ("arduino", "[usb]"),
+        ("host", "[usb]"),
+        ("esp-idf", "[serial, usb]"),
+    ] {
+        let e = usb(f, l).expect_err("refused");
+        assert!(
+            e.starts_with("f.yaml:7: build.transports must be used alone"),
+            "{e}"
+        );
+    }
+}

@@ -12,17 +12,6 @@ use std::path::{Path, PathBuf};
 /// The folder of the project that holds the ESP-IDF CMake project.
 pub const ENTRY: &str = "esp-idf";
 
-/// The files of sdkconfig defaults of the entry, in the order they are passed.
-pub fn defaults(entry: &Path, release: bool) -> Vec<PathBuf> {
-    let names = ["sdkconfig.defaults", "sdkconfig.release"];
-    let n = if release { 2 } else { 1 };
-    names[..n]
-        .iter()
-        .map(|f| entry.join(f))
-        .filter(|p| p.is_file())
-        .collect()
-}
-
 /// What a build of one project is called for: the paths, and the options.
 pub struct Job<'a> {
     /// The project folder.
@@ -33,6 +22,8 @@ pub struct Job<'a> {
     pub out: &'a Path,
     /// True for a release build.
     pub release: bool,
+    /// The files of sdkconfig defaults, in the order they are passed.
+    pub defaults: &'a [PathBuf],
     /// True when ESP-IDF's own image step (the `all` target) must run too.
     pub image: bool,
     /// The -D variables for the entry (where runtime-cpp and nanopb are).
@@ -59,8 +50,7 @@ pub fn build(j: &Job, idf: &Idf, say: &mut Say) -> R<BuildInfo> {
         "fw: configuring (ESP-IDF, offline) into {}",
         j.out.display()
     ));
-    idf.configure(&entry, j.out, &defaults(&entry, j.release), j.defines)
-        .exec()?;
+    idf.configure(&entry, j.out, j.defaults, j.defines).exec()?;
     let desc = j.out.join("project_description.json");
     let text = io("read", &desc, fs::read_to_string(&desc))?;
     let elf = json_field(&text, "project_name")

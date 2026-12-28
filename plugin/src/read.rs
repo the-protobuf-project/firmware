@@ -41,7 +41,7 @@ fn build(cx: &Cx, at: yaml::Pos, n: &Node) -> Result<Build, Error> {
     let Value::List(items) = &tr.value else {
         return Err(cx.bad(tr, "build.transports", "a list such as [serial]"));
     };
-    let ok = ["serial", "bluetooth", "memory", "udp"];
+    let ok = ["serial", "usb", "bluetooth", "memory", "udp"];
     let transports = items.iter().map(|i| {
         cx.word(i, "build.transports", &ok)
             .map(|w| cx.at(w.to_owned(), i))
@@ -167,7 +167,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         dev_identity: sw("dev_identity", &|n| cx.flag(n, "dev_identity"))?,
         pins_open: sw("pins", &pins)?,
     };
-    Ok(Wiring {
+    let wiring = Wiring {
         file: file.into(),
         name: name.into(),
         proto: proto.into(),
@@ -180,5 +180,6 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         find: crate::read_find::read(&cx, map)?,
         device_service,
         libraries,
-    })
+    };
+    crate::bluetooth::check(wiring, &cx.at(name.to_owned(), n))
 }

@@ -26,6 +26,8 @@ pub struct Job<'a> {
     pub update_lock: bool,
     /// True for a release build.
     pub release: bool,
+    /// The firmware file, relative to the project: `firmware.yaml`, or the one of `--wiring`.
+    pub file: &'a str,
     /// The project's name (firmware.yaml).
     pub name: &'a str,
     /// The project's proto file relative to the project (firmware.yaml, `proto:`); empty when it has none.
@@ -73,7 +75,9 @@ impl Job<'_> {
         args.extend(extra);
         args.extend(files.iter().cloned());
         let env = [("PYTHONDONTWRITEBYTECODE", "1")];
-        run(what, &self.t("protoc")?, &args, self.project, &env).map(|d| d.stderr)
+        run(what, &self.t("protoc")?, &args, self.project, &env, false)
+            .map(|d| d.stderr)
+            .map_err(|f| f.text)
     }
 
     /// Step 1: the standard protos, unpacked into gen/protos. Returns their names, sorted.
@@ -145,7 +149,7 @@ impl Job<'_> {
             self.t("protoc-gen-firmware")?.display()
         );
         let contract = self.contract();
-        let mut opt = format!("wiring=firmware.yaml,contract={}", contract.display());
+        let mut opt = format!("wiring={},contract={}", self.file, contract.display());
         if let Some(r) = self.tools.get("runtime") {
             opt.push_str(&format!(",runtime={}", r.display()));
         }

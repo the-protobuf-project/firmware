@@ -27,6 +27,7 @@ const MAY: &[&str] = &[
     "fakes.rs",
     "flash_arduino_tests.rs",
     "flash_empty_tests.rs",
+    "flash_fail_tests.rs",
 ];
 
 #[test]
@@ -53,7 +54,7 @@ fn the_source_has_no_word_of_the_banned_list() {
 }
 
 #[test]
-fn esptool_writes_in_two_places_only_the_arduino_image_and_the_emptying_of_nvs() {
+fn esptool_writes_in_one_place_only_and_idf_py_never() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = Vec::new();
     for e in fs::read_dir(&src).expect("read src") {
@@ -64,7 +65,16 @@ fn esptool_writes_in_two_places_only_the_arduino_image_and_the_emptying_of_nvs()
             found.extend(vec![name; text.matches(".image(").count()]);
         }
     }
-    assert_eq!(found, ["flash_write.rs", "flash_write.rs"]);
+    assert_eq!(found, ["flash_write.rs"]);
+    let verbs = fs::read_to_string(src.join("idf_entry.rs")).expect("read");
+    let body = verbs.split("pub enum IdfVerb {").nth(1).expect("the enum");
+    let names: Vec<&str> = body
+        .lines()
+        .map(str::trim)
+        .take_while(|l| *l != "}")
+        .filter(|l| !l.is_empty() && !l.starts_with("///"))
+        .collect();
+    assert_eq!(names, ["Monitor,"], "idf.py only shows the console");
 }
 
 #[test]

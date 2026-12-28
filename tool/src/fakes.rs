@@ -17,7 +17,7 @@ D=$(dirname \"$0\")
 echo \"esptool $*\" >> LOG
 port=\"\"; args=\"\"
 while [ $# -gt 0 ]; do
-  case \"$1\" in --port) port=$2; shift 2;; -b|--chip|--after) shift 2;; *) args=\"$args $1\"; shift;; esac
+  case \"$1\" in --port) port=$2; shift 2;; -b|--chip) shift 2;; *) args=\"$args $1\"; shift;; esac
 done
 set -- $args
 verb=$1; [ $# -gt 0 ] && shift
@@ -36,16 +36,19 @@ case \"$verb\" in
     n=$2; [ -f \"$D/readsize\" ] && n=$(cat \"$D/readsize\")
     if [ -f \"$D/flash.bin\" ]; then head -c \"$n\" \"$D/flash.bin\" > \"$3\"
     else head -c \"$n\" /dev/zero | LC_ALL=C tr '\\0' '\\377' > \"$3\"; fi;;
-  write_flash|write-flash) [ -f \"$D/writeok\" ];;
+  write_flash|write-flash)
+    [ -f \"$D/writekill\" ] && kill -9 $$
+    [ -f \"$D/writefail\" ] && { cat \"$D/writefail\"; echo 'A fatal error occurred: no' >&2; exit 2; }
+    exit 0;;
   *) echo \"unknown $verb\" >&2; exit 2;;
 esac
 ";
 
-/// A fake Python: logs its arguments (idf.py flash and monitor) and fails when asked.
+/// A fake Python: logs its arguments (idf.py monitor) and fails when asked, with that text.
 const PYTHON: &str = "#!/bin/sh
 echo \"python $*\" >> LOG
 D=$(dirname \"$0\")
-[ -f \"$D/writefail\" ] && { echo \"write failed\" >&2; exit 2; }
+[ -f \"$D/pyfail\" ] && { cat \"$D/pyfail\" >&2; exit 2; }
 exit 0
 ";
 

@@ -5,6 +5,7 @@ use crate::args::Args;
 use crate::find::{Tools, Where, find};
 use crate::fsx::{self, R, Scratch, io};
 use crate::stage::Job;
+use crate::variant::Variant;
 use protoc_gen_firmware::generate::{Params, load};
 use std::fs;
 use std::path::Path;
@@ -22,27 +23,16 @@ pub const NEEDS: &[&str] = &[
     "runtime",
 ];
 
-/// Returns the path of firmware.yaml of the project, as it is shown in messages.
-pub fn wiring_path(project: &Path) -> String {
-    project
-        .join("firmware.yaml")
-        .display()
-        .to_string()
-        .trim_start_matches("./")
-        .to_owned()
-}
-
-/// Reads and checks firmware.yaml with the plugin's code. The error is every finding, one per line.
+/// Reads and checks the firmware file of the command with the plugin's code. The error is every finding, one per line.
 pub fn wiring(
-    project: &Path,
-    release: bool,
+    a: &Args,
     runtime: Option<&Path>,
 ) -> Result<protoc_gen_firmware::model::Wiring, String> {
     load(&Params {
-        wiring: wiring_path(project),
+        wiring: Variant::of(a)?.shown(&a.project),
         contract: None,
         runtime: runtime.map(|r| r.display().to_string()),
-        release,
+        release: a.release,
     })
 }
 
@@ -81,10 +71,15 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
     };
     let tools: Tools = find(NEEDS, &a.flags, &w)?;
     let runtime = tools.get("runtime");
-    let wiring = match wiring(&a.project, a.release, runtime) {
+    let variant = Variant::of(a)?;
+    variant.lock(a.update_lock)?;
+    let wiring = match wiring(a, runtime) {
         Ok(w) => w,
         Err(findings) => {
-            eprintln!("{findings}\nfw: firmware.yaml is refused; nothing was written.");
+            eprintln!(
+                "{findings}\nfw: {} is refused; nothing was written.",
+                variant.file()
+            );
             return Ok(1);
         }
     };
@@ -98,6 +93,7 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
         tools: &tools,
         update_lock,
         release: a.release,
+        file: &variant.file(),
         name: &wiring.name,
         proto: &wiring.proto,
         device_service: wiring.device_service,
@@ -109,6 +105,9 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
             return Ok(1);
         }
         return Err(e);
+    }
+    if let Some(own) = variant.own_gen() {
+        return variant.settle(&stage, &project, &own, a.check);
     }
     let (made, have) = (stage.join("gen"), project.join("gen"));
     if a.check {

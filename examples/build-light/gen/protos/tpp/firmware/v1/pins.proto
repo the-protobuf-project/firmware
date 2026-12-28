@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package tpp.firmware.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/duration.proto";
+import "google/rpc/code.proto";
+import "tpp/firmware/v1/types.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "PinsProto";
+option java_package = "com.example.tpp.firmware.v1";
+
+// The input of pin_setup. It sets what a pin does. A pin that is not set up cannot be used by the other pin commands.
+message PinSetupCommand {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+
+  // What the pin does.
+  PinMode mode = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+
+  // The level an output returns to when a hold ends and when the device is safe. LEVEL_UNSPECIFIED means low.
+  Level safe_level = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // The frequency of a PWM output in hertz, 1 to 40000000. It is ignored for another mode. 0 means the default of the device.
+  int32 pwm_hz = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {gte: 0, lte: 40000000}
+  ];
+}
+
+// The result of pin_setup.
+message PinSetupReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}
+
+// The input of pin_write. It drives an output pin.
+message PinWriteCommand {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+
+  // The level to drive.
+  Level level = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {defined_only: true, not_in: [0]}
+  ];
+
+  // How long to hold the level, at most 1 hour. When it ends the pin returns to its safe level. Not set means hold until the next write.
+  google.protobuf.Duration hold = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).duration = {gte: {}, lte: {seconds: 3600}}
+  ];
+}
+
+// The result of pin_write.
+message PinWriteReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}
+
+// The input of pin_read. It reads the level of a digital pin.
+message PinReadCommand {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+}
+
+// The result of pin_read.
+message PinReadReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+
+  // The level of the pin now.
+  Level level = 3 [(google.api.field_behavior) = OUTPUT_ONLY, (buf.validate.field).enum.defined_only = true];
+}
+
+// The input of pin_watch. A watched input pin sends a pin_changed event at each change.
+message PinWatchCommand {
+  // The number of the pin, 0 to 63.
+  int32 pin = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).int32 = {gte: 0, lte: 63}
+  ];
+
+  // True to start the watch. False to stop it.
+  bool enabled = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// The result of pin_watch.
+message PinWatchReply {
+  // How the command ended, as Link tells it: google.rpc.Code, 0 to 16.
+  google.rpc.Code status = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // A short text for a person, at most 24 bytes. It says why when the status is not OK.
+  string text = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 24
+  ];
+}

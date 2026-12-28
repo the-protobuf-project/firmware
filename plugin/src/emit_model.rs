@@ -2,7 +2,7 @@
 //! the project's proto file, from Link's contract and from the wiring. Nothing
 //! of one project is written here.
 
-use crate::model::{Language, Pin, Role, Wiring};
+use crate::model::{Language, Wiring};
 use kiln_abi::irv1;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -69,6 +69,10 @@ pub struct Proj {
     pub language: Language,
     /// True when the device answers the standard service (device_service: true).
     pub device: bool,
+    /// True when Link runs over the chip's own USB socket (transports: [usb]).
+    pub usb: bool,
+    /// How phones see the device, when Link runs over Bluetooth (transports: [bluetooth]).
+    pub bluetooth: Option<crate::bluetooth::Name>,
 }
 
 /// The last segment of a dotted name.
@@ -91,46 +95,24 @@ fn number(text: &str, key: &str) -> Option<u32> {
         .ok()
 }
 
-/// The parts that the app base holds, one for each row of kWiring.
-fn parts(w: &Wiring) -> Vec<PartDecl> {
-    let rows = w
-        .parts
-        .iter()
-        .filter(|p| matches!(p.pin.as_ref().map(|p| &p.value), Some(Pin::Number(_))));
-    rows.enumerate()
-        .filter_map(|(row, p)| {
-            let ws = p.kind.as_ref().is_some_and(|k| k.value == "ws2812");
-            let (ty, args) = match p.role {
-                Role::Output if ws => ("tpp::fw::RgbLed", String::new()),
-                Role::Output if p.part_type == "dimmer" => {
-                    ("tpp::fw::Dimmer", crate::emit_parts::dimmer_args(p))
-                }
-                Role::Output => ("tpp::fw::Led", String::new()),
-                Role::Input => ("tpp::fw::Button", crate::emit_parts::button_args(p)),
-                Role::Sensor if p.part_type == "analog" => ("tpp::fw::AnalogSensor", String::new()),
-                Role::Sensor => return None,
-            };
-            Some(PartDecl {
-                ty,
-                name: ident(&p.name),
-                at: p.at.to_string(),
-                row,
-                args,
-                button: p.role == Role::Input,
-            })
-        })
-        .collect()
+/// What every project has: the name, the parts, the transport and the largest payload.
+fn common(contract: &str, w: &Wiring) -> Result<Proj, String> {
+    Ok(Proj {
+        name: w.name.clone(),
+        max_message: number(contract, "max_message").ok_or("the contract has no max_message")?,
+        parts: crate::emit_parts::decls(w),
+        usb: crate::framework::usb(&w.build),
+        bluetooth: crate::bluetooth::name(w),
+        ..Proj::default()
+    })
 }
 
 /// Builds a project that has no service of its own: only the standard device service.
 pub fn bare(contract: &str, w: &Wiring) -> Result<Proj, String> {
     Ok(Proj {
-        name: w.name.clone(),
         ns: w.name.clone(),
-        max_message: number(contract, "max_message").ok_or("the contract has no max_message")?,
-        parts: parts(w),
         device: true,
-        ..Proj::default()
+        ..common(contract, w)?
     })
 }
 
@@ -173,9 +155,7 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
             used.push(m);
         }
     }
-    let max_message = number(contract, "max_message").ok_or("the contract has no max_message")?;
     Ok(Proj {
-        name: w.name.clone(),
         source: f.node.name.clone(),
         ns: f.package.replace('.', "::"),
         cprefix: f.package.replace('.', "_"),
@@ -186,11 +166,9 @@ pub fn project(f: &irv1::File, contract: &str, w: &Wiring) -> Result<Proj, Strin
         used,
         singletons,
         named,
-        max_message,
         retired: contract.replace(' ', "").contains("\"removed\":true"),
-        parts: parts(w),
         device: w.device_service,
         language: w.language,
-        settings: None,
+        ..common(contract, w)?
     })
 }

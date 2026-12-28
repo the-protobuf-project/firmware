@@ -106,6 +106,7 @@ pub fn flow(
         Built::Stop(code) => return Ok(code),
     };
     let info: BuildInfo = BuildInfo::read(&made.out)?;
+    fl.way.parts(&info.name, &info.out)?; // an image that is not as expected stops here, before the board is asked
     let Go::On(board) = find_board(&fl, say)? else {
         return Ok(1);
     };
