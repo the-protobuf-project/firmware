@@ -1,8 +1,9 @@
-//! The two ways to build and write an image that `fw flash` knows: ESP-IDF,
-//! with its own idf.py, and Arduino, with arduino-cli and esptool. The stages
-//! around them (find, compare, save, ask) are the same.
+//! The two ways to build an image that `fw flash` knows: ESP-IDF, with its own
+//! CMake, and Arduino, with arduino-cli. The stages around them (find, compare,
+//! save, ask) are the same, and so is the write, with esptool.
 
 use crate::arduino_call::{ARDUINO_NEEDS, Arduino};
+use crate::arduino_image::Image;
 use crate::args::Args;
 use crate::build_idf::{ENTRY, defaults, entry};
 use crate::call::Call;
@@ -69,6 +70,14 @@ impl Way {
                 ]
             }
             Way::Arduino(a) => vec![a.call(name, out, false)],
+        }
+    }
+
+    /// The image that the build of the project `name` left in `out`: its files with their places, checked.
+    pub fn parts(&self, name: &str, out: &Path) -> R<Image> {
+        match self {
+            Way::Idf(..) => crate::idf_image::read(out),
+            Way::Arduino(_) => Image::read(&out.join("out"), name),
         }
     }
 

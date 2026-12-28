@@ -59,6 +59,8 @@ mod flash_empty;
 #[cfg(test)]
 mod flash_empty_tests;
 #[cfg(test)]
+mod flash_fail_tests;
+#[cfg(test)]
 mod flash_fx;
 mod flash_keep;
 #[cfg(test)]
@@ -82,6 +84,9 @@ mod host;
 mod host_tests;
 mod idf_entry;
 mod idf_env;
+mod idf_image;
+#[cfg(test)]
+mod idf_image_tests;
 mod link_step;
 mod partitions;
 mod ports;
@@ -89,6 +94,9 @@ mod probe;
 #[cfg(test)]
 mod probe_tests;
 mod run;
+mod said;
+#[cfg(test)]
+mod said_tests;
 mod specs;
 mod specs_arduino;
 mod specs_build;

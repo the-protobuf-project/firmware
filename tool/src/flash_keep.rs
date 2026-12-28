@@ -2,13 +2,11 @@
 //! stored be lost (its owner and settings, for a device made with fw)? It is in nvs. The save of stage 6 shows
 //! where the board has it; a build with another table does not find it again.
 
-use crate::arduino_image::Image;
 use crate::buildinfo::BuildInfo;
 use crate::call::Say;
 use crate::flash::Fl;
 use crate::flash_empty::Empty;
 use crate::flash_steps::{Go, answer};
-use crate::flash_way::Way;
 use crate::fsx::{R, io};
 use crate::partitions::{AT, LEN, Table, blank};
 use std::fs;
@@ -31,10 +29,7 @@ pub struct Plan {
 
 /// Reads what the build in `out` writes to a flash of this size (`None`: the size that the build names).
 pub fn build_plan(fl: &Fl, name: &str, out: &Path, flash: Option<u64>) -> R<Plan> {
-    let image = match &fl.way {
-        Way::Idf(..) => Image::open(out)?,
-        Way::Arduino(_) => Image::read(&out.join("out"), name)?,
-    };
+    let image = fl.way.parts(name, out)?;
     let mut parts = Vec::new();
     for (at, p) in &image.parts {
         let len = io("read", p, fs::metadata(p))?.len();
@@ -42,9 +37,7 @@ pub fn build_plan(fl: &Fl, name: &str, out: &Path, flash: Option<u64>) -> R<Plan
         parts.push((*at, at + len.next_multiple_of(SECTOR), shown.into_owned()));
     }
     let flash = flash.or(image.flash()).unwrap_or(u64::from(u32::MAX));
-    let named = |p: &Path| p.ends_with("partition_table/partition-table.bin");
-    let found = image.parts.iter().find(|(at, p)| *at == AT || named(p));
-    let table = match found {
+    let table = match image.parts.iter().find(|(at, _)| *at == AT) {
         Some((_, p)) => Table::parse(&io("read", p, fs::read(p))?, flash),
         None => Err(format!("it has none at {AT:#x}")),
     };

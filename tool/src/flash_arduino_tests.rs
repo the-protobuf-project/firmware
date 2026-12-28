@@ -34,7 +34,6 @@ fn parts(ax: &Ax, dash: char) -> String {
 fn the_stages_are_the_same_and_esptool_writes_the_four_parts() {
     let ax = Ax::new("fa-run");
     let p = ax.fx.port("cu.usbmodem1", true);
-    ax.fx.say("writeok", "");
     let (r, say) = flash(&ax, &["--yes"]);
     assert_eq!(r, Ok(0), "{}", say.text());
     let calls: Vec<String> = ax
@@ -91,6 +90,7 @@ fn another_flash_size_stops_and_names_the_board_option() {
 #[test]
 fn a_failed_write_names_the_backup() {
     let ax = Ax::new("fa-fail");
+    ax.fx.say("writefail", "Writing 'x' at 0x00000000...\n");
     ax.fx.port("cu.usbmodem1", true);
     let (r, _) = flash(&ax, &["--yes"]);
     let e = r.expect_err("the fake esptool does not know the write");

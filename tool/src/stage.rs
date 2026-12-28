@@ -73,7 +73,9 @@ impl Job<'_> {
         args.extend(extra);
         args.extend(files.iter().cloned());
         let env = [("PYTHONDONTWRITEBYTECODE", "1")];
-        run(what, &self.t("protoc")?, &args, self.project, &env).map(|d| d.stderr)
+        run(what, &self.t("protoc")?, &args, self.project, &env, false)
+            .map(|d| d.stderr)
+            .map_err(|f| f.text)
     }
 
     /// Step 1: the standard protos, unpacked into gen/protos. Returns their names, sorted.

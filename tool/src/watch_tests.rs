@@ -60,6 +60,28 @@ fn the_real_run_calls_idf_py_monitor_on_the_one_port() {
 }
 
 #[test]
+fn a_missing_monitor_package_is_one_sentence_that_names_it_and_a_way_out() {
+    let fx = Fx::new("w-package");
+    fx.port("cu.usbmodem1", true);
+    built(&fx);
+    fx.say(
+        "pyfail",
+        "Traceback\nModuleNotFoundError: No module named 'esp_idf_monitor'\n",
+    );
+    let e = run(&fx, &[]).0.expect_err("no package");
+    assert!(
+        e.contains("esp-idf-monitor")
+            && e.contains("is missing")
+            && e.contains("screen PORT 115200"),
+        "{e}"
+    );
+    assert!(!e.contains('\n') && !e.contains("Traceback"), "{e}");
+    fx.say("pyfail", "another reason\n");
+    let e = run(&fx, &[]).0.expect_err("fails");
+    assert!(e.contains("another reason"), "{e}");
+}
+
+#[test]
 fn two_ports_or_no_build_stop_with_a_message() {
     let fx = Fx::new("w-stop");
     fx.port("cu.usbmodem1", true);

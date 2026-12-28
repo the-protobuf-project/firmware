@@ -33,7 +33,6 @@ pub fn arduino(ax: &Ax, more: &[&str], asked: &RefCell<Vec<String>>) -> (R<i32>,
 pub fn ax(rows: &[Row], owned: bool) -> Ax {
     let ax = Ax::new("fk");
     ax.fx.port("cu.usbmodem1", true);
-    ax.fx.say("writeok", "");
     board(&ax.fx, &flash_of(rows, owned));
     ax
 }

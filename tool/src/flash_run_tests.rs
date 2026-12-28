@@ -18,7 +18,7 @@ fn a_short_save_stops_before_the_write_and_names_the_file() {
         "{e}"
     );
     assert!(
-        fx.calls().iter().all(|c| !c.starts_with("python")),
+        fx.calls().iter().all(|c| !c.contains(" write_flash")),
         "no write"
     );
 }
@@ -26,7 +26,7 @@ fn a_short_save_stops_before_the_write_and_names_the_file() {
 #[test]
 fn a_failed_write_says_where_the_backup_is_and_how_to_put_it_back() {
     let (fx, p) = one_board("f-write");
-    fx.say("writefail", "");
+    fx.say("writefail", "Flash will be ...\n");
     let (r, _) = flash(&fx, &["--yes"], Some(true));
     let e = r.expect_err("write fails");
     let backup = fx
@@ -63,18 +63,22 @@ fn the_happy_path_runs_the_stages_in_order() {
             "esptool --port {p} -b 921600 read_flash 0 8388608 {}",
             backup.display()
         ),
-        "python ".into(),
+        format!("esptool --chip esp32s3 --port {p} -b 921600 write_flash "),
     ];
     let calls = fx.calls();
     assert_eq!(calls.len(), want.len(), "{calls:?}");
     for (got, w) in calls.iter().zip(&want) {
         assert!(got.starts_with(w), "{got} should start with {w}");
     }
-    assert!(
-        calls[7].ends_with(&format!("-p {p} flash")) && calls[7].contains("tools/idf.py -B"),
-        "{}",
-        calls[7]
+    let o = fx
+        .project
+        .join("build/esp32s3-esp-idf")
+        .display()
+        .to_string();
+    let parts = format!(
+        "write_flash --flash_mode dio --flash_freq 80m --flash_size 8MB 0x0 {o}/bootloader/bootloader.bin 0x8000 {o}/partition_table/partition-table.bin 0x10000 {o}/blink.bin"
     );
+    assert!(calls[7].ends_with(&parts), "{}", calls[7]);
     assert!(
         calls[2].contains("--target all"),
         "the write needs the image"
@@ -106,7 +110,12 @@ fn commands_are_spelled_for_the_esptool_version_found() {
     fx.say("version.txt", "esptool v5.7.0\n5.7.0\n");
     assert_eq!(flash(&fx, &["--yes"], None).0, Ok(0));
     let c = fx.calls().join("\n");
-    for w in ["flash-id", "get-security-info", "read-flash"] {
+    for w in [
+        "flash-id",
+        "get-security-info",
+        "read-flash",
+        "write-flash --flash-mode",
+    ] {
         assert!(c.contains(w), "{w}: {c}");
     }
     assert!(!c.contains("flash_id") && !c.contains("read_flash") && c.contains(&p));
@@ -140,7 +149,8 @@ fn dry_run_prints_every_command_and_runs_none_that_touches_a_board() {
         at(&format!("--port {p} flash_id")),
         at("get_security_info"),
         at("read_flash"),
-        at("tools/idf.py"),
+        at("stage 7 of 10"),
+        at("one esptool write"),
         at("stage 9 of 10"),
         at("stage 10 of 10"),
     ];

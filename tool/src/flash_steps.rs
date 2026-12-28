@@ -11,6 +11,7 @@ use crate::flash_way::Way;
 use crate::fsx::R;
 use crate::ports::candidates;
 use crate::probe::{Probe, Security, parse_mac, parse_probe, parse_security};
+use crate::said::reason;
 use std::path::PathBuf;
 
 /// A stage that may stop the command.
@@ -21,9 +22,12 @@ pub enum Go<T> {
     Stop,
 }
 
-/// The first two lines of an error, for a port that did not answer.
+/// The first line of an error and its reason, for a port that did not answer.
 fn brief(e: &str) -> String {
-    e.lines().take(2).collect::<Vec<_>>().join(" | ")
+    match (e.lines().next().unwrap_or_default(), reason(e)) {
+        (first, why) if first == why => first.to_owned(),
+        (first, why) => format!("{first} | {why}"),
+    }
 }
 
 /// Stages 2 and 3: the one board and what it is. None or two boards stop.

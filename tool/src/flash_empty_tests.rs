@@ -17,7 +17,7 @@ const LOSE: &str = "--lose-owner-and-settings";
 /// The calls that touch the board, in order.
 fn touched(fx: &Fx) -> Vec<String> {
     let all = fx.calls().into_iter();
-    all.filter(|c| (c.starts_with("esptool") && !c.contains(" version")) || c.starts_with("python"))
+    all.filter(|c| (c.starts_with("esptool") && !c.contains(" version")) || c.contains("idf.py"))
         .collect()
 }
 
@@ -62,24 +62,27 @@ fn arduino_empties_its_nvs_as_one_more_part_of_the_same_write() {
 }
 
 #[test]
-fn esp_idf_empties_its_nvs_in_one_write_just_before_its_own() {
-    for (version, after, word) in [
-        ("4.11.0", "no_reset", "write_flash"),
-        ("5.3.0", "no-reset", "write-flash"),
+fn esp_idf_empties_its_nvs_as_one_more_part_of_the_same_write_too() {
+    for (version, word, dash) in [
+        ("4.11.0", "write_flash", '_'),
+        ("5.7.0", "write-flash", '-'),
     ] {
         let (fx, p) = one_board("fe-idf");
         fx.say("version.txt", &format!("esptool v{version}\n{version}\n"));
-        fx.say("writeok", "");
         board(&fx, &flash_of(ARDUINO, true));
         let (r, say) = flash(&fx, &["--yes", LOSE], None);
         assert_eq!(r, Ok(0), "{}", say.text());
-        let w = after_the_save(&fx, &["write_flash", "tools/idf.py"]);
+        let w = after_the_save(&fx, &["write_flash"]);
         let file = fx.project.join("build/esp32s3-esp-idf/nvs-empty.bin");
+        let o = fx
+            .project
+            .join("build/esp32s3-esp-idf")
+            .display()
+            .to_string();
         assert_eq!(
             w[0],
             format!(
-                "esptool --chip esp32s3 --port {p} -b 921600 --after {after} {word} 0x9000 {}",
-                file.display()
+                "esptool --chip esp32s3 --port {p} -b 921600 {word} --flash{dash}mode dio --flash{dash}freq 80m --flash{dash}size 8MB 0x0 {o}/bootloader/bootloader.bin 0x8000 {o}/partition_table/partition-table.bin 0x9000 {o}/nvs-empty.bin 0x10000 {o}/blink.bin"
             )
         );
         all_ff(&file, 0x6000);
@@ -112,8 +115,9 @@ fn nvs_is_never_emptied_without_a_difference_the_option_and_a_yes() {
 }
 
 #[test]
-fn a_failed_emptying_stops_before_the_image_and_names_the_backup() {
+fn a_failed_write_with_the_emptying_names_the_backup() {
     let (fx, _) = one_board("fe-fail");
+    fx.say("writefail", "Writing 'x' at 0x00000000...\n");
     board(&fx, &flash_of(ARDUINO, true));
     let e = flash(&fx, &["--yes", LOSE], None)
         .0

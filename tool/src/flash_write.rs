@@ -10,8 +10,9 @@ use crate::flash::Fl;
 use crate::flash_empty::Empty;
 use crate::flash_way::{NO_WATCH, Way};
 use crate::fsx::R;
-use crate::idf_env::IdfVerb;
+use crate::idf_image::CHIP;
 use crate::probe::Probe;
+use crate::run::Failed;
 use std::path::{Path, PathBuf};
 
 /// Stage 6: reads the whole flash into `file` (mode 0600) and checks its size. Any failure stops; nothing was written.
@@ -38,47 +39,49 @@ pub fn save(fl: &Fl, b: &Probe, file: &Path, say: &mut Say) -> R<PathBuf> {
     Ok(file.to_path_buf())
 }
 
-/// The calls of stage 7: ESP-IDF's own `idf.py flash`, or esptool with the parts that the Arduino build lists in flash_args.
-/// `empty` is one more part for Arduino, and for ESP-IDF one write of esptool just before; the chip then stays in its boot loader, so the old program does not run in between.
-pub fn image_calls(
-    fl: &Fl,
-    name: &str,
-    out: &Path,
-    port: &str,
-    empty: Option<&Empty>,
-) -> R<Vec<Call>> {
-    let (word, dash) = if fl.et.major >= 5 {
-        ("write-flash", '-')
+/// How esptool of this version spells the write.
+fn write_word(fl: &Fl) -> &'static str {
+    if fl.et.major >= 5 {
+        "write-flash"
     } else {
-        ("write_flash", '_')
-    };
-    let part = |at: u64, file: &Path| [format!("{at:#x}"), file.display().to_string()];
-    if let Way::Idf(idf, _) = &fl.way {
-        let entry = fl.project.join(crate::build_idf::ENTRY);
-        let first = empty.map(|e| {
-            let mut args = vec!["--after".into(), format!("no{dash}reset"), word.to_owned()];
-            args.extend(part(e.at, &e.file));
-            fl.et
-                .image("empty the nvs of this build", "esp32s3", port, args)
-        });
-        let image = idf.idf_py(IdfVerb::Flash, &entry, out, port);
-        return Ok(first.into_iter().chain([image]).collect());
+        "write_flash"
     }
-    let mut i = crate::arduino_image::Image::read(&out.join("out"), name)?;
+}
+
+/// The call of stage 7, the one write: esptool with the options and the files that the build lists in flash_args. `empty` is one more part of it.
+pub fn image_call(fl: &Fl, name: &str, out: &Path, port: &str, empty: Option<&Empty>) -> R<Call> {
+    let mut i = fl.way.parts(name, out)?;
     i.parts.extend(empty.map(|e| (e.at, e.file.clone())));
     i.parts.sort();
-    let mut args = vec![word.to_owned()];
+    let dash = if fl.et.major >= 5 { '-' } else { '_' };
+    let mut args = vec![write_word(fl).to_owned()];
     for (k, v) in [("mode", &i.mode), ("freq", &i.freq), ("size", &i.size)] {
         args.extend([format!("--flash{dash}{k}"), v.clone()]);
     }
     for (at, file) in &i.parts {
-        args.extend(part(*at, file));
+        args.extend([format!("{at:#x}"), file.display().to_string()]);
     }
     let why = "write the parts of the image with esptool";
-    Ok(vec![fl.et.image(why, "esp32s3", port, args)])
+    Ok(fl.et.image(why, CHIP, port, args))
 }
 
-/// Stage 7: writes the image with the calls above. A failure says where the backup is and how to put it back.
+/// What a failed write did to the flash. esptool 4 and 5 say "Writing" and "Flash will be ..." before they change the first byte, and what they said is complete when they end by themselves.
+fn state(f: &Failed) -> &'static str {
+    let announced = ["Writing", "Flash will be "]
+        .iter()
+        .any(|w| f.said.contains(w));
+    // A shell script around esptool ends with 128 and more when esptool was stopped from outside.
+    let by_itself = !f.started || f.code.is_some_and(|c| c < 128);
+    if announced {
+        "the write failed after it had begun. The board may hold a half-written image and may not start."
+    } else if by_itself {
+        "the write did not begin: esptool ended before it announced one, so the board should still hold what it held. When the cause is gone, run fw flash again; the backup below is for the case that the board does not start."
+    } else {
+        "the write failed, and fw cannot tell whether it had begun: esptool was stopped from outside. The board may hold a half-written image and may not start."
+    }
+}
+
+/// Stage 7: writes the image with the call above. A failure says what the board may hold, where the backup is and how to put it back.
 pub fn write(
     fl: &Fl,
     info: &BuildInfo,
@@ -88,18 +91,19 @@ pub fn write(
     say: &mut Say,
 ) -> R<()> {
     say.line("fw flash, stage 7 of 10: write the image");
-    let calls = image_calls(fl, &info.name, &info.out, &b.port, empty)?;
-    let done = calls.iter().try_for_each(|c| c.exec().map(|_| ()));
-    done.map_err(|e| {
+    let call = image_call(fl, &info.name, &info.out, &b.port, empty)?;
+    call.exec_or_how().map_err(|f| {
         let put_back = format!(
             "{} --port {} {} 0 {}",
             fl.et.program_name(),
             b.port,
-            if fl.et.major >= 5 { "write-flash" } else { "write_flash" },
+            write_word(fl),
             backup.display()
         );
         format!(
-            "{e}\nfw: the write failed. The board may hold a half-written image and may not start.\n  Your backup of the flash before the write: {}\n  To put the board back as it was, with the board in download mode, run:\n    {put_back}\n  fw has no restore command: a restore is a write that skips the comparison.",
+            "{}\nfw: {}\n  Your backup of the flash before the write: {}\n  To put the board back as it was, with the board in download mode, run:\n    {put_back}\n  fw has no restore command: a restore is a write that skips the comparison.",
+            f.text,
+            state(&f),
             backup.display()
         )
     })?;

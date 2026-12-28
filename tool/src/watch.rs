@@ -13,6 +13,9 @@ use crate::ports::candidates;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// The Python module behind `idf.py monitor`; ESP-IDF's installer brings it, a bare copy of ESP-IDF does not.
+const PACKAGE: &str = "esp_idf_monitor";
+
 /// Finds the build folder: `--build NAME`, or the one folder of `build/` that holds a fw-build.json.
 fn build_dir(a: &Args, project: &Path) -> Result<PathBuf, String> {
     let base = project.join("build");
@@ -94,7 +97,13 @@ pub fn watch(
             out.join(FILE).display()
         ));
     }
-    call.exec()?;
+    call.exec().map_err(|e| match e.contains(PACKAGE) {
+        true => format!(
+            "fw: the console cannot be shown, because the Python package esp-idf-monitor (`{PACKAGE}`) is missing from ESP-IDF's Python `{}`; use any serial terminal instead, such as `screen PORT 115200`, on the port of the board's console (UART0 for a build with transports: [usb], whose USB socket carries Link).",
+            idf.python.display()
+        ),
+        false => e,
+    })?;
     Ok(0)
 }
 
