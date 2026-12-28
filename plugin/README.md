@@ -42,7 +42,7 @@ It reads four inputs and writes five files; the wiring table needs only `firmwar
 project's `firmware.yaml`, checks the wiring, and writes files under
 `gen/firmware/`.
 
-**Real now** (written, tested on this computer, not run on a board):
+**Real now** (written and tested on this computer; on a board only what the entries of `examples/build-light`, `parts` and `parts-c` use):
 
 - The parameters `wiring=PATH` (firmware.yaml), `contract=PATH` (Link's
   contract JSON, which switches on the four files that follow), `runtime=PATH` (the runtime-cpp checkout) and

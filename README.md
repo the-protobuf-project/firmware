@@ -2,7 +2,8 @@
 
 **What runs on the device: board, framework, parts and your application, on top of Link and Buffers.**
 
-> **Status: the first build works on a computer and has never run on a board.** The app of
+> **Status: draft.** Three examples have run on one ESP32-S3: [`build-light`](examples/build-light/README.md#what-ran-on-a-board),
+> [`parts`](examples/parts) and `parts-c`. The rest works on a computer only. The app of
 > `examples/blink` answers calls from a terminal and from a gRPC client, over a serial line and over
 > UDP, on the simulated chip. Its image for the ESP32-S3 compiles and links. Set the LED pin of your
 > board first: the build refuses `pin: unknown`.

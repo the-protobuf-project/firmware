@@ -143,7 +143,7 @@ Then only a phone or a computer with the same key and the same `key_id` can open
 your tests takes the key too. The protection is Link's own; Bluetooth's pairing is not used.
 
 - **Whoever can read the flash can read the key.** So can whoever has the firmware file, the folders `build/` and `.pio/`, or a copy of the flash in `build/backup/`.
-- **Nobody independent has reviewed** the design. It has never run on a board or against a phone.
+- **Nobody independent has reviewed** the design. It ran on a board over USB, in `examples/build-light`; it has never run over Bluetooth or against a phone.
 - **One key for one device.** With the same key in two devices, one opened device opens both.
 - Back to `no`: the next `fw build` or `fw test` removes every build folder that held the key. `pio run` empties only its own. Saved copies of the flash and `link-key.local` stay.
 - **PlatformIO does not see that the key is another one.** `fw key new` removes the old builds by itself. When you put a key file there, or take it away, by hand, delete `.pio/build` too.
@@ -165,7 +165,8 @@ builds it with arduino-cli and Espressif's core 4.0.0. It has no `config/`, no B
 
 Everything in the first block, in C++ and in C, and with the three values of `enabled`, with the network blocked and runtime-cpp from a folder. The Arduino project was built with `fw build`.
 PlatformIO also took runtime-cpp from a git repository on the same computer; it has **not** yet taken it from GitHub, where the parts that these projects need must be merged first.
-Encryption was built with both values, over the wire, over Bluetooth and with both, and switched from yes to no and back; `fw test` ran with it on. The choice between USB and Bluetooth is tested on the simulated chip. **No image of a new project has run on a board yet.**
+Encryption was built with both values, over the wire, over Bluetooth and with both, and switched from yes to no and back; `fw test` ran with it on. The choice between USB and Bluetooth is tested on the simulated chip. **No image of a new project has run on a board yet**, and neither have `switchable` and the values of `Remembered`.
+What did run on a board, from the examples: [build-light](../examples/build-light/README.md#what-ran-on-a-board) and [parts](../examples/parts/README.md).
 
 ## An older project
 

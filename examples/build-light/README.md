@@ -13,9 +13,13 @@ On 28 December 2026, on an ESP32-S3 (revision v0.2, 8 MB flash, 2 MB PSRAM, LED 
 | | State |
 | --- | --- |
 | USB: gRPC, gateway, board | ran. Running, passed, failed and a wrong report did what they should |
+| USB with encryption | ran. With the right key a session opens, and a colour was set and read back; 20 sessions in a row opened. A wrong key, a wrong number and no key got no session |
 | Bluetooth | an earlier build started and advertised 197 ms after the start. **No phone has connected yet** |
-| A chosen colour | compiled for the board and tested on the computer. Not run on a board |
+| Bluetooth with encryption | not run |
+| A chosen colour | ran. It came back after a restart by reset, with the hand-written memory of that day. The message `Remembered`, which replaced it, has not run on a board, and nobody has cut the power |
 | How the fades look | chosen by calculation, not judged by a person |
+
+These runs were before the project got its `config/`; the build of today is compiled and tested on the computer.
 
 Once, a restart command left the USB line dead until the board was unplugged. It did not come back in 60 more restarts, and the cause is not known.
 
@@ -107,7 +111,7 @@ In the phone's app enter key number 1 and the file `link-key.local`. For the com
 
 - **Whoever can read the flash can read the key**: there is no flash encryption. The image, `build/` and a saved copy of the flash hold it too.
 - Link's design has had no independent review. Make a new key for each device.
-- **Compiled for the board and tested on the computer. It has not run on a board or with a phone.**
+- It ran on a board over USB (see the table above). **It has not run over Bluetooth or with a phone.**
 
 `fw test` works with encryption on too. It then also tries a host without a key, a wrong key, a wrong number, and a light without encryption.
 
