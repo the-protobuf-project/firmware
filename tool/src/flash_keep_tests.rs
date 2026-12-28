@@ -14,7 +14,7 @@ use std::cell::RefCell;
 const LOSE: &str = "--lose-owner-and-settings";
 
 /// Runs `fw flash` of an Arduino build; the questions asked go into the list, and are answered with yes.
-fn arduino(ax: &Ax, more: &[&str], asked: &RefCell<Vec<String>>) -> (R<i32>, Say) {
+pub fn arduino(ax: &Ax, more: &[&str], asked: &RefCell<Vec<String>>) -> (R<i32>, Say) {
     let mut say = Say::new(false);
     let h = Hooks {
         dev: ax.fx.dev.clone(),
@@ -30,7 +30,7 @@ fn arduino(ax: &Ax, more: &[&str], asked: &RefCell<Vec<String>>) -> (R<i32>, Say
 }
 
 /// An Arduino project, and a board with this table and an owner.
-fn ax(rows: &[Row], owned: bool) -> Ax {
+pub fn ax(rows: &[Row], owned: bool) -> Ax {
     let ax = Ax::new("fk");
     ax.fx.port("cu.usbmodem1", true);
     ax.fx.say("writeok", "");
@@ -54,10 +54,12 @@ fn arduino_over_an_owned_esp_idf_board_stops_and_says_what_to_do() {
     assert!(!wrote(&ax.fx), "{:?}", ax.fx.calls());
     for w in [
         "nothing was written",
-        "the owner and the settings on this board will be lost",
+        "what this board has stored (nvs) will be lost",
+        "On a device made with fw this is its owner and its settings; on another board it is what its program stored",
+        "also empties `nvs` at 0x9000 to 0xdfff",
         "0x9000 to 0xefff",
         "0x9000 to 0xdfff",
-        "To keep them:",
+        "To keep it:",
         LOSE,
         "build/backup/",
     ] {
@@ -105,7 +107,10 @@ fn going_on_needs_the_option_and_the_answer() {
     assert_eq!(r, Ok(0), "{}", say.text());
     assert_eq!(
         asked.take(),
-        ["Write? [y/N] ", "Write, and lose them? [y/N] "]
+        [
+            "Write? [y/N] ",
+            "Write, empty `nvs` at 0x9000 to 0xdfff and lose that data? [y/N] "
+        ]
     );
     assert!(wrote(&ax.fx));
 }
@@ -150,7 +155,7 @@ fn the_dry_run_says_it() {
     let t = say.text();
     assert_eq!(r, Ok(0), "{t}");
     for w in [
-        "they will be lost",
+        "the data will be lost",
         LOSE,
         "This build has: `nvs` at 0x9000 to 0xdfff",
     ] {

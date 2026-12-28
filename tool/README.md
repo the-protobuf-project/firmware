@@ -159,17 +159,23 @@ written to the board before stage 7.
 | 4 | secure boot or flash encryption on, or Secure Download Mode, or an answer fw does not understand: stop, exit 1 | `esptool --port P get_security_info` |
 | 5 | shows board and build side by side (chip, flash size, security, build, backup file and the floor of its time); a different chip or flash size stops with no way on; then `Write? [y/N]`. `--yes` answers only the question. Without `--yes` and without a terminal: stop | none |
 | 6 | save the whole flash to `build/backup/MAC-YYYYMMDD-HHMMSS.bin`, file mode 0600 (made before esptool writes into it); the size must be exactly the flash size, else failure (nothing written; the file is left and named) | `esptool --port P -b 921600 read_flash 0 SIZE FILE` |
-| 6, after the save | looks into the save: would the owner and the settings on the board (its partition `nvs`) be lost? See below | none |
+| 6, after the save | looks into the save: would the data that the board has stored (its partition `nvs`) be lost? See below | none |
 | 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own); an Arduino build: `esptool --chip esp32s3 --port P -b 921600 write_flash ...` with the four files and the addresses of `out/flash_args`. Each must be at its place: boot loader 0x0, partition table 0x8000, `boot_app0.bin` at `otadata`, the program at the start of its partition and not larger than it (the built partition table says where; `app/partitions.csv` may change it), and nothing else. A `PartitionScheme` without `otadata` is refused, also by `fw build` |
 | 8 | restart: esptool's reset when the write ends | none |
 | 9 | says how to watch: `fw watch --port P` | none |
 | 10 | one line: what, where, backup, time (UTC) | none |
 
-**The owner and the settings.** They are in the partition `nvs`. ESP-IDF's default puts it at 0x9000 to 0xefff, Arduino's at 0x9000 to 0xdfff, so changing the
-framework of a board that has an owner can lose them. fw reads the partition table of the board from the save (at 0x8000) and stops, exit 1, when this build has
+**What the board has stored.** It is in the partition `nvs`: on a device made with fw its owner and its settings, on another board what its program stored. ESP-IDF's default puts it at 0x9000 to 0xefff, Arduino's at 0x9000 to 0xdfff, so changing the
+framework of a board can lose it. fw reads the partition table of the board from the save (at 0x8000) and stops, exit 1, when this build has
 `nvs` at another place, of another size or name, or writes a file over that of the board, or when the board's table cannot be read. It does not stop when that `nvs` is
-empty (all 0xFF). `--lose-owner-and-settings` goes on all the same: fw then asks `Write, and lose them? [y/N]`, which `--yes` answers. The checksum of the table is not
+empty (all 0xFF). The checksum of the table is not
 computed. A build of ESP-IDF that puts its table at another address than 0x8000 always counts as different.
+
+`--lose-owner-and-settings` goes on all the same. fw asks once more, naming the partition (`--yes` answers), and then empties the `nvs` **of this build**, because
+the rest of the old data could be read as a store with the old owner in it, or with no free page. The file `nvs-empty.bin` in the build folder, 0xFF and as long as
+the partition, is one more part of the same write for Arduino. For ESP-IDF it is one write just before `idf.py flash`:
+`esptool --chip esp32s3 --port P -b 921600 --after no_reset write_flash 0x9000 FILE`. A device made with fw then has no owner: claim it and set it again.
+Without a difference nothing is emptied, also with the option.
 
 A failed write says where the backup is and how to put it back
 (`esptool --port P write_flash 0 FILE`, spelled for the version; `fw` has no restore
@@ -179,7 +185,7 @@ a failure (a vendor program failed, a short save, a failed write).
 
 What `fw flash` never does is a property of the code: the esptool commands it can
 build are the four variants of `Verb` (`flash_id`, `get_security_info`, `read_flash`,
-`read_mac`) and the one write of an Arduino image, the `idf.py` commands the two of `IdfVerb` (`flash`, `monitor`), and a test
+`read_mac`) and two writes, the one of an Arduino image and the one that empties `nvs` before `idf.py flash`; the `idf.py` commands the two of `IdfVerb` (`flash`, `monitor`), and a test
 scans the source for the words of the banned list (the fuse and secure-boot programs,
 force flags, anything that wipes). There is no `--no-save`: the save cannot be skipped.
 

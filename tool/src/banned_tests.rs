@@ -26,6 +26,7 @@ const MAY: &[&str] = &[
     "flash_run_tests.rs",
     "fakes.rs",
     "flash_arduino_tests.rs",
+    "flash_empty_tests.rs",
 ];
 
 #[test]
@@ -49,6 +50,21 @@ fn the_source_has_no_word_of_the_banned_list() {
         }
     }
     assert!(seen > 20, "the scan looked at {seen} files");
+}
+
+#[test]
+fn esptool_writes_in_two_places_only_the_arduino_image_and_the_emptying_of_nvs() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found = Vec::new();
+    for e in fs::read_dir(&src).expect("read src") {
+        let p = e.expect("entry").path();
+        let name = p.file_name().expect("name").to_string_lossy().into_owned();
+        let text = fs::read_to_string(&p).unwrap_or_default();
+        if name != "banned_tests.rs" {
+            found.extend(vec![name; text.matches(".image(").count()]);
+        }
+    }
+    assert_eq!(found, ["flash_write.rs", "flash_write.rs"]);
 }
 
 #[test]

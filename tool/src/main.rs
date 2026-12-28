@@ -55,6 +55,9 @@ mod flash;
 #[cfg(test)]
 mod flash_arduino_tests;
 mod flash_dry;
+mod flash_empty;
+#[cfg(test)]
+mod flash_empty_tests;
 #[cfg(test)]
 mod flash_fx;
 mod flash_keep;

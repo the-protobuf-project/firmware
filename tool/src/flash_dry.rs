@@ -8,7 +8,7 @@ use crate::find::{Where, find};
 use crate::flash::Fl;
 use crate::flash_text::NO_BOARD;
 use crate::flash_way::NO_WATCH;
-use crate::flash_write::image_call;
+use crate::flash_write::image_calls;
 use crate::fsx::R;
 use crate::generate::wiring;
 use crate::ports::candidates;
@@ -133,10 +133,13 @@ pub fn plan(
         ),
         say,
     );
-    crate::flash_keep::dry(fl, &wiring.name, &out, say);
+    let empty = crate::flash_keep::dry(fl, &wiring.name, &out, say);
     say.line("\nstage 7 of 10, write the image:");
-    match image_call(fl, &wiring.name, &out, &port) {
-        Ok(c) => show(&c, say),
+    if let Some(e) = &empty {
+        say.line(e.plan());
+    }
+    match image_calls(fl, &wiring.name, &out, &port, empty.as_ref()) {
+        Ok(calls) => calls.iter().for_each(|c| show(c, say)),
         Err(e) => say.line(format!("  the files and their addresses are in flash_args of the build, which is not there yet: run `fw build` first to see them here.\n  ({e})")),
     }
     say.line("\nstage 8 of 10, restart: esptool resets the chip when the write ends. No separate command.");

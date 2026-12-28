@@ -116,10 +116,10 @@ pub fn flow(
         return Ok(1);
     };
     let backup = save(&fl, &board, &plan_to, say)?;
-    let Go::On(()) = crate::flash_keep::check(&fl, &info, &backup, say)? else {
+    let Go::On(empty) = crate::flash_keep::check(&fl, &info, &backup, say)? else {
         return Ok(1);
     };
-    write(&fl, &info, &board, &backup, say)?;
-    tail(&fl, &info, &board, &backup, say);
+    write(&fl, &info, &board, &backup, empty.as_ref(), say)?;
+    tail(&fl, &info, &board, &backup, empty.as_ref(), say);
     Ok(0)
 }

@@ -17,7 +17,7 @@ D=$(dirname \"$0\")
 echo \"esptool $*\" >> LOG
 port=\"\"; args=\"\"
 while [ $# -gt 0 ]; do
-  case \"$1\" in --port) port=$2; shift 2;; -b|--chip) shift 2;; *) args=\"$args $1\"; shift;; esac
+  case \"$1\" in --port) port=$2; shift 2;; -b|--chip|--after) shift 2;; *) args=\"$args $1\"; shift;; esac
 done
 set -- $args
 verb=$1; [ $# -gt 0 ] && shift

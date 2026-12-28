@@ -44,7 +44,7 @@ pub struct Args {
     pub dry_run: bool,
     /// `--yes`: answer the question "Write?" (never the comparison of chip and flash).
     pub yes: bool,
-    /// `--lose-owner-and-settings`: write although the owner and settings on the board are lost.
+    /// `--lose-owner-and-settings`: write although the data stored on the board is lost, and empty nvs then.
     pub lose: bool,
     /// `--image`: also make the flashable image (ESP-IDF's own bin step).
     pub image: bool,
@@ -70,7 +70,7 @@ build     checks gen/ is current, then runs the framework's own build into build
 flash     build, find the board, read the chip, compare, save the flash, write, restart
           --dry-run      print every command in order, with the reason; run none that touches a board
           --yes          answer the question \"Write?\"; never the comparison of chip and flash size
-          --lose-owner-and-settings  write although the owner and settings on the board are lost
+          --lose-owner-and-settings  write although what the board has stored is lost, and empty nvs then
 watch     prints the command that shows the board's console, then runs it (--dry-run: only prints)
 
 Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
