@@ -25,6 +25,7 @@ const MAY: &[&str] = &[
     "flash_tests.rs",
     "flash_run_tests.rs",
     "fakes.rs",
+    "flash_arduino_tests.rs",
 ];
 
 #[test]

@@ -29,7 +29,7 @@ D=$(dirname \"$0\")
 echo \"esptool $*\" >> LOG
 port=\"\"; args=\"\"
 while [ $# -gt 0 ]; do
-  case \"$1\" in --port) port=$2; shift 2;; -b) shift 2;; *) args=\"$args $1\"; shift;; esac
+  case \"$1\" in --port) port=$2; shift 2;; -b|--chip) shift 2;; *) args=\"$args $1\"; shift;; esac
 done
 set -- $args
 verb=$1; [ $# -gt 0 ] && shift
@@ -47,6 +47,7 @@ case \"$verb\" in
     [ -f \"$D/readfail\" ] && { echo \"read failed\" >&2; exit 2; }
     n=$2; [ -f \"$D/readsize\" ] && n=$(cat \"$D/readsize\")
     head -c \"$n\" /dev/zero > \"$3\";;
+  write_flash|write-flash) [ -f \"$D/writeok\" ];;
   *) echo \"unknown $verb\" >&2; exit 2;;
 esac
 ";
@@ -80,7 +81,7 @@ pub struct Fx {
 }
 
 /// Writes a fake program (a script) with the log path filled in.
-fn script(path: &Path, text: &str, log: &Path) {
+pub fn script(path: &Path, text: &str, log: &Path) {
     put(path, &text.replace("LOG", &log.display().to_string()));
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("make it runnable");
 }

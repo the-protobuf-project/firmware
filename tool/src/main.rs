@@ -7,9 +7,15 @@ mod arduino_call;
 mod arduino_core;
 mod arduino_image;
 mod arduino_layout;
+#[cfg(test)]
+mod arduino_layout_tests;
 mod arduino_libs;
+#[cfg(test)]
+mod arduino_libs_tests;
 mod arduino_lines;
 mod arduino_manifest;
+#[cfg(test)]
+mod arduino_manifest_tests;
 mod arduino_ours;
 mod arduino_tree;
 mod args;
@@ -22,6 +28,8 @@ mod banned_tests;
 mod bench_tests;
 mod build;
 mod build_arduino;
+#[cfg(test)]
+mod build_arduino_tests;
 mod build_host;
 mod build_idf;
 #[cfg(test)]
@@ -31,11 +39,17 @@ mod call;
 mod check;
 mod esptool;
 #[cfg(test)]
+mod example_arduino_tests;
+#[cfg(test)]
 mod fakes;
+#[cfg(test)]
+mod fakes_arduino;
 mod find;
 #[cfg(test)]
 mod find_tests;
 mod flash;
+#[cfg(test)]
+mod flash_arduino_tests;
 mod flash_dry;
 #[cfg(test)]
 mod flash_fx;

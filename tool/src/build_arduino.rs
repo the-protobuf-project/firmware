@@ -37,11 +37,14 @@ impl Arduino {
                 libraries: &libraries,
             },
         )?;
-        if fs::symlink_metadata(out).is_ok_and(|m| m.is_symlink()) {
-            return Err(format!(
-                "fw: `{}` is a link. fw writes the Arduino build into a folder of its own. Remove the link.",
-                out.display()
-            ));
+        for name in ["", "out", "downloads", "cache", "arduino-cli.yaml", FILE] {
+            let p = out.join(name);
+            if p.is_symlink() || out.is_symlink() {
+                return Err(format!(
+                    "fw: `{}` is a link. fw writes the Arduino build into a folder of its own. Remove the link.",
+                    p.display()
+                ));
+            }
         }
         io("make the folder", out, fs::create_dir_all(out))?;
         // The sketch folder of a project that was renamed since the last build is stale too.
@@ -52,7 +55,10 @@ impl Arduino {
         let mut managed = vec![w.name.as_str(), "libraries"];
         managed.extend(old.as_deref().filter(|o| *o != w.name));
         let (written, removed) = tree.sync(out, &managed)?;
-        let relinked = self.core.link(out)?;
+        let last = out.join("out/build_opt.h");
+        if self.core.link(out)? && last.is_file() {
+            io("remove", &last, fs::remove_file(&last))?; // another core: see `clean` below
+        }
         let file = out.join("arduino-cli.yaml");
         io("write", &file, fs::write(&file, self.settings_file(out)))?;
         say.line(format!(
@@ -65,9 +71,9 @@ impl Arduino {
                 self.core.version
             ));
         }
-        // arduino-cli does not compile again when only the flags changed, so fw asks for it.
-        let flags = fs::read_to_string(out.join("out/build_opt.h")).ok();
-        let clean = relinked || flags.is_some_and(|f| f != build_opt(&self.manifest));
+        // arduino-cli does not compile again when only the flags changed, so fw asks for it: the last build left its flags in out/.
+        let clean = out.join("out").is_dir()
+            && fs::read_to_string(&last).ok() != Some(build_opt(&self.manifest));
         say.line("fw: building with arduino-cli, offline (this takes minutes the first time)");
         let done = self.call(&w.name, out, clean).exec()?;
         for l in done
