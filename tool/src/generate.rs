@@ -5,6 +5,7 @@ use crate::args::Args;
 use crate::find::{Tools, Where, find};
 use crate::fsx::{self, R, Scratch, io};
 use crate::layout::Layout;
+use crate::specs_gateway::GATEWAY_NEEDS;
 use crate::stage::Job;
 use crate::variant::Variant;
 use protoc_gen_firmware::generate::{Params, load};
@@ -88,6 +89,11 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
             return Ok(1);
         }
     };
+    let tools = if wiring.gateway.value {
+        find(&[NEEDS, GATEWAY_NEEDS].concat(), &a.flags, &w)?
+    } else {
+        tools
+    };
     let scratch = scratch(env)?;
     let stage = scratch.0.join("stage");
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
@@ -105,6 +111,7 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
         name: &wiring.name,
         proto: &wiring.proto,
         device_service: wiring.device_service,
+        gateway: wiring.gateway.value,
     };
     if let Err(e) = job.all() {
         // In --check, a lock that Link's plugin refuses is a lock that is not current.

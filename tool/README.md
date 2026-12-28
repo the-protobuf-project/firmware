@@ -11,10 +11,11 @@ compare, save, the look into `nvs`) ran on a real ESP32-S3; its write as it is n
 they are tested with fake vendor programs only** (see "Tested with fakes only, and what ran on a board" below).
 
 ```console
-$ fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|arduino] [--project DIR] [TOOL FLAGS]
+$ fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|arduino] [--gateway] [--project DIR] [TOOL FLAGS]
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
 $ fw check    [--project DIR] [--release] [--runtime DIR]
 $ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
+$ fw build    --gateway [--project DIR] [--release] [TOOL FLAGS]
 $ fw test     [--project DIR] [TOOL FLAGS]
 $ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release] [TOOL FLAGS]
 $ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
@@ -129,6 +130,17 @@ $ fw build [--project DIR] [--build NAME] [--release] [--image]
 the image at `DIR/esp-idf/CMakeLists.txt` (with `sdkconfig.defaults` beside it) and, for
 the computer build, `DIR/host/CMakeLists.txt`. A missing one is one message with the
 path. With `config/`, the CMake project is the project folder itself, and `fw generate` writes it.
+
+## The gateway
+
+With `gateway: true` in `firmware.yaml` a backend can call the device with gRPC. Nothing of it is written by hand ([the design](../docs/design/gateway.md)).
+
+- `fw generate` writes the Rust program `gen/gateway/` in one more step. `kiln` compiles the proto and runs `protoc-gen-service`, which writes the server; `protoc-gen-firmware` wrote the table and the
+  handlers; the rest, `Cargo.lock` included, is `template/gateway/`. Only such a project needs `kiln` and `protoc-gen-service`.
+- `fw build --gateway` makes `build/link-host`, a link to `firmware/gateway/link-host` of your runtime-cpp, and runs `cargo build --locked`. The program is `build/gateway/debug/NAME_gateway`, with
+  `--release` in `build/gateway/release/`. **The first build downloads crates** from crates.io and one fixed commit of runtime-rs; every version is in `Cargo.lock`.
+- `NAME_gateway LISTEN_PORT SERIAL_PORT` listens on 127.0.0.1 only. A configuration with another address and no certificate is refused.
+- To change the commit of runtime-rs, change `REV` in `src/gateway_step.rs` and the lock in `template/gateway/` together; a test compares them.
 
 ## Two builds of one project
 
@@ -339,6 +351,9 @@ it is for, the variable to set.
 | `--arduino-esptool` | `TPP_ARDUINO_ESPTOOL` | the folder with the program `esptool` (needed with `--arduino-core`) | none |
 | `--arduino-options` | `TPP_ARDUINO_OPTIONS` | board options, `KEY=VALUE` with commas (optional) | none |
 | `--arduino-libraries` | `TPP_ARDUINO_LIBRARIES` | a folder of Arduino libraries (optional) | none |
+| `--kiln` | `TPP_KILN` | kiln, for a project with a gateway | PATH |
+| `--protoc-gen-service` | `TPP_PROTOC_GEN_SERVICE` | the plugin of the service repository, for a project with a gateway | beside `fw`, PATH |
+| `--cargo` | `TPP_CARGO` | cargo, for `fw build --gateway` | PATH |
 
 `TPP_SCRATCH` names the scratch folder (default: one in the temporary folder).
 Exit codes: 0 fine, 1 findings or stale files, 2 a wrong call or a failure.
@@ -358,6 +373,7 @@ vendor programs into a temporary folder.
 
 ## What is not there yet
 
+- A gateway for a proto with streams, for a device with encryption, or over Bluetooth.
 - `fw new` for another board than the ESP32-S3, and `config/` for Arduino.
 - Anything but esp32s3 with esp-idf or arduino (and host) in `build` and `flash`: Pico, Zephyr.
 - `fw watch` for an Arduino build.

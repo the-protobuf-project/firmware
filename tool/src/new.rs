@@ -33,7 +33,7 @@ where
 /// Checks the wish.
 fn wish(a: &Args) -> R<Wish<'_>> {
     let name = a.flags.get("name").ok_or(
-        "fw: fw new needs a name: fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|arduino].",
+        "fw: fw new needs a name: fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|arduino] [--gateway].",
     )?;
     let at = Loc {
         file: "fw new NAME".into(),
@@ -54,6 +54,7 @@ fn wish(a: &Args) -> R<Wish<'_>> {
         name,
         language: one(a, "language", &["cpp", "c"])?,
         framework: one(a, "framework", &[ESP_IDF, ARDUINO])?,
+        gateway: a.gateway,
     })
 }
 

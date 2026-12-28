@@ -157,6 +157,9 @@ pub fn make(
 
 /// Runs `fw build`. Returns the exit code.
 pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) -> R<i32> {
+    if a.gateway {
+        return crate::build_gateway::run(a, exe_dir, env);
+    }
     let gate = generate_gate(exe_dir, env);
     match make(a, exe_dir, env, &gate, a.image, &mut Say::new(true))? {
         Built::Done(_) => Ok(0),

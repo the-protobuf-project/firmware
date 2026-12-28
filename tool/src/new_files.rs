@@ -14,6 +14,8 @@ pub struct Wish<'a> {
     pub language: &'a str,
     /// esp-idf or arduino.
     pub framework: &'a str,
+    /// True when the project has a gateway from the start.
+    pub gateway: bool,
 }
 
 /// my_lamp gives MyLamp: the name of the service.
@@ -47,6 +49,15 @@ pub fn files(w: &Wish) -> Vec<(String, String)> {
         ("LANGUAGE", w.language.to_owned()),
         ("BOARD", "esp32s3".to_owned()),
         ("FRAMEWORK", w.framework.to_owned()),
+        (
+            "GATEWAY",
+            if w.gateway {
+                "gateway: true"
+            } else {
+                "# gateway: true"
+            }
+            .to_owned(),
+        ),
         ("APPFILE", app.to_owned()),
         ("SWITCHCALL", switch.to_owned()),
     ];

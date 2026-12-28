@@ -61,6 +61,18 @@ pub fn render_all(
             ));
             emit::app(&proj, &head)
         };
+        if w.gateway.value {
+            use crate::emit_gateway::{handlers, table};
+            let service = &f.services[0]; // emit_model::project has checked that there is one
+            files.push((
+                "gen/gateway/src/table.rs".into(),
+                table(service, &contract, &head)?,
+            ));
+            files.push((
+                "gen/gateway/src/handlers.rs".into(),
+                handlers(service, &head),
+            ));
+        }
         if let Some(c) = &w.claim {
             app = crate::claim::add(app, &proj, &emit_model::ident(&c.value))?;
         }

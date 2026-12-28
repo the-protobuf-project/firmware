@@ -53,6 +53,22 @@ build/host/lamp_ctl --stay 10 PORT switch-led --on
 PORT is the serial port of the board, or that of `build/host/lamp_device`, the same app on this computer. **It speaks over the wire only,** not over Bluetooth. With
 `encryption.ini` on it needs the key: `lamp_ctl --key-file link-key.local --key-id 1 PORT switch-led --on`. [Its rules](https://github.com/the-protobuf-project/runtime-cpp/blob/main/firmware/README.md) are with the library.
 
+## A gateway for a backend
+
+Write `gateway: true` in `firmware.yaml` (or make the project with `fw new lamp --gateway`). Then a backend calls the device with gRPC, with the service of your proto, and you write nothing for it:
+
+```sh
+fw generate
+fw build --gateway                                # needs cargo. The first time it downloads crates and takes minutes
+build/gateway/debug/lamp_gateway 50051 PORT       # stays, also when the board is unplugged and plugged in again
+grpcurl -plaintext -d '{"name":"led","on":true}' 127.0.0.1:50051 lamp.v1.Lamp/SwitchLed
+```
+
+- **It is for one computer.** It listens on 127.0.0.1, and every program on that computer can call it. With another address and no certificate it does not start. There is no sign-in.
+- A call that got no answer is not sent again: the backend gets `UNAVAILABLE` or `DEADLINE_EXCEEDED` and decides. A status of the device arrives unchanged.
+- It reaches the device over the cable only, not over Bluetooth. A device with encryption is refused with a sentence that says so. A proto with a stream cannot have a gateway yet.
+- It was tested on a computer with the device program of `examples/build-light`, not with a board.
+
 ## What comes back after a power cut
 
 Write a message `Remembered` in the proto. Each field is one value that the device keeps in its flash:

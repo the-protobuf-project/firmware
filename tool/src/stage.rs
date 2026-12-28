@@ -34,6 +34,8 @@ pub struct Job<'a> {
     pub proto: &'a str,
     /// True when the device answers the standard service (firmware.yaml, `device_service:`).
     pub device_service: bool,
+    /// True when the project has a gateway (firmware.yaml, `gateway:`).
+    pub gateway: bool,
 }
 
 impl Job<'_> {
@@ -173,6 +175,7 @@ impl Job<'_> {
         let std = self.unpack()?;
         self.link(&std)?;
         self.nanopb(&std)?;
-        self.firmware()
+        self.firmware()?;
+        if self.gateway { self.gateway() } else { Ok(()) }
     }
 }

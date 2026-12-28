@@ -16,6 +16,7 @@ fn wiring(language: &str, more: &str) -> Wiring {
         .replace("@NAME@", "lamp")
         .replace("@BOARD@", "esp32s3")
         .replace("@FRAMEWORK@", "esp-idf")
+        .replace("@GATEWAY@", "# gateway: true")
         .replace("@LANGUAGE@", language);
     let ini = |name: &str, text: &str| (name.to_owned(), text.replace("@TITLE@", "Lamp"));
     let files: BTreeMap<_, _> = [

@@ -161,6 +161,8 @@ pub struct Wiring {
     pub device_service: bool,
     /// The Arduino libraries of the project (libraries:); a project that lists one builds only for Arduino.
     pub libraries: Vec<At<String>>,
+    /// gateway: true when a program for a backend is generated: gRPC on one side, the serial port of the device on the other.
+    pub gateway: At<bool>,
     /// The ini files of config/, when the project has that folder: they say how Link reaches the device, and not firmware.yaml.
     pub config: Option<Config>,
 }

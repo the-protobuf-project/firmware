@@ -32,6 +32,7 @@ mod build;
 mod build_arduino;
 #[cfg(test)]
 mod build_arduino_tests;
+mod build_gateway;
 mod build_host;
 mod build_idf;
 #[cfg(test)]
@@ -76,6 +77,9 @@ mod flash_write;
 mod fsx;
 #[cfg(test)]
 mod fsx_tests;
+mod gateway_step;
+#[cfg(test)]
+mod gateway_tests;
 mod generate;
 #[cfg(test)]
 mod generate_tests;
@@ -112,6 +116,7 @@ mod shell_tests;
 mod specs;
 mod specs_arduino;
 mod specs_build;
+mod specs_gateway;
 mod stage;
 mod standard;
 mod template;

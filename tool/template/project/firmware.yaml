@@ -7,6 +7,7 @@ language: @LANGUAGE@
 build:
   board: @BOARD@
   framework: @FRAMEWORK@
+@GATEWAY@      # a program for this computer: a backend calls the device with gRPC. After a change: fw generate, then fw build --gateway
 wiring:
   led:
     part: led

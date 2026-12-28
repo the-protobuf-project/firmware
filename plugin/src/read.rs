@@ -132,6 +132,7 @@ pub fn read_with(file: &str, text: &str, config: Option<Config>) -> Result<Wirin
         dev_identity: sw("dev_identity", &|n| cx.flag(n, "dev_identity"))?,
         pins_open: sw("pins", &pins)?,
     };
+    let gateway = sw("gateway", &|n| cx.flag(n, "gateway"))?;
     let wiring = Wiring {
         file: file.into(),
         name: name.into(),
@@ -146,8 +147,10 @@ pub fn read_with(file: &str, text: &str, config: Option<Config>) -> Result<Wirin
         find: crate::read_find::read(&cx, map)?,
         device_service,
         libraries,
+        gateway,
         config,
     };
+    crate::emit_gateway::check(&wiring)?;
     crate::config_check::fits(&wiring, find(map, "find").map(|n| cx.loc(n.pos)))?;
     crate::bluetooth::check(wiring, &cx.at(name.to_owned(), n))
 }

@@ -54,6 +54,8 @@ pub struct Args {
     pub lose: bool,
     /// `--image`: also make the flashable image (ESP-IDF's own bin step).
     pub image: bool,
+    /// `--gateway`: build the gateway of the project and not its firmware; for `fw new`, a project that has one.
+    pub gateway: bool,
     /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...), `wiring` (variant.rs), and those of `fw new` (new.rs).
     pub flags: BTreeMap<String, String>,
 }
@@ -101,6 +103,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         yes: false,
         lose: false,
         image: false,
+        gateway: false,
         flags: BTreeMap::new(),
     };
     while let Some(word) = it.next() {
@@ -152,6 +155,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "image" => {
                 on(cmd == Cmd::Build)?;
                 a.image = true
+            }
+            "gateway" => {
+                on(matches!(cmd, Cmd::Build | Cmd::New))?;
+                a.gateway = true
             }
             _ => {
                 let known = match name {

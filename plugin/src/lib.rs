@@ -48,6 +48,9 @@ mod emit_device_tests;
 pub mod emit_entry;
 #[cfg(test)]
 mod emit_entry_tests;
+pub mod emit_gateway;
+#[cfg(test)]
+mod emit_gateway_tests;
 pub mod emit_model;
 pub mod emit_parts;
 pub mod emit_remembered;

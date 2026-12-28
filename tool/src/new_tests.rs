@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 /// Reads the real environment, without the runtime checkout. The scratch folder is one for each thread, because the tests run side by side.
-fn env(n: &str) -> Option<String> {
+pub(crate) fn env(n: &str) -> Option<String> {
     if n == "TPP_SCRATCH" {
         let id = format!(
             "fw-new-{}-{:?}",
@@ -23,14 +23,14 @@ fn env(n: &str) -> Option<String> {
 }
 
 /// The arguments of `fw new` for the folder p.
-fn new(name: &str, p: &Path, more: &[&str]) -> Args {
+pub(crate) fn new(name: &str, p: &Path, more: &[&str]) -> Args {
     let mut v = strings(&["new", name, "--project", p.to_str().expect("utf8")]);
     v.extend(strings(more));
     parse(&v).expect("parses")
 }
 
 /// True when the generators can run here; otherwise prints why.
-fn have_tools() -> bool {
+pub(crate) fn have_tools() -> bool {
     let w = Where {
         project: Path::new("."),
         exe_dir: None,
@@ -42,7 +42,7 @@ fn have_tools() -> bool {
 }
 
 /// Runs `fw generate` with these flags in p.
-fn again(p: &Path, more: &[&str]) -> Result<i32, String> {
+pub(crate) fn again(p: &Path, more: &[&str]) -> Result<i32, String> {
     let mut v = strings(&["generate", "--project", p.to_str().expect("utf8")]);
     v.extend(strings(more));
     generate::run(&parse(&v).expect("parses"), None, &env)
