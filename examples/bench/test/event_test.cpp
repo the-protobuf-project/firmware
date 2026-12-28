@@ -21,6 +21,19 @@ TEST(Events, StartedComesOnceForEachStartAndNotForEachSession) {
   EXPECT_EQ(r->host.count(kStarted), 1);
 }
 
+TEST(Events, AnEventThatWaitsWakesTheDeviceWhenTheSessionOpens) {
+  sim::reset();
+  Rig r;
+  ASSERT_TRUE(r.Start(tpp::fw::Reach::Cable));
+  std::uint64_t next = 0;
+  for (int i = 0; i < 5000 && r.runner.life() != tpp::fw::Life::Running; ++i, ++r.now) {
+    next = r.runner.run_due(r.now);
+    if (r.runner.life() != tpp::fw::Life::Running) r.host.pump(r.now);
+  }
+  ASSERT_EQ(r.runner.life(), tpp::fw::Life::Running);
+  EXPECT_LT(next, r.now);  // "started" waits: a device that sleeps until next must not wait for the host to speak
+}
+
 TEST(Events, AFaultyPartIsToldOnceAndAgainAfterItWorked) {
   auto r = Open();
   sim::warm_restart();  // the pins forget their setup under the running program: the next write fails
