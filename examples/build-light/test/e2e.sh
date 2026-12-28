@@ -1,12 +1,13 @@
 #!/bin/sh
 # End-to-end test on this computer: the real buildlight_device and the generated buildlight_ctl on the two ends of a pair of pseudo-terminals (pty_wire joins them).
-# Usage: e2e.sh BUILDLIGHT_DEVICE BUILDLIGHT_CTL PTY_WIRE
+# Usage: e2e.sh BUILDLIGHT_DEVICE BUILDLIGHT_CTL PTY_WIRE [KEY_FILE]   (KEY_FILE: of a device with encryption)
 set -u
-DEVICE=$1; CTL=$2; WIRE=$3
+DEVICE=$1; PROGRAM=$2; WIRE=$3; KEY=${4:-}
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/buildlight-e2e.XXXXXX")
 PIDS=""
 trap 'kill $PIDS 2>/dev/null; rm -rf "$DIR"' EXIT INT TERM
 fail() { echo "FAIL: $*" >&2; exit 1; }
+ctl() { if [ -n "$KEY" ]; then "$PROGRAM" --key-file "$KEY" "$@"; else "$PROGRAM" "$@"; fi; }
 
 # Starts a wire (mode as the argument of pty_wire, or none); sets A and B to its two slave paths.
 start_wire() {
@@ -20,7 +21,7 @@ start_wire() {
 
 # Runs one command on B, leaves at once, and checks the line it prints; name and build are always the same here.
 expect() {
-  out=$("$CTL" "$B" $1 2>"$DIR/err") || fail "$1: $(cat "$DIR/err")"
+  out=$(ctl "$B" $1 2>"$DIR/err") || fail "$1: $(cat "$DIR/err")"
   [ "$out" = "{\"name\":\"light\",$2}" ] || fail "$1 said '$out', wanted $2"
   echo "ok: $1 -> $out"
 }
@@ -55,27 +56,27 @@ start_wire ""
 "$DEVICE" "$A" 2>"$DIR/dev.err" &
 PIDS="$PIDS $!"
 t0=$(date +%s)
-"$CTL" --stay 2 "$B" report-build --phase RUNNING > /dev/null || fail "report-build with --stay 2 failed"
+ctl --stay 2 "$B" report-build --phase RUNNING > /dev/null || fail "report-build with --stay 2 failed"
 [ $(($(date +%s) - t0)) -ge 2 ] || fail "it left too early"
 
 echo "== the device refuses"
-if "$CTL" "$B" show-color --color.hue_degrees 360 >"$DIR/out" 2>"$DIR/err"; then fail "a hue of 360 was taken"; fi
+if ctl "$B" show-color --color.hue_degrees 360 >"$DIR/out" 2>"$DIR/err"; then fail "a hue of 360 was taken"; fi
 grep -q "the call ended with INVALID_ARGUMENT" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
-if "$CTL" "$B" get-light --name lamp 2>"$DIR/err"; then fail "another name was taken"; fi
+if ctl "$B" get-light --name lamp 2>"$DIR/err"; then fail "another name was taken"; fi
 
 echo "== wrong calls and nobody there"
-"$CTL" 2>/dev/null; [ $? -eq 2 ] || fail "no words at all"
+"$PROGRAM" 2>/dev/null; [ $? -eq 2 ] || fail "no words at all"
 for args in "" "on" "get-light x" "get-light --phase PASSED" "report-build --phase GREEN" "report-build --phase" "report-build --build a-name-that-is-longer-than-the-32-bytes" \
             "show-color --color 5" "show-color --color.hue_degrees x" "show-color --color.hue_degrees 99999999999" "show-color --color.hue_degrees.x 1"; do
-  "$CTL" "$B" $args 2>/dev/null; [ $? -eq 2 ] || fail "$args did not say how it is called"
+  ctl "$B" $args 2>/dev/null; [ $? -eq 2 ] || fail "$args did not say how it is called"
 done
-"$CTL" --stay x "$B" get-light 2>/dev/null; [ $? -eq 2 ] || fail "--stay x was taken"
-"$CTL" help show-color | grep -q -- "--color.hue_degrees NUMBER" || fail "the help lacks a field"
-"$CTL" --key-file "$DIR/none" "$B" get-light 2>"$DIR/err"; [ $? -eq 2 ] || fail "it took a key file that is missing"
+ctl --stay x "$B" get-light 2>/dev/null; [ $? -eq 2 ] || fail "--stay x was taken"
+"$PROGRAM" help show-color | grep -q -- "--color.hue_degrees NUMBER" || fail "the help lacks a field"
+"$PROGRAM" --key-file "$DIR/none" "$B" get-light 2>"$DIR/err"; [ $? -eq 2 ] || fail "it took a key file that is missing"
 grep -q "without encryption\|cannot read the key file" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
 start_wire "--solo"
-if "$CTL" "$B" get-light >"$DIR/out" 2>"$DIR/err"; then fail "it succeeded with no device"; fi
+if ctl "$B" get-light >"$DIR/out" 2>"$DIR/err"; then fail "it succeeded with no device"; fi
 grep -q "nothing answered" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
-if "$CTL" "$DIR/no-such-port" get-light 2>"$DIR/err"; then fail "it opened a missing port"; fi
+if ctl "$DIR/no-such-port" get-light 2>"$DIR/err"; then fail "it opened a missing port"; fi
 grep -q "cannot open the port" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
 echo "PASS"

@@ -1,6 +1,6 @@
 #!/bin/sh
-# End-to-end test of encryption on this computer: the device program of gen-bluetooth-encrypted/ and the generated buildlight_ctl on two pseudo-terminals.
-# Usage: secure_e2e.sh ENCRYPTED_DEVICE PLAIN_DEVICE BUILDLIGHT_CTL PTY_WIRE KEY_FILE   (KEY_FILE: the throwaway key that the build made for the first device)
+# End-to-end test of encryption on this computer: the device program with encryption on (config/encryption.ini) and the generated buildlight_ctl on two pseudo-terminals.
+# Usage: secure_e2e.sh ENCRYPTED_DEVICE PLAIN_DEVICE BUILDLIGHT_CTL PTY_WIRE KEY_FILE   (KEY_FILE: the link-key.local of the first device)
 set -u
 SECURE=$1; PLAIN=$2; CTL=$3; WIRE=$4; KEY=$5
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/buildlight-secure.XXXXXX")

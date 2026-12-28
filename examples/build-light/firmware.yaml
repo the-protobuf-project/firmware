@@ -1,11 +1,10 @@
-# Build light, as the owner writes it. The generator reads this file; the owner writes only app/app.hpp.
+# Build light: what is wired to which pin. USB or Bluetooth, encryption, the name in the air and the console are in config/. After a change here: fw generate
 firmware: v1
 name: buildlight
 proto: proto/buildlight/v1/buildlight.proto
 build:
   board: esp32s3        # the name of Link's board folder
   framework: esp-idf
-  transports: [usb]     # Link on the chip's own USB socket; the console is on UART0 (esp-idf/sdkconfig.defaults)
 wiring:
   led:
     part: led

@@ -1,5 +1,8 @@
 # The gateway: gRPC on one side, Link on the other (README.md of this folder). Built only with -DLIGHT_GATEWAY=ON, because it needs gRPC for C++, protoc and kiln
 # on the computer. Nothing is downloaded. The gRPC code is made from the same proto/ as the firmware, in the build folder.
+if(TPP_LINK_SECURITY)
+  message(FATAL_ERROR "The gateway has no key, so it cannot reach a light with encryption: set enabled = no in config/encryption.ini, or leave LIGHT_GATEWAY off")
+endif()
 find_package(Protobuf CONFIG REQUIRED)
 find_package(gRPC CONFIG REQUIRED)
 find_program(LIGHT_KILN kiln REQUIRED)

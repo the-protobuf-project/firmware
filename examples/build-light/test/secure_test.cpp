@@ -1,7 +1,8 @@
-// secure_test.cpp: the App with the generated files of the encrypted build (gen-bluetooth-encrypted/), which ask Link for its protection by themselves. The host of the
-// tests has no key: it must get nothing. The right key, a wrong one and a wrong number are in secure_e2e.sh; an old recording is in the tests of the device library.
+// secure_test.cpp: a device with encryption on (config/encryption.ini). Without encryption this file has no test. A host that has no key must get nothing. The right
+// key, a wrong one and a wrong number are in secure_e2e.sh; an old recording is in the tests of the device library.
 #include "rig.hpp"
 
+#if TPP_LINK_SECURITY
 namespace buildlight_test {
 
 TEST(Encrypted, TheGeneratedFilesAskForTheProtectionWithTheNumberOfTheKey) {
@@ -17,6 +18,7 @@ TEST(Encrypted, TheGeneratedFilesAskForTheProtectionWithTheNumberOfTheKey) {
 TEST(Encrypted, AHostWithoutAKeyOpensNothingAndChangesNothing) {
   tpp::fw::sim::reset();
   Rig rig;
+  rig.host.keyless = true;
   ASSERT_TRUE(rig.Start());
   EXPECT_FALSE(rig.RunUntil([&rig] { return rig.host.opened || rig.runner.life() == tpp::fw::Life::Running; }, 30000));
   (void)rig.host.report(kFailed, "b", rig.now);
@@ -26,3 +28,4 @@ TEST(Encrypted, AHostWithoutAKeyOpensNothingAndChangesNothing) {
 }
 
 }  // namespace buildlight_test
+#endif  // TPP_LINK_SECURITY

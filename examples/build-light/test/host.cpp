@@ -9,8 +9,9 @@ using buildlight::v1::Light;
 
 bool Host::Start(tpp::link::memory::End end) {
   end_ = end;
-  const tpp::link::Config settings{.names = buildlight_host_table::kNames, .schema_digest = buildlight_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}};
-  auto made = tpp::link::memory::Use(store_, end, settings);
+  tpp::link::Config settings{.names = buildlight_host_table::kNames, .schema_digest = buildlight_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}};
+  if (!keyless) settings.security = buildlight::v1::LinkSecurity();  // the key of the device, when it has one
+  auto made = keyless ? tpp::link::memory::Use(keyless_store_, end, settings) : tpp::link::memory::Use(store_, end, settings);
   if (!made) return false;
   conn_ = made.value();
   service_.emplace(hl::BuildLight::Use(conn_, hl::BuildLight::Codecs{}));

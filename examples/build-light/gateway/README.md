@@ -4,7 +4,7 @@
 same call to the board over Link.
 
 ```sh
-BUILD/gateway/light_gateway LISTEN_PORT SERIAL_PORT      # for example: 50051 and the board's port; LISTEN_PORT 0 takes a free one and prints it
+build/host/gateway/light_gateway LISTEN_PORT SERIAL_PORT      # for example: 50051 and the board's port; LISTEN_PORT 0 takes a free one and prints it
 ```
 
 > **For one computer.** It listens on `127.0.0.1` and has no option for another address: there is no TLS and no sign-in. Every program on this computer can call it.
@@ -12,6 +12,8 @@ BUILD/gateway/light_gateway LISTEN_PORT SERIAL_PORT      # for example: 50051 an
 It starts without the board, and it stays when the board is unplugged. Twice a second it looks whether the port still names the same device, and opens it again when it does not:
 a serial line that is gone reads as silence, so reading alone would never tell. Every 2 s it asks the board whether it is there. A port with no session for 15 s is
 closed and opened again. It says on stderr when the light comes and goes.
+
+The board must speak over USB and without encryption: `enabled = no` in `../config/bluetooth.ini` (committed as `yes`) and in `../config/encryption.ini`.
 
 It does not keep the last report or colour: after the board was away the light is dark until the next one.
 
