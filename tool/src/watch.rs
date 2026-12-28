@@ -6,6 +6,7 @@ use crate::args::Args;
 use crate::buildinfo::FILE;
 use crate::call::Say;
 use crate::find::{Where, find};
+use crate::flash_way::{NO_WATCH, is_arduino};
 use crate::fsx::R;
 use crate::idf_env::{IDF_NEEDS, Idf, IdfVerb};
 use crate::ports::candidates;
@@ -46,9 +47,17 @@ pub fn watch(
         exe_dir,
         env,
     };
-    let idf = Idf::from(&find(IDF_NEEDS, &a.flags, &w)?)?;
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
-    let out = match build_dir(a, &project) {
+    let dir = build_dir(a, &project);
+    let arduino = match &dir {
+        Ok(d) => d.to_string_lossy().ends_with("-arduino"),
+        Err(_) => is_arduino(&project),
+    };
+    if arduino {
+        return Err(NO_WATCH.to_owned());
+    }
+    let idf = Idf::from(&find(IDF_NEEDS, &a.flags, &w)?)?;
+    let out = match dir {
         Ok(o) => o,
         Err(e) if a.dry_run => {
             say.line(format!("({e} The command below uses a placeholder.)"));

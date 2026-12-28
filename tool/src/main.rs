@@ -3,6 +3,15 @@
 //! link.lock; `fw check` reads firmware.yaml and prints every finding.
 //! It drives protoc and the plugins; see README.md.
 
+mod arduino_call;
+mod arduino_core;
+mod arduino_image;
+mod arduino_layout;
+mod arduino_libs;
+mod arduino_lines;
+mod arduino_manifest;
+mod arduino_ours;
+mod arduino_tree;
 mod args;
 #[cfg(test)]
 mod args_tests;
@@ -12,6 +21,7 @@ mod banned_tests;
 #[cfg(test)]
 mod bench_tests;
 mod build;
+mod build_arduino;
 mod build_host;
 mod build_idf;
 #[cfg(test)]
@@ -35,6 +45,7 @@ mod flash_steps;
 #[cfg(test)]
 mod flash_tests;
 mod flash_text;
+mod flash_way;
 mod flash_write;
 mod fsx;
 #[cfg(test)]
@@ -54,6 +65,7 @@ mod probe;
 mod probe_tests;
 mod run;
 mod specs;
+mod specs_arduino;
 mod specs_build;
 mod stage;
 mod standard;

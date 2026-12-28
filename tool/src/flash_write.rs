@@ -3,9 +3,11 @@
 
 use crate::backup;
 use crate::buildinfo::BuildInfo;
+use crate::call::Call;
 use crate::call::Say;
 use crate::esptool::Verb;
 use crate::flash::Fl;
+use crate::flash_way::{NO_WATCH, Way};
 use crate::fsx::R;
 use crate::idf_env::IdfVerb;
 use crate::probe::Probe;
@@ -35,11 +37,32 @@ pub fn save(fl: &Fl, b: &Probe, file: &Path, say: &mut Say) -> R<PathBuf> {
     Ok(file.to_path_buf())
 }
 
-/// Stage 7: writes the image with ESP-IDF's own `idf.py flash`. A failure says where the backup is and how to put it back.
+/// The call of stage 7: ESP-IDF's own `idf.py flash`, or esptool with the parts that the Arduino build lists in flash_args.
+pub fn image_call(fl: &Fl, name: &str, out: &Path, port: &str) -> R<Call> {
+    if let Way::Idf(idf, _) = &fl.way {
+        let entry = fl.project.join(crate::build_idf::ENTRY);
+        return Ok(idf.idf_py(IdfVerb::Flash, &entry, out, port));
+    }
+    let i = crate::arduino_image::Image::read(&out.join("out"), name)?;
+    let (word, dash) = if fl.et.major >= 5 {
+        ("write-flash", '-')
+    } else {
+        ("write_flash", '_')
+    };
+    let mut args = vec![word.to_owned()];
+    for (k, v) in [("mode", &i.mode), ("freq", &i.freq), ("size", &i.size)] {
+        args.extend([format!("--flash{dash}{k}"), v.clone()]);
+    }
+    for (at, file) in &i.parts {
+        args.extend([format!("{at:#x}"), file.display().to_string()]);
+    }
+    Ok(fl.et.image("esp32s3", port, args))
+}
+
+/// Stage 7: writes the image with the call above. A failure says where the backup is and how to put it back.
 pub fn write(fl: &Fl, info: &BuildInfo, b: &Probe, backup: &Path, say: &mut Say) -> R<()> {
     say.line("fw flash, stage 7 of 10: write the image");
-    let entry = fl.project.join(crate::build_idf::ENTRY);
-    let call = fl.idf.idf_py(IdfVerb::Flash, &entry, &info.out, &b.port);
+    let call = image_call(fl, &info.name, &info.out, &b.port)?;
     call.exec().map_err(|e| {
         let put_back = format!(
             "{} --port {} {} 0 {}",
@@ -64,10 +87,13 @@ pub fn tail(fl: &Fl, info: &BuildInfo, b: &Probe, backup: &Path, say: &mut Say) 
     } else {
         format!(" --project {}", fl.a.project.display())
     };
-    say.line(format!(
-        "fw flash, stage 9 of 10: to watch the console run: fw watch{project} --port {}",
-        b.port
-    ));
+    match &fl.way {
+        Way::Idf(..) => say.line(format!(
+            "fw flash, stage 9 of 10: to watch the console run: fw watch{project} --port {}",
+            b.port
+        )),
+        Way::Arduino(_) => say.line(format!("fw flash, stage 9 of 10: watch.\n{NO_WATCH}")),
+    }
     say.line(format!(
         "fw flash, stage 10 of 10: wrote {} ({}, {}) to {} at {} UTC; the backup is {}.",
         info.name,

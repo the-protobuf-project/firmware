@@ -1,6 +1,7 @@
 //! `fw build`: checks that the generated files are current (the stale ones stop
 //! the build), then runs the framework's own build for the build of firmware.yaml.
 
+use crate::arduino_call::{ARDUINO_NEEDS, Arduino};
 use crate::args::{Args, Cmd};
 use crate::buildinfo::BuildInfo;
 use crate::call::Say;
@@ -105,9 +106,14 @@ pub fn make(
             };
             build_idf::build(&job, &Idf::from(&tools)?, say)?
         }
+        "arduino" => {
+            let tools = find(ARDUINO_NEEDS, &a.flags, &w)?;
+            let arduino = Arduino::from(&tools, board)?;
+            arduino.build(&project, &wiring, &out, a.release, say)?
+        }
         _ => {
             return Err(format!(
-                "fw: fw does not build the board `{board}` with `{framework}` yet. It builds esp32s3 with esp-idf, and host."
+                "fw: fw does not build the board `{board}` with `{framework}` yet. It builds esp32s3 with esp-idf or arduino, and host."
             ));
         }
     };

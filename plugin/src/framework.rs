@@ -66,7 +66,7 @@ const MACROS: &[&str] = &[
     "basename",
 ];
 
-/// The functions and types of Arduino.h: a project of such a name would be a namespace beside them.
+/// The functions and types of Arduino.h, beside which a project of such a name would be a namespace, and the folders of a sketchbook.
 const GLOBALS: &[&str] = &[
     "bit",
     "boolean",
@@ -74,7 +74,12 @@ const GLOBALS: &[&str] = &[
     "constrain",
     "delay",
     "digital",
+    "cache",
+    "downloads",
+    "hardware",
     "init",
+    "libraries",
+    "out",
     "loop",
     "map",
     "micros",
@@ -127,7 +132,7 @@ pub(crate) fn names(b: &Build, project: &At<String>, parts: &[Part]) -> Result<(
         Err(Error::BadValue {
             at: at.clone(),
             path,
-            want: "another name with the framework arduino: Arduino.h uses this one itself".into(),
+            want: "another name with the framework arduino: Arduino uses this one itself".into(),
             got: got.into(),
         })
     };

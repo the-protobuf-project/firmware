@@ -73,7 +73,9 @@ watch     prints the command that shows the board's console, then runs it (--dry
 Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
 --protoc-gen-firmware, --nanopb-dir, --python, --inc-google, --inc-buf, --fw-proto,
 --runtime, --idf-path, --xtensa-bin, --idf-python, --cmake, --ninja, --esptool,
---esptool-dir, --esp-rom-elfs. Exit codes: 0 fine, 1 findings, stale files or a stop of
+--esptool-dir, --esp-rom-elfs; for Arduino --arduino-cli, --arduino-data, --arduino-core,
+--arduino-core-libs, --arduino-compiler, --arduino-esptool, --arduino-options,
+--arduino-libraries. Exit codes: 0 fine, 1 findings, stale files or a stop of
 flash for safety, 2 a wrong call or a failure.";
 
 /// Splits `--name=value` into its two parts.

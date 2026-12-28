@@ -93,7 +93,7 @@ fn names_that_arduino_h_uses_are_refused_for_arduino_only() {
         ("name: blink", "name: setup", "name"),
     ] {
         let e = with(from, to, "").expect_err("taken by Arduino.h");
-        assert!(e.contains(key) && e.contains("Arduino.h uses"), "{e}");
+        assert!(e.contains(key) && e.contains("Arduino uses"), "{e}");
         let idf = BASE.replacen("arduino", "esp-idf", 1).replacen(from, to, 1);
         assert!(read("f.yaml", &idf).is_ok(), "{to} is fine for ESP-IDF");
     }
