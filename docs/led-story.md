@@ -119,7 +119,7 @@ payload, and both ends agree on its format when they connect.
 | --- | --- |
 | gRPC to gateway to device program, over a serial line and over UDP | ran on one computer, with the simulated chip (`gateway/e2e.sh`) |
 | The device leaves and comes back | ran in the same test, over UDP |
-| The ESP32-S3 image, with Link on the serial port | compiled and linked; never run on a board |
+| The ESP32-S3 image, with Link on the serial port | compiled and linked. A copy with Link on USB switched the LED of a board; Link on UART0 has not run on one |
 | FlatBuffers and Cap'n Proto schemas for `blink.proto` | written by Buffers; not used by the firmware |
 
 ## What is not there yet
