@@ -6,9 +6,9 @@ beyond what the plugin already uses, and it does not download anything.
 
 Status: **generate, check and build are real** (written, tested on this computer;
 `build` also built a real ESP-IDF image to the ELF, offline, once, and the image of
-`examples/blink-arduino` with Arduino). **`flash` and
-`watch` are written and tested with fake vendor programs only: they have never met a
-board** (see "Tested with fakes only" below). `new` does not exist yet.
+`examples/blink-arduino` with Arduino). **Stages 2 to 6 of `flash` (find, security,
+compare, save, the look into `nvs`) ran on a real ESP32-S3; its write as it is now and `watch` have not:
+they are tested with fake vendor programs only** (see "Tested with fakes only, and what ran on a board" below). `new` does not exist yet.
 
 ```console
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
@@ -160,24 +160,37 @@ written to the board before stage 7.
 | 5 | shows board and build side by side (chip, flash size, security, build, backup file and the floor of its time); a different chip or flash size stops with no way on; then `Write? [y/N]`. `--yes` answers only the question. Without `--yes` and without a terminal: stop | none |
 | 6 | save the whole flash to `build/backup/MAC-YYYYMMDD-HHMMSS.bin`, file mode 0600 (made before esptool writes into it); the size must be exactly the flash size, else failure (nothing written; the file is left and named) | `esptool --port P -b 921600 read_flash 0 SIZE FILE` |
 | 6, after the save | looks into the save: would the data that the board has stored (its partition `nvs`) be lost? See below | none |
-| 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own); an Arduino build: `esptool --chip esp32s3 --port P -b 921600 write_flash ...` with the four files and the addresses of `out/flash_args`. Each must be at its place: boot loader 0x0, partition table 0x8000, `boot_app0.bin` at `otadata`, the program at the start of its partition and not larger than it (the built partition table says where; `app/partitions.csv` may change it), and nothing else. A `PartitionScheme` without `otadata` is refused, also by `fw build` |
+| 7 | write, one call for both frameworks, with the options, files and addresses of the build's `flash_args` | `esptool --chip esp32s3 --port P -b 921600 write_flash --flash_mode dio --flash_freq 80m --flash_size 8MB 0x0 FILE 0x8000 FILE ...` |
 | 8 | restart: esptool's reset when the write ends | none |
 | 9 | says how to watch: `fw watch --port P` | none |
 | 10 | one line: what, where, backup, time (UTC) | none |
+
+**The image is checked first**, before the board is asked: exactly the expected files, each at the place that the build's own partition table gives, none too large, nothing else.
+
+| | ESP-IDF | Arduino |
+| --- | --- | --- |
+| boot loader at 0x0 | `bootloader/bootloader.bin` | `NAME.ino.bootloader.bin` |
+| partition table at 0x8000 | `partition_table/partition-table.bin` | `NAME.ino.partitions.bin` |
+| what starts, at `otadata` | `ota_data_initial.bin`, only when the table has `otadata` | `boot_app0.bin`; a `PartitionScheme` without `otadata` is refused, also by `fw build` |
+| application, at the start of its partition | `PROJECT.bin` (the name in `project(...)` of `esp-idf/CMakeLists.txt`), in `factory`, else in `ota_0` | `NAME.ino.bin`, in `ota_0`, else in `factory` (`app/partitions.csv` may change the table) |
+
+For ESP-IDF the chip must be esp32s3 and the flash size in `flash_args` that of the build. A build that writes one more file (an image of a file system, say) or has its
+table at another address is refused.
 
 **What the board has stored.** It is in the partition `nvs`: on a device made with fw its owner and its settings, on another board what its program stored. ESP-IDF's default puts it at 0x9000 to 0xefff, Arduino's at 0x9000 to 0xdfff, so changing the
 framework of a board can lose it. fw reads the partition table of the board from the save (at 0x8000) and stops, exit 1, when this build has
 `nvs` at another place, of another size or name, or writes a file over that of the board, or when the board's table cannot be read. It does not stop when that `nvs` is
 empty (all 0xFF). The checksum of the table is not
-computed. A build of ESP-IDF that puts its table at another address than 0x8000 always counts as different.
+computed.
 
 `--lose-owner-and-settings` goes on all the same. fw asks once more, naming the partition (`--yes` answers), and then empties the `nvs` **of this build**, because
 the rest of the old data could be read as a store with the old owner in it, or with no free page. The file `nvs-empty.bin` in the build folder, 0xFF and as long as
-the partition, is one more part of the same write for Arduino. For ESP-IDF it is one write just before `idf.py flash`:
-`esptool --chip esp32s3 --port P -b 921600 --after no_reset write_flash 0x9000 FILE`. A device made with fw then has no owner: claim it and set it again.
+the partition, is one more part of the same write. A device made with fw then has no owner: claim it and set it again.
 Without a difference nothing is emptied, also with the option.
 
-A failed write says where the backup is and how to put it back
+A failed write says what the board may hold, as far as fw can tell. esptool announces each write before it changes the first byte (read in the source of 4.11 and 5.7).
+When esptool ended by itself with no such line, the write did not begin; with one, the image may be half-written; when esptool was stopped from outside, fw says that it
+cannot tell. The error shows the end of what esptool said, without its lines of progress, then where the backup is and how to put it back
 (`esptool --port P write_flash 0 FILE`, spelled for the version; `fw` has no restore
 command, because a restore skips the comparison). Exit codes: 1 for a stop that
 protects the board (no board, two boards, security, mismatch, no answer, a "no"), 2 for
@@ -185,7 +198,7 @@ a failure (a vendor program failed, a short save, a failed write).
 
 What `fw flash` never does is a property of the code: the esptool commands it can
 build are the four variants of `Verb` (`flash_id`, `get_security_info`, `read_flash`,
-`read_mac`) and two writes, the one of an Arduino image and the one that empties `nvs` before `idf.py flash`; the `idf.py` commands the two of `IdfVerb` (`flash`, `monitor`), and a test
+`read_mac`) and one write, that of the image; the only `idf.py` command is `monitor` (`IdfVerb`), and a test
 scans the source for the words of the banned list (the fuse and secure-boot programs,
 force flags, anything that wipes). There is no `--no-save`: the save cannot be skipped.
 
@@ -202,33 +215,34 @@ $ fw watch [--project DIR] [--build NAME] [--port P] [--dry-run]
 ```
 
 Prints `python IDF_PATH/tools/idf.py -B OUT -p P monitor`. With `--dry-run` that is all
-it does. Without it, it then runs that command (it opens the board's port: it waits for
-the owner's board and has never run on one). With no `--port` it takes the one candidate
+it does. Without it, it then runs that command (it opens the board's port; it has never run on a board).
+`idf.py monitor` needs the Python package `esp-idf-monitor`, which the installer of ESP-IDF brings and a bare copy of ESP-IDF does not have. When it is missing, fw says so
+and installs nothing: use any serial terminal, such as `screen PORT 115200`. With `transports: [usb]` the console is on UART0; the chip's USB socket carries Link. With no `--port` it takes the one candidate
 name in `/dev`, and refuses to choose between two.
 
 For an Arduino build it says so and stops: the console (`Serial`) is on the chip's USB port, and the Serial Monitor of the Arduino IDE shows it.
 
-## Tested with fakes only
+## Tested with fakes only, and what ran on a board
 
-Everything that talks to a board has been tested only against small shell scripts that
+On 28 December 2026 `fw flash` ran on a real ESP32-S3 (revision v0.2, 8 MB of flash, over the chip's own USB socket) with esptool 5.7.0:
+
+- **Stages 2 to 6 ran and worked:** find the board and read the chip, security, compare, the save of 8 MB (about 34 s), and the look into `nvs`.
+- **Stage 7 as it is now has NOT run on a board yet.** The stage of that day called `idf.py flash`, which failed before it touched the board, because `esp_idf_monitor` was not
+  installed. The same files were then written by hand with `esptool write-flash` and the options and addresses of `flash_args`; esptool verified them. fw now makes that call itself.
+- **Never run on a board:** stages 8 to 10 of `fw flash`, `--lose-owner-and-settings` with its emptying of `nvs`, `fw flash` of an Arduino build, and `fw watch`.
+
+Everything else about a board has been tested only against small shell scripts that
 the tests write into a temporary folder (`src/fakes.rs`): a fake `esptool` that answers
 like 4.11 or 5.x and refuses the wrong spelling, a fake Python (`idf.py`), a fake cmake
-and size tool. **No board was opened, no serial port was opened, nothing was flashed.**
+and size tool. The tests open no port.
 The fakes record every call in one log, and the tests assert the order. Covered: no
 board; a port that does not answer; two boards; a wrong chip; a wrong flash size; secure
 boot on; flash encryption on; an answer that is not understood; no terminal and no
-`--yes`; a "no"; a save that comes back short; a failed write (the message names the
-backup and the restore command); the happy path (the order of the commands, the 0600
+`--yes`; a "no"; a save that comes back short; an image that is not as expected; a write that
+fails before it begins, after it began, or is stopped from outside; the happy path (the order of the commands, the 0600
 mode, the size of the backup); the spelling for 4.x and 5.x and a version that is not
 known; `--dry-run` (the fake log holds only `esptool version`; nothing is built or
 saved); the source scan for banned words.
-
-What the fakes cannot show: the real output of esptool on a real board (the readers of
-`flash_id` and `get_security_info` were written from the esptool 4.11 source on this
-computer and the 5.x text of the design, and have never seen a live answer), whether
-`idf.py flash` works here (see below), how long a real save takes, whether the USB
-port of the S3 comes up under the names listed, and what the chip does when esptool
-resets it after `flash_id` (each probe resets the board once).
 
 Only `fw build` met the real vendor tools: once, on a copy of blink with pin 2 and a
 trial ESP-IDF entry (Link's build-test project), offline, 29 s, ELF only (text 202419,
@@ -236,18 +250,9 @@ data 64380, the same as T2's row `build-test-c`). Compiled and linked; not run.
 
 ## The esptool question
 
-- ESP-IDF 6.1 wants esptool **5.x** for its own image step. On this Mac only esptool
-  **4.11** is on disk (PlatformIO's `tool-esptoolpy`, run as `python -m esptool` with
-  `TPP_ESPTOOL_DIR`). So `fw build --image` (the `all` target) fails here, in esptool's
-  argument list (`--flash-mode` and friends); that was tried. T2 made the `.bin` by hand
-  with `esptool elf2image` of 4.11; `fw` does not, because `elf2image` is not on the
-  design's allow-list.
-- Stage 7 is `idf.py flash`, ESP-IDF's own command, as the design says. It runs esptool
-  5.x of ESP-IDF's environment; **with 4.11 it cannot work** (same reason). It has never
-  been tried. A decision for the lead and the owner: either install esptool 5.x (a
-  download: not done), or add `write_flash` of esptool and `elf2image` to the allow-list
-  and have `fw` write the image parts at the offsets of `flasher_args.json`. Until then
-  the write stage is right in order and checks but is not expected to pass on this Mac.
+- ESP-IDF 6.1 wants esptool **5.x** for its own image step (`fw build --image`, the `all` target). With 5.7.0 in `TPP_ESPTOOL_DIR` it works here; with
+  4.11 it fails in esptool's argument list (`--flash-mode` and friends).
+- Stage 7 is esptool's own write, not `idf.py flash`: that one needs more Python packages than the write does. fw reads what to write from the `flash_args` that the build leaves.
 - The commands fw runs itself are spelled by the version it finds with `version`: 4.x
   `flash_id`, `get_security_info`, `read_flash`, `read_mac`; 5.x with hyphens. A
   version that is not 4 or 5 stops the command. The text that esptool prints is not a

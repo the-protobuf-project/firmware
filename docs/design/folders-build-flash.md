@@ -489,7 +489,7 @@ Write? [y/N]
 
 ### E.1 The vendor tool and command behind each stage
 
-**ESP32-S3: esptool (and `idf.py` for the write and the log).**
+**ESP32-S3: esptool (and `idf.py` for the log).**
 
 | # | command | what it gives | mark |
 |---|---|---|---|
@@ -497,7 +497,7 @@ Write? [y/N]
 | 3 | the same call | On connecting esptool prints `Chip type:` with the description and revision, `Features:`, `Crystal frequency:` [checked: ES __init__.py:572-578]; `flash-id` prints `Manufacturer`, `Device` and `Detected flash size` [checked: ES cmds.py:2451-2454; ET basic-commands.html: "Manufacturer: e0", "Device: 4016", "Detected flash size: 4MB"] | |
 | 4 | `esptool --port P get-security-info` | prints `Secure Boot: Enabled` or `Disabled` and `Flash Encryption: Enabled` or `Disabled` [checked: ES cmds.py:2763-2791]. In Secure Download Mode the connect line reads "in Secure Download Mode" [checked: ES __init__.py:572]; `fw` stops on that too, because flash cannot be read there. The command is on the advanced-commands page, spelled `get_security_info` there and `get-security-info` on the basic page [checked: ET advanced-commands.html, basic-commands.html]. | |
 | 6 | `esptool --port P -b 921600 read-flash 0 SIZE FILE` | SIZE is the flash size found in stage 3, in bytes. The page shows `read-flash 0 0x200000 flash_contents.bin` and says the size may be `ALL` [checked: ET basic-commands.html]. The initial connection is at 115200 and a higher baud applies to the transfer [checked: ET basic-options.html]. When it ends esptool prints the bytes, the seconds and the kbit/s [checked: ES cmds.py:2501-2570]. `fw` then checks that the file has exactly SIZE bytes, and computes its SHA-256 [decision]. Whether the read is checked against a hash inside esptool is [assumed]. | |
-| 7 | `idf.py -B build/esp32s3-esp-idf/out -p P flash` | writes the bootloader, the table and the image at the offsets that ESP-IDF's build knows. `idf.py flash` builds first if needed [checked: IDF idf-py.html]; it has nothing to build because stage 1 ran `fw build`. That it verifies what it wrote is [assumed]. For an Arduino build the write is `esptool write-flash` with the four files and the addresses of `flash_args`, which the core writes beside the image (boot loader 0x0, partition table 0x8000, boot_app0 0xe000, application 0x10000 [measured: core 4.0.0]). | |
+| 7 | `esptool --chip esp32s3 --port P -b 921600 write-flash ...` | writes the options, files and addresses of the build's `flash_args`, for ESP-IDF (boot loader 0x0, partition table 0x8000, application at its partition) and for Arduino (also `boot_app0` at `otadata`), after `fw` has held them against the build's own partition table. Until 28 December 2026 ESP-IDF's write was `idf.py flash`; it needs a Python package that the write does not. | |
 | 8 | the restart | esptool resets the chip after writing (its `--after` default) [assumed]. | |
 | 9 | `idf.py -p P monitor` | the console. `monitor` is named only in a combined example on the page [checked: IDF idf-py.html]; what it decodes (panics) is [assumed]. | |
 
@@ -520,8 +520,8 @@ Write? [y/N]
 
 | vendor program | allowed | never |
 |---|---|---|
-| `esptool` | `flash-id`, `get-security-info`, `read-flash`, `read-mac` | `write-flash` is not called by `fw` itself (`idf.py flash` does the write). `erase-flash`, `erase-region`, `--force`, `--erase-all`: never. |
-| `idf.py` | `build`, `flash`, `monitor` | any command of the eFuse or secure groups |
+| `esptool` | `flash-id`, `get-security-info`, `read-flash`, `read-mac`, `write-flash` (one call, stage 7) | `erase-flash`, `erase-region`, `--force`, `--erase-all`: never. |
+| `idf.py` | `build`, `monitor` | any command of the eFuse or secure groups |
 | `espefuse`, `espsecure` | **nothing**. `fw` never starts them. They are the programs that burn eFuses [checked: ET espefuse/index.html: "burn-efuse", "burn-key"…] | |
 | `picotool` | `version`, `info`, `save`, `load`, `verify`, `reboot`, `partition info`, `partition create`, `uf2 combine` | `otp set`, `otp load`, `otp permissions`, `otp white-label`, `seal`, `encrypt`, `erase`: never [checked: PT README for the names] |
 | `arduino-cli` | `compile` | `lib install`, `core install`, `upload` |
