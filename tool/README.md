@@ -5,7 +5,8 @@ of a project, so nobody writes a `generate.sh`. It is Rust, with no crate
 beyond what the plugin already uses, and it does not download anything.
 
 Status: **generate, check and build are real** (written, tested on this computer;
-`build` also built a real ESP-IDF image to the ELF, offline, once). **`flash` and
+`build` also built a real ESP-IDF image to the ELF, offline, once, and the image of
+`examples/blink-arduino` with Arduino). **`flash` and
 `watch` are written and tested with fake vendor programs only: they have never met a
 board** (see "Tested with fakes only" below). `new` does not exist yet.
 
@@ -13,7 +14,7 @@ board** (see "Tested with fakes only" below). `new` does not exist yet.
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
 $ fw check    [--project DIR] [--release] [--runtime DIR]
 $ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
-$ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release] [TOOL FLAGS]
+$ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release] [TOOL FLAGS]
 $ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
 $ fw help | fw version
 ```
@@ -99,6 +100,7 @@ $ fw build [--project DIR] [--build NAME] [--release] [--image]
      a proxy nobody listens on, no bytecode, `PATH` of the found tools plus
      `/usr/bin:/bin:/usr/sbin:/sbin`. At the end it prints the size table of
      `xtensa-esp32s3-elf-size` and writes `OUT/fw-build.json` (chip, flash size, release).
+   - **esp32s3 with arduino**: see "Arduino" below.
    - **host** (`framework: host`): plain `cmake -S DIR/host -B OUT` and `cmake --build`;
      no size table (the computer has no flash).
    - `--image` builds ESP-IDF's `all` target, which makes the flashable image;
@@ -111,10 +113,40 @@ the computer build, `DIR/host/CMakeLists.txt`. A missing one is one message with
 path. (The design says `fw` writes an entry into `build/`; the owner's CMake files are
 another worker's, so this is the convention until that is settled.)
 
+## Arduino
+
+With `framework: arduino` in `firmware.yaml`, `fw build` makes `build/esp32s3-arduino/`, a sketchbook of its own, and calls
+`arduino-cli compile` on it. The result is `out/NAME.ino.bin` with the boot loader and the partition table beside it.
+
+| In `build/esp32s3-arduino/` | What it is |
+| --- | --- |
+| `NAME/` | the sketch: `NAME.ino`, your `app/`, the generated headers, and `build_opt.h` with the flags of the build |
+| `libraries/` | Link, the device library and nanopb, laid out as the manifest of runtime-cpp says (`firmware/boards/esp32s3/arduino/libraries.txt`), `NAME_messages` with the project's messages, and your own libraries |
+| `hardware/espressif/esp32` | a link to the unpacked core, only with `--arduino-core` |
+| `out/`, `cache/`, `downloads/`, `arduino-cli.yaml` | what arduino-cli writes, and its settings |
+
+- Only files that changed are written, and a file of `NAME/` or `libraries/` that is no longer wanted is removed. **Do not edit there:** the next build writes it again. A link in there is removed and not followed, and a file is replaced by a new one, so a hard link does not carry the change elsewhere. fw writes nothing outside this folder. When `build/` or `build/BOARD-FRAMEWORK/` is itself a link, `fw build` and `fw flash` stop (with every framework).
+- arduino-cli runs with a proxy that nobody listens on, and with its folders inside `build/`. fw never installs a core or a library and never calls `upload`.
+- **A usual install** (the board package `esp32` by Espressif, installed with the Boards Manager) needs no flag but arduino-cli on the PATH. This way was tested only as the arguments of the call: the computer it was written on has no such install.
+- **Unpacked files**: `--arduino-core`, with `--arduino-core-libs`, `--arduino-compiler` and `--arduino-esptool`. The real builds were made this way, with the core 4.0.0 and arduino-cli 1.6.1.
+- **Your board's options**: `--arduino-options FlashSize=8M,PartitionScheme=default_8MB` (the names are those of the core's `boards.txt`). The core's default is 4MB of flash. An option that the manifest sets cannot be changed.
+- Source files belong in `app/` itself or in `app/src/`: Arduino does not compile other folders of a sketch, so fw refuses a source there.
+
+### Libraries
+
+```yaml
+libraries: [Preferences, Adafruit_NeoPixel]
+```
+
+The line stands at the top level of `firmware.yaml`: a list on one line, each the name of the library's folder. It is refused with any other framework,
+because **a project that lists a library builds only for Arduino**. fw looks for each in this order: `PROJECT/libraries/NAME`, the libraries of the core, the
+folder of `--arduino-libraries`. The spelling must be exact. A missing one stops the build and says how to get it. A library that another one needs must be
+listed too, unless it is one of the core.
+
 ## fw flash
 
 ```console
-$ fw flash [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--release]
+$ fw flash [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release]
 ```
 
 The ten stages of the design (E), for the ESP32-S3. Each stop prints why; nothing is
@@ -127,10 +159,23 @@ written to the board before stage 7.
 | 4 | secure boot or flash encryption on, or Secure Download Mode, or an answer fw does not understand: stop, exit 1 | `esptool --port P get_security_info` |
 | 5 | shows board and build side by side (chip, flash size, security, build, backup file and the floor of its time); a different chip or flash size stops with no way on; then `Write? [y/N]`. `--yes` answers only the question. Without `--yes` and without a terminal: stop | none |
 | 6 | save the whole flash to `build/backup/MAC-YYYYMMDD-HHMMSS.bin`, file mode 0600 (made before esptool writes into it); the size must be exactly the flash size, else failure (nothing written; the file is left and named) | `esptool --port P -b 921600 read_flash 0 SIZE FILE` |
-| 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own) |
+| 6, after the save | looks into the save: would the data that the board has stored (its partition `nvs`) be lost? See below | none |
+| 7 | write | `python IDF_PATH/tools/idf.py -B OUT -p P flash` (ESP-IDF's own); an Arduino build: `esptool --chip esp32s3 --port P -b 921600 write_flash ...` with the four files and the addresses of `out/flash_args`. Each must be at its place: boot loader 0x0, partition table 0x8000, `boot_app0.bin` at `otadata`, the program at the start of its partition and not larger than it (the built partition table says where; `app/partitions.csv` may change it), and nothing else. A `PartitionScheme` without `otadata` is refused, also by `fw build` |
 | 8 | restart: esptool's reset when the write ends | none |
 | 9 | says how to watch: `fw watch --port P` | none |
 | 10 | one line: what, where, backup, time (UTC) | none |
+
+**What the board has stored.** It is in the partition `nvs`: on a device made with fw its owner and its settings, on another board what its program stored. ESP-IDF's default puts it at 0x9000 to 0xefff, Arduino's at 0x9000 to 0xdfff, so changing the
+framework of a board can lose it. fw reads the partition table of the board from the save (at 0x8000) and stops, exit 1, when this build has
+`nvs` at another place, of another size or name, or writes a file over that of the board, or when the board's table cannot be read. It does not stop when that `nvs` is
+empty (all 0xFF). The checksum of the table is not
+computed. A build of ESP-IDF that puts its table at another address than 0x8000 always counts as different.
+
+`--lose-owner-and-settings` goes on all the same. fw asks once more, naming the partition (`--yes` answers), and then empties the `nvs` **of this build**, because
+the rest of the old data could be read as a store with the old owner in it, or with no free page. The file `nvs-empty.bin` in the build folder, 0xFF and as long as
+the partition, is one more part of the same write for Arduino. For ESP-IDF it is one write just before `idf.py flash`:
+`esptool --chip esp32s3 --port P -b 921600 --after no_reset write_flash 0x9000 FILE`. A device made with fw then has no owner: claim it and set it again.
+Without a difference nothing is emptied, also with the option.
 
 A failed write says where the backup is and how to put it back
 (`esptool --port P write_flash 0 FILE`, spelled for the version; `fw` has no restore
@@ -140,7 +185,7 @@ a failure (a vendor program failed, a short save, a failed write).
 
 What `fw flash` never does is a property of the code: the esptool commands it can
 build are the four variants of `Verb` (`flash_id`, `get_security_info`, `read_flash`,
-`read_mac`), the `idf.py` commands the two of `IdfVerb` (`flash`, `monitor`), and a test
+`read_mac`) and two writes, the one of an Arduino image and the one that empties `nvs` before `idf.py flash`; the `idf.py` commands the two of `IdfVerb` (`flash`, `monitor`), and a test
 scans the source for the words of the banned list (the fuse and secure-boot programs,
 force flags, anything that wipes). There is no `--no-save`: the save cannot be skipped.
 
@@ -160,6 +205,8 @@ Prints `python IDF_PATH/tools/idf.py -B OUT -p P monitor`. With `--dry-run` that
 it does. Without it, it then runs that command (it opens the board's port: it waits for
 the owner's board and has never run on one). With no `--port` it takes the one candidate
 name in `/dev`, and refuses to choose between two.
+
+For an Arduino build it says so and stops: the console (`Serial`) is on the chip's USB port, and the Serial Monitor of the Arduino IDE shows it.
 
 ## Tested with fakes only
 
@@ -214,7 +261,7 @@ The comparison of stage 5 stops on any difference of flash size. ESP-IDF's defau
 **2MB** (`CONFIG_ESPTOOLPY_FLASHSIZE`), so a build of a project that sets nothing is
 refused on a board that has 8MB, with no way on, as the design asks. The project's
 `sdkconfig.defaults` must name the real size of the owner's board. It is the one
-setting that has to be known before the first flash.
+setting that has to be known before the first flash. For Arduino it is the board option `FlashSize` (above).
 
 ## Finding the tools
 
@@ -243,6 +290,14 @@ it is for, the variable to set.
 | `--esptool` | `TPP_ESPTOOL` | esptool (optional: else the IDF Python runs it as a module) | PATH: `esptool`, `esptool.py` |
 | `--esptool-dir` | `TPP_ESPTOOL_DIR` | folders for PYTHONPATH, separated by colons (optional) | none |
 | `--esp-rom-elfs` | `TPP_ESP_ROM_ELFS` | ROM ELF files (optional; silences a warning) | none |
+| `--arduino-cli` | `TPP_ARDUINO_CLI` | arduino-cli 1.x | PATH |
+| `--arduino-data` | `TPP_ARDUINO_DATA` | Arduino's data folder, with the installed cores | `~/Library/Arduino15`, `~/.arduino15` |
+| `--arduino-core` | `TPP_ARDUINO_CORE` | an unpacked arduino-esp32 (optional) | none |
+| `--arduino-core-libs` | `TPP_ARDUINO_CORE_LIBS` | its prebuilt ESP-IDF, `esp32s3-libs` (needed with `--arduino-core`) | none |
+| `--arduino-compiler` | `TPP_ARDUINO_COMPILER` | the folder with `bin/xtensa-esp32s3-elf-g++` (needed with `--arduino-core`) | none |
+| `--arduino-esptool` | `TPP_ARDUINO_ESPTOOL` | the folder with the program `esptool` (needed with `--arduino-core`) | none |
+| `--arduino-options` | `TPP_ARDUINO_OPTIONS` | board options, `KEY=VALUE` with commas (optional) | none |
+| `--arduino-libraries` | `TPP_ARDUINO_LIBRARIES` | a folder of Arduino libraries (optional) | none |
 
 `TPP_SCRATCH` names the scratch folder (default: one in the temporary folder).
 Exit codes: 0 fine, 1 findings or stale files, 2 a wrong call or a failure.
@@ -258,12 +313,13 @@ $ cargo clippy --offline --all-targets -- -D warnings && cargo fmt --check
 The full test copies `examples/blink` (with pin 2), runs `fw generate`, and
 compares with the committed `gen/`. Give it the tools by the variables above.
 The tests of build, flash and watch need no tool and no board: they write fake
-vendor programs into a temporary folder (48 tests in all, 16 of them W1's).
+vendor programs into a temporary folder.
 
 ## What is not there yet
 
 - `fw new`.
-- Anything but esp32s3 with esp-idf (and host) in `build` and `flash`: Arduino, Pico, Zephyr.
+- Anything but esp32s3 with esp-idf or arduino (and host) in `build` and `flash`: Pico, Zephyr.
+- `fw watch` for an Arduino build.
 - The SHA-256 of the backup (the design asks for it); the size check is done.
 - The check that the layout of the build's partition table equals the board's.
 - Running `fw watch` and `fw flash` against a real board.

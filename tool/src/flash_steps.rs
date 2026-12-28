@@ -7,6 +7,7 @@ use crate::call::Say;
 use crate::esptool::Verb;
 use crate::flash::Fl;
 use crate::flash_text::{NO_BOARD, SECRET, table};
+use crate::flash_way::Way;
 use crate::fsx::R;
 use crate::ports::candidates;
 use crate::probe::{Probe, Security, parse_mac, parse_probe, parse_security};
@@ -139,16 +140,28 @@ pub fn compare(
     }
     if b.flash_size != Some(info.flash_size) {
         let board = b.flash_text.as_deref().unwrap_or("not detected");
-        say.stop(format!("fw: the board's flash is {board} but the build expects {} bytes. fw does not write a build to another flash size. There is no option to go on. Set the build's flash size to the board's (CONFIG_ESPTOOLPY_FLASHSIZE) and build again.", info.flash_size));
+        let how = match &fl.way {
+            Way::Idf(..) => "CONFIG_ESPTOOLPY_FLASHSIZE",
+            Way::Arduino(_) => "such as --arduino-options FlashSize=8M",
+        };
+        say.stop(format!("fw: the board's flash is {board} but the build expects {} bytes. fw does not write a build to another flash size. There is no option to go on. Set the build's flash size to the board's ({how}) and build again.", info.flash_size));
         return Ok(Go::Stop);
     }
     say.line(SECRET);
+    Ok(match answer(fl, "Write? [y/N]", say)? {
+        Go::On(()) => Go::On(file),
+        Go::Stop => Go::Stop,
+    })
+}
+
+/// Asks a question before the write. `--yes` answers it; no terminal is a stop.
+pub fn answer(fl: &Fl, question: &str, say: &mut Say) -> R<Go<()>> {
     if fl.a.yes {
-        say.line("Write? [y/N] yes (--yes)");
-        return Ok(Go::On(file));
+        say.line(format!("{question} yes (--yes)"));
+        return Ok(Go::On(()));
     }
-    match (fl.h.confirm)("Write? [y/N] ") {
-        Some(true) => Ok(Go::On(file)),
+    match (fl.h.confirm)(&format!("{question} ")) {
+        Some(true) => Ok(Go::On(())),
         Some(false) => {
             say.stop("fw: not written (you did not answer yes). The board is as it was.");
             Ok(Go::Stop)

@@ -1,0 +1,1 @@
+wiring=testdata/blink-arduino/firmware.yaml,contract=testdata/blink-arduino/link.link.json

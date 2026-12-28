@@ -1,6 +1,7 @@
 //! `fw build`: checks that the generated files are current (the stale ones stop
 //! the build), then runs the framework's own build for the build of firmware.yaml.
 
+use crate::arduino_call::{ARDUINO_NEEDS, Arduino};
 use crate::args::{Args, Cmd};
 use crate::buildinfo::BuildInfo;
 use crate::call::Say;
@@ -41,6 +42,20 @@ fn hint(project: &Path) -> String {
         "fw generate".to_owned()
     } else {
         format!("fw generate --project {}", project.display())
+    }
+}
+
+/// Refuses a build folder that is a link: fw writes and removes files there, and the save of a board goes there too.
+pub fn real(project: &Path, out: &Path) -> R<()> {
+    match [&project.join("build"), out]
+        .iter()
+        .find(|p| p.is_symlink())
+    {
+        Some(p) => Err(format!(
+            "fw: `{}` is a link. fw writes and removes files in it, so it must be a folder of its own. Remove the link (what it names is not touched) and run fw again.",
+            p.display()
+        )),
+        None => Ok(()),
     }
 }
 
@@ -85,6 +100,7 @@ pub fn make(
     }
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
     let out: PathBuf = project.join("build").join(&name);
+    real(&project, &out)?;
     let info = match framework.as_str() {
         "host" => {
             let tools = find(&["cmake"], &a.flags, &w)?;
@@ -105,9 +121,14 @@ pub fn make(
             };
             build_idf::build(&job, &Idf::from(&tools)?, say)?
         }
+        "arduino" => {
+            let tools = find(ARDUINO_NEEDS, &a.flags, &w)?;
+            let arduino = Arduino::from(&tools, board)?;
+            arduino.build(&project, &wiring, &out, a.release, say)?
+        }
         _ => {
             return Err(format!(
-                "fw: fw does not build the board `{board}` with `{framework}` yet. It builds esp32s3 with esp-idf, and host."
+                "fw: fw does not build the board `{board}` with `{framework}` yet. It builds esp32s3 with esp-idf or arduino, and host."
             ));
         }
     };

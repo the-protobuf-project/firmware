@@ -265,38 +265,35 @@ The offsets obey the rules of the page: app slots on 64 KiB, everything on 4 KiB
 
 ### B.2 Arduino (arduino-esp32)
 
-**Link has no Arduino build.** "Arduino on ESP32: not built" [checked: rt:link/platforms/README.md:256; lk:docs/api.md:1951]. So **a firmware for Arduino cannot be linked today** (SH part 2, Arduino, Open). `fw build --framework arduino` stops now, in plain words: "Link has no Arduino build (LINK-NEEDS entry 7). Nothing was built." What follows is the design for the day Link has one. It has not been tried.
-
-**How a sketch gets C++ code that is not in the sketch.** The facts from Arduino CLI 1.6:
-
-- Files that are compiled from a sketch folder: `.ino`, `.cpp`, `.c`, `.S` in its root, and the contents of the `src/` subfolder, **recursively** [checked: ACLI sketch-specification, sketch-build-process]. Files outside the sketch folder are not compiled.
-- A library is a folder. `arduino-cli compile` takes `--library PATH` for one library folder and `--libraries PATH` for a folder of libraries [checked: ACLI compile page]. `-I` options are made for each library the sketch includes [checked: ACLI sketch-build-process]. A library folder has `library.properties` and a `src/` folder [assumed: the library specification page was not read].
-- Extra compiler flags: `--build-property`, repeatable [checked: ACLI compile page]. Which property name carries a flag (for example for `-std=gnu++20`) is [assumed].
-
-So the entry is:
+**It builds for the ESP32-S3** [measured: 28 December 2026, `examples/blink-arduino`, arduino-esp32 4.0.0, arduino-cli 1.6.1, offline]. Nothing ran on a board. [tool/README.md](../../tool/README.md) has the commands and the flags; this part says why it is laid out so.
 
 ```text
-build/esp32s3-arduino/
-  sketch/sketch.ino      generated: setup() and loop() call the runner (SH part 3, Arduino). Folder and main file carry one name [assumed].
-  sketch/src/gen/        a copy of gen/
-  sketch/src/app/        a copy of app/ (never edited here: build/ is never edited)
-  libs/tpp/              a library folder: library.properties and src/ with a copy of the files that Link and firmware need
-  libs/nanopb/           a library folder: the three nanopb sources and pb.h, copied from the nanopb checkout
-  out/                   --build-path
-  fw-build.json
+build/esp32s3-arduino/          a sketchbook of its own: directories.user of arduino-cli
+  NAME/NAME.ino                 generated: setup() starts the device, loop() runs the runner (SH part 3, Arduino)
+  NAME/                         a copy of app/ and of the headers of gen/firmware/; build_opt.h with the flags of the manifest
+  libraries/tpp_link, tpp_firmware, nanopb       as the manifest of runtime-cpp says: firmware/boards/esp32s3/arduino/libraries.txt
+  libraries/tpp_device          only with device_service: true: its sources need the project's messages
+  libraries/NAME_messages       gen/nanopb and gen/link
+  libraries/LIB                 the owner's libraries (a library of the core stays in the core)
+  hardware/espressif/esp32      a link to an unpacked core, only when --arduino-core names one
+  out/                          --build-path: the image, flash_args, sdkconfig
+  arduino-cli.yaml, fw-build.json
 ```
 
-**Why copies.** The Link component pulls its sources by path from the root of the checkout [checked: A2 section 1.3]. A sketch compiles only what is inside its folders (above). So the files must be inside. `fw` copies them at each build (the list is one data file in `boards/esp32s3/`) and says it did. A copy is never edited and is rewritten the next time. A symbolic link would work on a Mac and not on every computer [assumed].
+**Why copies.** A sketch compiles only its own folder (its root and `src/`) and the libraries it includes [checked: ACLI sketch-build-process]. `fw` writes only the files that changed and removes the stale ones, so a second build is short. A copy is never edited.
 
-**Vendor command:** `arduino-cli compile --fqbn esp32:esp32:esp32s3 --library libs/tpp --library libs/nanopb --build-path out --build-property "…" --output-dir out/bin sketch`. The flag names are on the page [checked: ACLI compile page]. The board name `esp32:esp32:esp32s3` is [assumed: from memory]. Link's C++ layer needs C++20, and "some ESP-IDF and Arduino toolchains default lower" [checked: SH part 2, citing lk:docs/api.md:2028]; so the flags carry the standard.
+**What arduino-cli does that a build must know** [measured with 1.6.1]:
 
-**Libraries of the owner.** `libraries:` in `firmware.yaml` names Arduino libraries (SH part 1). `fw check` looks for each with `arduino-cli lib list` [assumed]. A missing one stops the build with the install command printed. `fw` never runs `lib install`: that is a download. A project that lists a library is "Arduino only" and `fw check` says so.
+- It finds a library by a header at the top of the library's `src/`. A path such as `tpp/firmware.hpp` does not find one. So `NAME.ino` includes `tpp_link.h`, `tpp_firmware.h`, `nanopb.h` and `NAME_messages.h` first.
+- It writes a declaration of each function above the first one, and makes it `static` when that word stands in the line of the name. So `void setup() {` and `void loop() {` have a line of their own.
+- It does not compile again when only `build_opt.h` changed. `fw` then passes `--clean`.
+- A variable `ARDUINO_DIRECTORIES_USER` of the shell wins over the settings file. So `fw` sets the variables too.
 
-**What the user must have.** `arduino-cli` (the pages are for 1.6), the Espressif board package `esp32:esp32` ("core" in Arduino's own words) installed in it (the install command is [assumed]; the core's page names the Board Manager route [checked: arduino-esp32 installing.html]), kiln or protoc, nanopb and a Python for its generator. **Not on this computer:** `arduino-cli` was not looked for [not checked].
+**Libraries of the owner.** `libraries:` in `firmware.yaml` (SH part 1). A missing one stops the build and says how to get it. `fw` never runs `lib install`: that is a download. It looks into the folders itself and does not call `lib list`.
 
-**Not built, not checked today.** All of it. Also: whether an include root of `sketch/src/gen` is on the compiler's path (the pages list only library and core paths, so `-I` flags are probably needed [assumed]); the offsets at which the sketch's binaries must be written for flashing (E); the partition table of a sketch (arduino-esp32 picks one by board setting; the sketch's own file is [assumed]); the C++ standard of the core; the build time of a copy of hundreds of files.
+**What the user must have.** `arduino-cli` 1.x, the board package `esp32:esp32` installed with the Boards Manager (or an unpacked core, named by flags), and what `fw generate` needs. The build with an installed package was tested only as the arguments of the call, because this computer has no such install.
 
-**The slots of an Arduino build.** arduino-esp32 uses the same OTA partitions as ESP-IDF, and its prebuilt libraries set the rollback option [checked: UP 12.2]. `fw` would pass the same table as B.1. Whether arduino-esp32 accepts a table file from the sketch folder is [assumed], not read.
+**Not checked.** The Arduino IDE was not started here: that it opens the folder is [assumed]. The slots of an Arduino build: the core has a partition table for each board option, and its bootloader has the rollback option on [measured: sdkconfig of 4.0.0, `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`]; a table of our own (B.1) is not passed yet.
 
 ### B.3 Pico SDK with FreeRTOS (Pico 2 W)
 
@@ -388,7 +385,7 @@ On paper only. Link has a Zephyr module with `zephyr/module.yml`, a `Kconfig` an
 | check | what | source |
 |---|---|---|
 | format | `firmware:` is a version this tool builds; no unknown key; the pin (D) | D |
-| board and framework | the board folder exists in the runtime checkout, has the framework's piece, and the transports listed work on that pair. A pair that Link only compiles is a warning ("compiles only, never run on a board"). A pair that does not exist (`arduino` on any board today, `nrf52840dk` with UDP) is an error | SH part 2; rt:link/platforms/README.md:236-256 [checked] |
+| board and framework | the board folder exists in the runtime checkout, has the framework's piece, and the transports listed work on that pair. A pair that Link only compiles is a warning ("compiles only, never run on a board"). A pair that does not exist (`arduino` on any board but `esp32s3`, `nrf52840dk` with UDP) is an error | SH part 2; rt:link/platforms/README.md:236-256 [checked] |
 | pins | the seven errors and the warning of SF part 9: a pin the board's table refuses or does not have, a pin wired twice, an output with no `safe`, a pin of Link's UART wired as something else, `needs_link` without `max_hold_ms` or `external_pull`, wake pins of mixed levels or not RTC pads, `pins: open` in a release build | SF part 9 "Checked twice" [checked] |
 | pin not known | a part whose `pin:` is `unknown` is an error: "set the pin from your board's schematic". Nothing is guessed: the pin of the LED of the first board is not known, and no text of this design gives a number for it as a fact (the pin 2 of the sketch is its simulated chip's) [decision] | the lead's ruling of 27 December; `examples/blink/firmware.yaml` says `pin: unknown` |
 | development switches | `dev_open_radio: true` and `dev_identity: true` are errors in a release build and a warning line in a development build (UP 13.3; part 8, 8.3). The memory transport in `transports` is an error in a release build (UP 13.2) | UP 13 [checked]; `dev_identity` in a release build: [decision] |
@@ -500,7 +497,7 @@ Write? [y/N]
 | 3 | the same call | On connecting esptool prints `Chip type:` with the description and revision, `Features:`, `Crystal frequency:` [checked: ES __init__.py:572-578]; `flash-id` prints `Manufacturer`, `Device` and `Detected flash size` [checked: ES cmds.py:2451-2454; ET basic-commands.html: "Manufacturer: e0", "Device: 4016", "Detected flash size: 4MB"] | |
 | 4 | `esptool --port P get-security-info` | prints `Secure Boot: Enabled` or `Disabled` and `Flash Encryption: Enabled` or `Disabled` [checked: ES cmds.py:2763-2791]. In Secure Download Mode the connect line reads "in Secure Download Mode" [checked: ES __init__.py:572]; `fw` stops on that too, because flash cannot be read there. The command is on the advanced-commands page, spelled `get_security_info` there and `get-security-info` on the basic page [checked: ET advanced-commands.html, basic-commands.html]. | |
 | 6 | `esptool --port P -b 921600 read-flash 0 SIZE FILE` | SIZE is the flash size found in stage 3, in bytes. The page shows `read-flash 0 0x200000 flash_contents.bin` and says the size may be `ALL` [checked: ET basic-commands.html]. The initial connection is at 115200 and a higher baud applies to the transfer [checked: ET basic-options.html]. When it ends esptool prints the bytes, the seconds and the kbit/s [checked: ES cmds.py:2501-2570]. `fw` then checks that the file has exactly SIZE bytes, and computes its SHA-256 [decision]. Whether the read is checked against a hash inside esptool is [assumed]. | |
-| 7 | `idf.py -B build/esp32s3-esp-idf/out -p P flash` | writes the bootloader, the table and the image at the offsets that ESP-IDF's build knows. `idf.py flash` builds first if needed [checked: IDF idf-py.html]; it has nothing to build because stage 1 ran `fw build`. That it verifies what it wrote is [assumed]. For an Arduino build the write is `esptool write-flash` with offsets that are not read yet (B.2). | |
+| 7 | `idf.py -B build/esp32s3-esp-idf/out -p P flash` | writes the bootloader, the table and the image at the offsets that ESP-IDF's build knows. `idf.py flash` builds first if needed [checked: IDF idf-py.html]; it has nothing to build because stage 1 ran `fw build`. That it verifies what it wrote is [assumed]. For an Arduino build the write is `esptool write-flash` with the four files and the addresses of `flash_args`, which the core writes beside the image (boot loader 0x0, partition table 0x8000, boot_app0 0xe000, application 0x10000 [measured: core 4.0.0]). | |
 | 8 | the restart | esptool resets the chip after writing (its `--after` default) [assumed]. | |
 | 9 | `idf.py -p P monitor` | the console. `monitor` is named only in a combined example on the page [checked: IDF idf-py.html]; what it decodes (panics) is [assumed]. | |
 
@@ -527,7 +524,7 @@ Write? [y/N]
 | `idf.py` | `build`, `flash`, `monitor` | any command of the eFuse or secure groups |
 | `espefuse`, `espsecure` | **nothing**. `fw` never starts them. They are the programs that burn eFuses [checked: ET espefuse/index.html: "burn-efuse", "burn-key"…] | |
 | `picotool` | `version`, `info`, `save`, `load`, `verify`, `reboot`, `partition info`, `partition create`, `uf2 combine` | `otp set`, `otp load`, `otp permissions`, `otp white-label`, `seal`, `encrypt`, `erase`: never [checked: PT README for the names] |
-| `arduino-cli` | `compile`, `lib list` | `lib install`, `core install`, `upload` |
+| `arduino-cli` | `compile` | `lib install`, `core install`, `upload` |
 | `cmake`, `west` | the build, with the arguments of B | any fetch option |
 
 esptool itself refuses to erase or write when it finds Secure Boot or flash encryption, unless `--force` is passed [checked: ET basic-commands.html for erase; ES cmds.py:2271-2306]. That is a second wall; the first is that `fw` stops at stage 4.
@@ -627,7 +624,7 @@ A real run is slower than the line rate. The S3's own USB port does not run at a
 5. **Include paths for generation.** The sketch's `generate.sh` finds `google/api` and `buf/validate` protos in folders of two other repositories of this checkout [checked: design/blink/generate.sh:10-11]. A user's machine has neither. Whether kiln brings them, or the tool carries them in `gen/protos/`, is not settled. The Link plugin, nanopb and protoc were run by the sketch; none was run for this part.
 6. **esptool is read as text.** Its exit codes are not documented [checked: ET scripting.html]. Its messages were read in the source of v5.7.0, not run. The tool must pin an esptool version range and treat any output it does not know as a stop (C, E).
 7. **Pico: encrypted boot is not shown by `picotool info -d`** (E.1, stage 4): only `secure boot` is. Whether to read the OTP row for it is open. A first flash of the partition table has not been tried (E.1, stage 7). The log route of the Pico (USB stdio or UART) is not decided (E.4).
-8. **Arduino:** nothing can be linked while Link has no Arduino build (B.2; LINK-NEEDS entry 7). The folder and library layout, the build property that carries the C++ standard, the board string and the flash offsets are [assumed].
+8. **Arduino:** the build with an installed board package was tested only as arguments, and the Arduino IDE was not tried (B.2). No Arduino image ran on a board.
 9. **Flash size of the S3 board** is not known; the partition table of B.1 is for 4 MiB and every size in it is an [estimate]. No image size has been measured.
 10. **Signing key.** How a path to the signing key reaches the build without entering `firmware.yaml` is not decided (B.1). Pico 2 has no signed update until the owner chooses (UP, 12.2 and Open).
 11. **The template and a pin that is not known.** `pin: unknown` is an error in `fw check` (C), and Blink's example now says `pin: unknown` [checked: examples/blink/firmware.yaml:12]. So a fresh project does not build until the owner sets the pin. How the template makes the first blink easy without a guessed number is not decided.

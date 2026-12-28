@@ -2,7 +2,7 @@
 
 use crate::generate::{Params, load, params, read_file, wiring_hpp};
 use crate::model::{Language, Wiring};
-use crate::{emit, emit_c, emit_device, emit_entry, emit_model, pin_table};
+use crate::{emit, emit_c, emit_device, emit_entry, emit_model, framework, pin_table};
 use kiln_abi::header::{self, Info};
 use kiln_abi::irv1;
 use kiln_abi::plugin::{Gen, GenResult};
@@ -40,6 +40,7 @@ pub fn render_all(
         files.extend(crate::find_out::files(&plan, &stem, &head));
     }
     if let (Some(c), Some(f)) = (&p.contract, file) {
+        framework::package(&w.build.framework.value, &f.node.name, &f.package)?;
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
         let mut proj = if w.proto.is_empty() {
             emit_model::bare(&contract, &w)?
@@ -77,7 +78,11 @@ pub fn render_all(
         }
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);
-        let mut app_main = emit_entry::app_main_cpp(&proj, &head);
+        let mut board = match w.build.framework.value.as_str() {
+            framework::ESP_IDF => Some(("app_main.cpp", emit_entry::app_main_cpp(&proj, &head))),
+            framework::ARDUINO => Some(("ino", crate::emit_sketch::sketch(&proj, &head))),
+            _ => None,
+        };
         if w.device_service {
             let table = pin_table::load(p.runtime.as_deref(), &w.build.board.value)?;
             files.push((
@@ -85,10 +90,10 @@ pub fn render_all(
                 emit_device::device_hpp(&w, &table, &head),
             ));
             main = emit_device::entry(&main);
-            app_main = emit_device::entry(&app_main);
+            board = board.map(|(file, text)| (file, emit_device::entry(&text)));
         }
         files.push((format!("{stem}.main.cpp"), main));
-        files.push((format!("{stem}.app_main.cpp"), app_main));
+        files.extend(board.map(|(file, text)| (format!("{stem}.{file}"), text)));
         if w.language == Language::C {
             files.push((format!("{stem}.app.h"), emit_c::app_h(&proj, &head)?));
             files.push(("gen/firmware/app.hpp".into(), emit_c::app_hpp(&proj, &head)));

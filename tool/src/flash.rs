@@ -7,12 +7,12 @@ use crate::build::{Built, Gate, generate_gate, make};
 use crate::buildinfo::BuildInfo;
 use crate::call::Say;
 use crate::esptool::Esptool;
-use crate::find::{Where, find};
+use crate::find::Where;
 use crate::flash_dry::plan;
 use crate::flash_steps::{Go, compare, find_board, security};
+use crate::flash_way::Way;
 use crate::flash_write::{save, tail, write};
 use crate::fsx::R;
-use crate::idf_env::{ENTRY_NEEDS, IDF_NEEDS, Idf, defines};
 use std::path::{Path, PathBuf};
 
 /// What `fw flash` takes from the outside, so that a test can stand in for each.
@@ -33,12 +33,10 @@ pub struct Fl<'a> {
     pub a: &'a Args,
     /// The project folder, absolute.
     pub project: PathBuf,
-    /// The ESP-IDF tools.
-    pub idf: Idf,
+    /// The tools that build and write the image.
+    pub way: Way,
     /// esptool, with its version known.
     pub et: Esptool,
-    /// The -D variables for the project's entry.
-    pub defines: Vec<String>,
     /// The outside.
     pub h: &'a Hooks<'a>,
 }
@@ -89,18 +87,14 @@ pub fn flow(
         exe_dir,
         env,
     };
-    let ids: Vec<&str> = [IDF_NEEDS, ENTRY_NEEDS].concat();
-    let tools = find(&ids, &a.flags, &w)?;
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
-    let idf = Idf::from(&tools)?;
-    let mut et = Esptool::locate(&tools, &idf, &project)?;
+    let (way, mut et) = Way::find(a, &w, &project)?;
     et.detect()?;
     let fl = Fl {
         a,
         project,
-        idf,
+        way,
         et,
-        defines: defines(&tools),
         h,
     };
     if a.dry_run {
@@ -122,7 +116,10 @@ pub fn flow(
         return Ok(1);
     };
     let backup = save(&fl, &board, &plan_to, say)?;
-    write(&fl, &info, &board, &backup, say)?;
-    tail(&fl, &info, &board, &backup, say);
+    let Go::On(empty) = crate::flash_keep::check(&fl, &info, &backup, say)? else {
+        return Ok(1);
+    };
+    write(&fl, &info, &board, &backup, empty.as_ref(), say)?;
+    tail(&fl, &info, &board, &backup, empty.as_ref(), say);
     Ok(0)
 }

@@ -156,4 +156,6 @@ pub struct Wiring {
     pub find: Option<Find>,
     /// device_service: true when the device answers the standard service (tpp.firmware.v1.Device).
     pub device_service: bool,
+    /// The Arduino libraries of the project (libraries:); a project that lists one builds only for Arduino.
+    pub libraries: Vec<At<String>>,
 }

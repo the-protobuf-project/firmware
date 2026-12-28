@@ -2,15 +2,15 @@
 //! It runs nothing that touches the board. The one program it ran is
 //! `esptool version` (no port), to spell the commands for the version found.
 
-use crate::build_idf::{ENTRY, defaults, entry};
 use crate::call::{Call, Say};
 use crate::esptool::Verb;
 use crate::find::{Where, find};
 use crate::flash::Fl;
 use crate::flash_text::NO_BOARD;
+use crate::flash_way::NO_WATCH;
+use crate::flash_write::image_calls;
 use crate::fsx::R;
 use crate::generate::wiring;
-use crate::idf_env::IdfVerb;
 use crate::ports::candidates;
 use std::path::Path;
 
@@ -53,9 +53,9 @@ pub fn plan(
         }
     };
     let (board, framework) = (&wiring.build.board.value, &wiring.build.framework.value);
-    if board != "esp32s3" || framework != "esp-idf" {
+    if board != "esp32s3" || !["esp-idf", "arduino"].contains(&framework.as_str()) {
         return Err(format!(
-            "fw: fw flash writes the board esp32s3 with esp-idf only (this project: {board}, {framework})."
+            "fw: fw flash writes the board esp32s3 with esp-idf or arduino only (this project: {board}, {framework})."
         ));
     }
     say.line("fw flash --dry-run: every command, in order, with the reason. None that touches the board is run.");
@@ -68,13 +68,13 @@ pub fn plan(
         .project
         .join("build")
         .join(format!("{board}-{framework}"));
-    let e = entry(&fl.project).unwrap_or_else(|_| fl.project.join(ENTRY));
-    show(
-        &fl.idf
-            .configure(&e, &out, &defaults(&e, a.release), &fl.defines),
-        say,
-    );
-    show(&fl.idf.build(&e, &out, "all"), say);
+    crate::build::real(&fl.project, &out)?;
+    for c in fl
+        .way
+        .build_calls(&fl.project, &wiring.name, &out, a.release)
+    {
+        show(&c, say);
+    }
     let ports = match &a.port {
         Some(p) => vec![p.clone()],
         None => candidates(&fl.h.dev),
@@ -133,14 +133,26 @@ pub fn plan(
         ),
         say,
     );
+    let empty = crate::flash_keep::dry(fl, &wiring.name, &out, say);
     say.line("\nstage 7 of 10, write the image:");
-    show(&fl.idf.idf_py(IdfVerb::Flash, &e, &out, &port), say);
+    if let Some(e) = &empty {
+        say.line(e.plan());
+    }
+    match image_calls(fl, &wiring.name, &out, &port, empty.as_ref()) {
+        Ok(calls) => calls.iter().for_each(|c| show(c, say)),
+        Err(e) => say.line(format!("  the files and their addresses are in flash_args of the build, which is not there yet: run `fw build` first to see them here.\n  ({e})")),
+    }
     say.line("\nstage 8 of 10, restart: esptool resets the chip when the write ends. No separate command.");
-    say.line(format!(
-        "stage 9 of 10, watch: run `fw watch --project {} --port {port}`, which runs:",
-        a.project.display()
-    ));
-    show(&fl.idf.idf_py(IdfVerb::Monitor, &e, &out, &port), say);
+    match fl.way.monitor(&fl.project, &out, &port) {
+        Some(c) => {
+            say.line(format!(
+                "stage 9 of 10, watch: run `fw watch --project {} --port {port}`, which runs:",
+                a.project.display()
+            ));
+            show(&c, say);
+        }
+        None => say.line(format!("stage 9 of 10, watch:\n  {NO_WATCH}")),
+    }
     say.line("\nstage 10 of 10, report: one line with what was written and the backup file.");
     Ok(0)
 }

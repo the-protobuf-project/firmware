@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Result with a message that names the path.
@@ -11,6 +12,21 @@ pub type R<T> = Result<T, String>;
 /// Wraps an I/O error with the path and the action.
 pub fn io<T>(what: &str, p: &Path, r: std::io::Result<T>) -> R<T> {
     r.map_err(|e| format!("fw: cannot {what} `{}`: {e}", p.display()))
+}
+
+/// Writes a file as a new one beside its place and renames it over the old one, so another name of the old file (a hard link) keeps its text.
+pub fn write_new(p: &Path, bytes: &[u8]) -> R<()> {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let new = p.with_file_name(format!(".{name}.fw-new"));
+    if fs::symlink_metadata(&new).is_ok() {
+        io("remove", &new, fs::remove_file(&new))?; // left by a run that was stopped
+    }
+    let made = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&new);
+    io("write", &new, made.and_then(|mut f| f.write_all(bytes)))?;
+    io("write", p, fs::rename(&new, p))
 }
 
 /// Lists every file below root, as paths relative to it, sorted. A missing root is an empty list.

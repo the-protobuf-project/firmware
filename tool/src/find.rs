@@ -73,6 +73,13 @@ fn expand(usual: &str, w: &Where, nanopb: Option<&Path>) -> Vec<PathBuf> {
             .map(|d| d.join(name))
             .collect();
     }
+    if let Some(rest) = usual.strip_prefix("HOME:") {
+        return (w.env)("HOME")
+            .filter(|h| !h.is_empty())
+            .map(|h| Path::new(&h).join(rest))
+            .into_iter()
+            .collect();
+    }
     if let Some(rest) = usual.strip_prefix("@project/") {
         return vec![w.project.join(rest)];
     }

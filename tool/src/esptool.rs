@@ -1,6 +1,6 @@
 //! esptool, the vendor program that reads the board. The calls fw can make are
-//! the variants of `Verb`: nothing else can be built, so no wiping, no writing and
-//! no fuse command exists in this program. The spelling follows the version
+//! the variants of `Verb`, and the write of `flash_write.rs` (the parts of an Arduino image, and the file
+//! that empties the nvs of a build): nothing else can be built, so no wiping and no fuse command exists in this program. The spelling follows the version
 //! that is found (4.x `flash_id`, 5.x `flash-id`); it is read with `version`, never guessed.
 
 use crate::call::Call;
@@ -83,6 +83,28 @@ impl Esptool {
             cwd: cwd.to_path_buf(),
             major: 0,
         })
+    }
+
+    /// esptool as a program of its own, run in the folder `cwd`.
+    pub fn program(program: PathBuf, cwd: &Path) -> Esptool {
+        Esptool {
+            program,
+            prefix: Vec::new(),
+            env: Vec::new(),
+            cwd: cwd.to_path_buf(),
+            major: 0,
+        }
+    }
+
+    /// The call that writes files to a chip of this kind; only `flash_write.rs` spells its command and its arguments.
+    pub fn image(&self, why: &str, chip: &str, port: &str, rest: Vec<String>) -> Call {
+        let mut args = self.prefix.clone();
+        let baud = READ_BAUD.to_string();
+        args.extend(["--chip", chip, "--port", port, "-b", &baud].map(str::to_owned));
+        args.extend(rest);
+        Call::new(why, &self.program, args, &self.cwd)
+            .with_env(self.env.clone())
+            .on_board()
     }
 
     /// The program, for the texts that tell a person what to type.

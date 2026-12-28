@@ -2,6 +2,7 @@
 //! the environment variable that name it, and the usual places to look.
 //! The variable names are those of the old shell script, so a shell set up for it works.
 
+use crate::specs_arduino::ARDUINO_SPECS;
 use crate::specs_build::BUILD_SPECS;
 
 /// How to tell that a path is the thing wanted.
@@ -28,7 +29,7 @@ pub struct Spec {
     pub kind: Kind,
     /// The usual places, tried in order. `@project/`, `@exe/`, `@up/` (each
     /// folder above the project) and `@nanopb/` (beside the nanopb folder)
-    /// start a path; `PATH:name` searches the PATH for a program.
+    /// start a path; `HOME:` a path in the home folder; `PATH:name` searches the PATH for a program.
     pub usual: &'static [&'static str],
     /// True when fw can go on without it.
     pub optional: bool,
@@ -131,9 +132,12 @@ pub const SPECS: &[Spec] = &[
     },
 ];
 
-/// Every spec: those of generation and those of build and flash.
+/// Every spec: those of generation, those of build and flash, and those of Arduino.
 pub fn all() -> impl Iterator<Item = &'static Spec> {
-    SPECS.iter().chain(BUILD_SPECS.iter())
+    SPECS
+        .iter()
+        .chain(BUILD_SPECS.iter())
+        .chain(ARDUINO_SPECS.iter())
 }
 
 /// Returns the spec with this id, if there is one.

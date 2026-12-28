@@ -65,7 +65,12 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 
 - With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
-  for a computer) and `NAME.app_main.cpp` (the entry for ESP-IDF).
+  for a computer) and the entry for the board: `NAME.app_main.cpp` for ESP-IDF, or `NAME.ino` for Arduino.
+- `framework:` is `esp-idf`, `arduino` (board `esp32s3` only) or `host` (a build for the computer, no entry for a board). Another word is an error that names these.
+  With `arduino` a part, a project or the first word of the proto package cannot be a name that `Arduino.h` takes (`Serial`, `LED_BUILTIN`, `delay`, `system`, ...).
+  The list is in `src/arduino_names.rs` and was measured with arduino-esp32 4.0.0; the headers of your own `libraries:` may take more.
+- `libraries: [NAME, ...]` at the top of `firmware.yaml`: the Arduino libraries of the project, for `framework: arduino` only. The plugin checks the names;
+  `fw build` finds the libraries ([../tool/README.md](../tool/README.md)).
 - With `language: c` in `firmware.yaml` (the default is `cpp`), two more:
   `NAME.app.h` (C11: the parts and the table of handlers that the owner's C file
   fills) and `app.hpp` (the App that calls that table). Every part works in C: LEDs, buttons, analog
@@ -122,6 +127,7 @@ src/read*.rs        firmware.yaml into the model, with the shape errors
 src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
+src/framework.rs    the known frameworks, libraries:; arduino_names.rs has the names that Arduino takes; emit_sketch.rs writes NAME.ino
 src/check.rs        the build checks of safety-and-faults.md, part 9
 src/error*.rs       the one error type and its words
 src/keys.rs         the known keys and the nearest-key help

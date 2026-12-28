@@ -2,7 +2,7 @@
 //! flash size, development or release), and the small readers of the text files
 //! the framework writes (`sdkconfig`, `project_description.json`).
 
-use crate::fsx::{R, io};
+use crate::fsx::{R, write_new};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -81,8 +81,7 @@ impl BuildInfo {
             self.release,
             self.image
         );
-        let p = self.out.join(FILE);
-        io("write", &p, fs::write(&p, text))
+        write_new(&self.out.join(FILE), text.as_bytes())
     }
 
     /// Reads `fw-build.json` of a build folder. A missing or unreadable file says to run `fw build`.
