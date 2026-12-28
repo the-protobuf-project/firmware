@@ -6,6 +6,9 @@
 //! Under kiln the API graph and the facts come with the request. Under protoc
 //! and buf the plugin runs kiln to get them, so kiln must be installed.
 
+mod arduino_names;
+#[cfg(test)]
+mod arduino_names_tests;
 pub mod check;
 mod check_pins;
 #[cfg(test)]

@@ -40,6 +40,7 @@ pub fn render_all(
         files.extend(crate::find_out::files(&plan, &stem, &head));
     }
     if let (Some(c), Some(f)) = (&p.contract, file) {
+        framework::package(&w.build.framework.value, &f.node.name, &f.package)?;
         let contract = read_file("contract", c).map_err(|e| e.to_string())?;
         let mut proj = if w.proto.is_empty() {
             emit_model::bare(&contract, &w)?

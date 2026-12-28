@@ -4,6 +4,7 @@
 //! The sketch NAME.ino is compiled with Arduino.h in front of everything, so a
 //! part or a project with the name of one of its macros or functions breaks.
 
+use crate::arduino_names;
 use crate::error::Error;
 use crate::model::{At, Build, Part};
 use crate::names::{self, Kind};
@@ -19,77 +20,6 @@ pub const HOST: &str = "host";
 
 /// The one board with an Arduino build.
 const ARDUINO_BOARD: &str = "esp32s3";
-
-/// The macros of Arduino.h without arguments that a part could be called, and its object Serial (a macro of the core of Espressif).
-const MACROS: &[&str] = &[
-    "ANALOG",
-    "BIN",
-    "BOOT_PIN",
-    "BUILTIN_LED",
-    "CHANGE",
-    "DEC",
-    "DEFAULT",
-    "DISABLED",
-    "DISPLAY",
-    "EULER",
-    "EXTERNAL",
-    "FALLING",
-    "FSPI",
-    "F_CPU",
-    "HALF_PI",
-    "HEX",
-    "HIGH",
-    "HSPI",
-    "INPUT",
-    "INPUT_PULLDOWN",
-    "INPUT_PULLUP",
-    "LED_BUILTIN",
-    "LOW",
-    "LSBFIRST",
-    "MSBFIRST",
-    "OCT",
-    "ONHIGH",
-    "ONLOW",
-    "OPEN_DRAIN",
-    "OUTPUT",
-    "OUTPUT_OPEN_DRAIN",
-    "PI",
-    "PIN_RGB_LED",
-    "PULLDOWN",
-    "PULLUP",
-    "RGB_BRIGHTNESS",
-    "RGB_BUILTIN",
-    "RISING",
-    "SERIAL",
-    "Serial",
-    "TWO_PI",
-    "basename",
-];
-
-/// The functions and types of Arduino.h, beside which a project of such a name would be a namespace, and the folders of a sketchbook.
-const GLOBALS: &[&str] = &[
-    "bit",
-    "boolean",
-    "byte",
-    "constrain",
-    "delay",
-    "digital",
-    "cache",
-    "downloads",
-    "hardware",
-    "init",
-    "libraries",
-    "out",
-    "loop",
-    "map",
-    "micros",
-    "millis",
-    "random",
-    "setup",
-    "tone",
-    "word",
-    "yield",
-];
 
 /// The names of the libraries that fw itself lays out beside those of the owner.
 fn ours(name: &str, project: &str) -> bool {
@@ -136,14 +66,24 @@ pub(crate) fn names(b: &Build, project: &At<String>, parts: &[Part]) -> Result<(
             got: got.into(),
         })
     };
-    if GLOBALS.contains(&project.value.as_str()) {
+    if arduino_names::namespace(&project.value) {
         return refuse(&project.at, "name".into(), &project.value);
     }
     match parts
         .iter()
-        .find(|p| MACROS.contains(&p.name.replace('-', "_").as_str()))
+        .find(|p| arduino_names::replaced(&p.name.replace('-', "_")))
     {
         Some(p) => refuse(&p.at, format!("wiring.{}", p.name), &p.name),
+        None => Ok(()),
+    }
+}
+
+/// Refuses a proto package with a word that Arduino.h takes, in a project for Arduino: the package is the C++ namespace of the messages.
+pub(crate) fn package(framework: &str, file: &str, package: &str) -> Result<(), String> {
+    match arduino_names::in_package(package).filter(|_| framework == ARDUINO) {
+        Some(w) => Err(format!(
+            "{file}: the package `{package}` cannot be used with the framework arduino: `{w}` would be a C++ namespace, and Arduino uses this name itself. Choose another word, such as my_{w}, and change `proto:` of firmware.yaml when the file moves."
+        )),
         None => Ok(()),
     }
 }
