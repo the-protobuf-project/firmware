@@ -16,7 +16,7 @@ namespace blink {
 
 /// The wired pins of the project, from firmware.yaml.
 inline constexpr tpp::fw::Wire kWiring[] = {
-    {.part = "led", .pin = 2, .role = tpp::fw::Role::Output, .active = tpp::fw::Active::High, .safe = 0, .needs_link = false},
+    {.part = "led", .pin = 2, .role = tpp::fw::Role::Output, .active = tpp::fw::Active::High, .safe = 0, .needs_link = false, .max_hold_ms = 0},
 };
 /// How many pins are wired.
 inline constexpr std::size_t kWiringCount = 1;

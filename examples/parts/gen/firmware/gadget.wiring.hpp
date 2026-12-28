@@ -16,9 +16,9 @@ namespace gadget {
 
 /// The wired pins of the project, from firmware.yaml.
 inline constexpr tpp::fw::Wire kWiring[] = {
-    {.part = "button", .pin = 9, .role = tpp::fw::Role::Input, .active = tpp::fw::Active::Low, .safe = 0, .needs_link = false},
-    {.part = "sensor", .pin = 4, .role = tpp::fw::Role::Sensor, .active = tpp::fw::Active::High, .safe = 0, .needs_link = false},
-    {.part = "dimmer", .pin = 5, .role = tpp::fw::Role::Output, .active = tpp::fw::Active::High, .safe = 0, .needs_link = true},
+    {.part = "button", .pin = 9, .role = tpp::fw::Role::Input, .active = tpp::fw::Active::Low, .safe = 0, .needs_link = false, .max_hold_ms = 0},
+    {.part = "sensor", .pin = 4, .role = tpp::fw::Role::Sensor, .active = tpp::fw::Active::High, .safe = 0, .needs_link = false, .max_hold_ms = 0},
+    {.part = "dimmer", .pin = 5, .role = tpp::fw::Role::Output, .active = tpp::fw::Active::High, .safe = 0, .needs_link = true, .max_hold_ms = 5000},
 };
 /// How many pins are wired.
 inline constexpr std::size_t kWiringCount = 3;

@@ -78,5 +78,5 @@ function(gadget_c_test name app)
   target_link_libraries(${name} PRIVATE ${app} tpp::firmware_hw_sim tpp_link_memory ${gadget_gtest} Threads::Threads gadget_warnings)
   add_test(NAME ${name} COMMAND ${name})
 endfunction()
-gadget_c_test(gadget_c_test gadget_app "${gadget_shared}/parts_test.cpp")
+gadget_c_test(gadget_c_test gadget_app "${gadget_shared}/parts_test.cpp" "${gadget_shared}/hold_test.cpp")
 gadget_c_test(gadget_c_small_test gadget_base test/small_test.cpp test/small_app.c) # another app: a method and an event left out, a part used from an event

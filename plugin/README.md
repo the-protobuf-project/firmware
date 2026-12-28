@@ -59,9 +59,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   `runtime=` has no folder for, and a development switch (`dev_open_radio`,
   `dev_identity`, `pins: open`, the memory transport) with `release=true`.
 - `gen/firmware/NAME.wiring.hpp`: a constexpr table of the wired pins (part,
-  pin, role, active level, safe level, `needs_link`) in namespace `NAME`.
+  pin, role, active level, safe level, `needs_link`, `max_hold_ms`) in namespace `NAME`.
   It includes `<tpp/firmware/wiring.hpp>`, where the device library defines
   the row type.
+- `max_hold_ms: N` (1 or more, for an output): the device puts the output at its safe level when the application has not written it for
+  N ms, with a link or without one. A repeated write of the same value starts the time again. It is required with `needs_link: true` and allowed without it.
 
 - With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
@@ -107,8 +109,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
 
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
-strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the
-`max_hold_ms` column of the wiring table.
+strapping pins, wake pins; today only the device checks, for commands), and the build files of each framework.
 
 ```console
 $ kiln --emit=firmware=out -C firmware.wiring=firmware.yaml proto
