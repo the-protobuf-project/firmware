@@ -37,6 +37,9 @@ and writes nothing. Commit both columns.
 | `firmware.yaml` | `fw generate`, then the build |
 | the proto, with a new method | `fw generate --update-lock`, then the build |
 
+Each `test/*.cpp` is compiled into one test program. For more, such as a script that runs the device and its client, write `test/more.cmake`: `host/CMakeLists.txt` takes it in
+([an example](../examples/build-light/test/more.cmake)).
+
 ## Call it from the command line
 
 `fw test` also builds `build/host/lamp_ctl`, a program made from your proto: one command for each method and one flag for each field. Nobody writes it.

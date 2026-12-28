@@ -40,6 +40,7 @@ Every command but `new`, `test`, `key`, `help` and `version` also takes `--wirin
 - The keys of `config/` are one table in the plugin (`src/config_topics.rs`). The lines of `platformio.ini` and the checks in `gen/build/firmware.cmake` are made from it. A new topic
   is a new row there (with the values for a project that has no such file yet), a new file in `template/project/config/` and its use in `template/build/firmware.cmake`.
 - `fw test` runs the check, builds `host/` into `build/host` (the tests, `NAME_device` and its client `NAME_ctl`) and runs the tests of `test/*.cpp`. It needs `TPP_RUNTIME`.
+  When the project has `test/more.cmake`, the build takes it in at its end: other programs and tests that run them (`examples/build-light`).
 
 ## fw generate
 
@@ -135,7 +136,7 @@ A project can have a second wiring file beside `firmware.yaml`, for example `fir
 
 - Its files of `firmware/` go into `gen-bluetooth/`. The rest of `gen/` and `link.lock` are shared: they must be the same for both, and are written only without `--wiring`.
 - It is built into `build/BOARD-FRAMEWORK-bluetooth/`, with `esp-idf/sdkconfig.bluetooth` read after `sdkconfig.defaults`. The CMake variable `TPP_FW_GEN` says which folder has the entry.
-- Only ESP-IDF builds can do this today. `examples/build-light` is one.
+- Only ESP-IDF builds can do this today. No example does: a project with `config/` has one key for it instead.
 - A NAME of several words also takes the settings of its first words: `bluetooth-encrypted` reads `sdkconfig.bluetooth`, then `sdkconfig.bluetooth-encrypted`; a file that is not there is left out.
 
 ## fw key new

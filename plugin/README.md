@@ -121,7 +121,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 
 - The command-line client: `gen/host/NAME.ctl.cpp`, with one command for each method, streams too, and one flag for each field. It is a table and a `main()`; the code is the library `firmware/ctl` of
   runtime-cpp. The comments of the proto are its help. The name of a singleton (`"led"`) is filled in. The host build of a new project makes it; a project with its own CMake files adds it as
-  `examples/build-light/CMakeLists.txt` does. It is C++ because Link's runtime for a computer is. A project with only the standard device service gets none.
+  `examples/kinds/CMakeLists.txt` does. It is C++ because Link's runtime for a computer is. A project with only the standard device service gets none.
 
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
 strapping pins, wake pins; today only the device checks, for commands), and the build files of each framework.

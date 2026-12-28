@@ -115,6 +115,16 @@ fn without_the_tools_the_files_of_the_owner_are_there_and_the_message_says_how_t
 }
 
 #[test]
+fn gitignore_covers_the_builds_and_not_the_generated_folder_build() {
+    let text = include_str!("../template/project/gitignore");
+    assert!(text.lines().any(|l| l == "/build/"), "{text}");
+    assert!(
+        !text.lines().any(|l| l == "build/"),
+        "gen/build/ is committed"
+    );
+}
+
+#[test]
 fn a_new_project_is_current_and_an_edit_of_config_leaves_it_so() {
     if !have_tools() {
         return;

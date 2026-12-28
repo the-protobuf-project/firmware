@@ -71,3 +71,5 @@ if(tpp_tests)
   target_link_libraries(@NAME@_test PRIVATE @NAME@_app tpp::firmware_hw_sim tpp_link_memory ${tpp_gtest} Threads::Threads @NAME@_warnings)
   add_test(NAME @NAME@_test COMMAND @NAME@_test)
 endif()
+# What a test/*.cpp cannot say: other programs, and tests that run them. Yours, and optional; it may use the targets above, tpp_root and tpp_gtest.
+include("${tpp_root}/test/more.cmake" OPTIONAL)
