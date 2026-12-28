@@ -68,6 +68,7 @@ pub fn plan(
         .project
         .join("build")
         .join(format!("{board}-{framework}"));
+    crate::build::real(&fl.project, &out)?;
     for c in fl
         .way
         .build_calls(&fl.project, &wiring.name, &out, a.release)
@@ -132,6 +133,7 @@ pub fn plan(
         ),
         say,
     );
+    crate::flash_keep::dry(fl, &wiring.name, &out, say);
     say.line("\nstage 7 of 10, write the image:");
     match image_call(fl, &wiring.name, &out, &port) {
         Ok(c) => show(&c, say),

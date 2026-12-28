@@ -6,6 +6,7 @@ use crate::args::Args;
 use crate::build::{Built, make};
 use crate::call::Say;
 use crate::fakes::{Fx, script};
+use crate::fakes_flash::{ARDUINO, table};
 use crate::fsx::R;
 use crate::testutil::{exe, put};
 use std::collections::BTreeMap;
@@ -42,6 +43,7 @@ while [ $# -gt 0 ]; do [ \"$1\" = --build-path ] && out=$2; shift; done
 n=$(basename \"$last\")
 mkdir -p \"$out\"; cp \"$last/build_opt.h\" \"$out/build_opt.h\"
 for f in $n.ino.bootloader.bin $n.ino.partitions.bin boot_app0.bin $n.ino.bin; do echo x > \"$out/$f\"; done
+cp \"$D/table.bin\" \"$out/$n.ino.partitions.bin\"
 echo 'CONFIG_IDF_TARGET=\"esp32s3\"' > \"$out/sdkconfig\"
 printf -- '--flash-mode dio --flash-freq 80m --flash-size 8MB\\n0x0 %s.ino.bootloader.bin\\n0x8000 %s.ino.partitions.bin\\n0xe000 boot_app0.bin\\n0x10000 %s.ino.bin\\n' $n $n $n > \"$out/flash_args\"
 echo 'Sketch uses 1000 bytes (1%) of program storage space.'
@@ -62,6 +64,7 @@ impl Ax {
     pub fn new(name: &str) -> Ax {
         let fx = Fx::new(name);
         let r = fx.root.0.clone();
+        fs::write(fx.bin.join("table.bin"), table(ARDUINO)).expect("the table of the build");
         let y = fs::read_to_string(fx.project.join("firmware.yaml")).expect("read");
         put(
             &fx.project.join("firmware.yaml"),

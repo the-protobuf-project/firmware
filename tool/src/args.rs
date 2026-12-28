@@ -44,6 +44,8 @@ pub struct Args {
     pub dry_run: bool,
     /// `--yes`: answer the question "Write?" (never the comparison of chip and flash).
     pub yes: bool,
+    /// `--lose-owner-and-settings`: write although the owner and settings on the board are lost.
+    pub lose: bool,
     /// `--image`: also make the flashable image (ESP-IDF's own bin step).
     pub image: bool,
     /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...).
@@ -68,6 +70,7 @@ build     checks gen/ is current, then runs the framework's own build into build
 flash     build, find the board, read the chip, compare, save the flash, write, restart
           --dry-run      print every command in order, with the reason; run none that touches a board
           --yes          answer the question \"Write?\"; never the comparison of chip and flash size
+          --lose-owner-and-settings  write although the owner and settings on the board are lost
 watch     prints the command that shows the board's console, then runs it (--dry-run: only prints)
 
 Tool flags (each also has a variable; see README.md): --protoc, --protoc-gen-link,
@@ -113,6 +116,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         port: None,
         dry_run: false,
         yes: false,
+        lose: false,
         image: false,
         flags: BTreeMap::new(),
     };
@@ -153,6 +157,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "yes" => {
                 on(cmd == Cmd::Flash)?;
                 a.yes = true
+            }
+            "lose-owner-and-settings" => {
+                on(cmd == Cmd::Flash)?;
+                a.lose = true
             }
             "image" => {
                 on(cmd == Cmd::Build)?;

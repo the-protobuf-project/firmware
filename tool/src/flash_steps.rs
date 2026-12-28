@@ -148,12 +148,20 @@ pub fn compare(
         return Ok(Go::Stop);
     }
     say.line(SECRET);
+    Ok(match answer(fl, "Write? [y/N]", say)? {
+        Go::On(()) => Go::On(file),
+        Go::Stop => Go::Stop,
+    })
+}
+
+/// Asks a question before the write. `--yes` answers it; no terminal is a stop.
+pub fn answer(fl: &Fl, question: &str, say: &mut Say) -> R<Go<()>> {
     if fl.a.yes {
-        say.line("Write? [y/N] yes (--yes)");
-        return Ok(Go::On(file));
+        say.line(format!("{question} yes (--yes)"));
+        return Ok(Go::On(()));
     }
-    match (fl.h.confirm)("Write? [y/N] ") {
-        Some(true) => Ok(Go::On(file)),
+    match (fl.h.confirm)(&format!("{question} ")) {
+        Some(true) => Ok(Go::On(())),
         Some(false) => {
             say.stop("fw: not written (you did not answer yes). The board is as it was.");
             Ok(Go::Stop)

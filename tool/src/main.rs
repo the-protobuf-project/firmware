@@ -17,6 +17,8 @@ mod arduino_manifest;
 #[cfg(test)]
 mod arduino_manifest_tests;
 mod arduino_ours;
+#[cfg(test)]
+mod arduino_places_tests;
 mod arduino_tree;
 mod args;
 #[cfg(test)]
@@ -44,6 +46,8 @@ mod example_arduino_tests;
 mod fakes;
 #[cfg(test)]
 mod fakes_arduino;
+#[cfg(test)]
+mod fakes_flash;
 mod find;
 #[cfg(test)]
 mod find_tests;
@@ -53,6 +57,9 @@ mod flash_arduino_tests;
 mod flash_dry;
 #[cfg(test)]
 mod flash_fx;
+mod flash_keep;
+#[cfg(test)]
+mod flash_keep_tests;
 #[cfg(test)]
 mod flash_run_tests;
 mod flash_steps;
@@ -73,6 +80,7 @@ mod host_tests;
 mod idf_entry;
 mod idf_env;
 mod link_step;
+mod partitions;
 mod ports;
 mod probe;
 #[cfg(test)]

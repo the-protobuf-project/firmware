@@ -3,25 +3,13 @@
 //! order, so a test can assert what ran. No real tool and no board is involved.
 
 use crate::args::{Args, parse};
+use crate::fakes_flash::{CMAKE, IDF, table};
 use crate::fsx::{Scratch, copy_tree};
 use crate::testutil::{put, strings, temp};
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-
-/// A fake cmake: logs, then makes the files a configure and a build leave.
-const CMAKE: &str = "#!/bin/sh
-echo \"cmake $* | IDF_PATH=$IDF_PATH PIP_NO_INDEX=$PIP_NO_INDEX IDF_COMPONENT_MANAGER=$IDF_COMPONENT_MANAGER PLATFORMIO_OFFLINE=$PLATFORMIO_OFFLINE\" >> LOG
-D=$(dirname \"$0\")
-if [ \"$1\" = --build ]; then
-  : > \"$2/blink.elf\"; [ \"$4\" = all ] && : > \"$2/blink.bin\"; exit 0
-fi
-while [ $# -gt 0 ]; do [ \"$1\" = -B ] && out=$2; shift; done
-mkdir -p \"$out\"
-printf 'CONFIG_IDF_TARGET=\"esp32s3\"\\nCONFIG_ESPTOOLPY_FLASHSIZE=\"%s\"\\n' \"$(cat $D/flashsize)\" > \"$out/sdkconfig\"
-printf '{\\n  \"project_name\": \"blink\",\\n  \"target\": \"esp32s3\"\\n}\\n' > \"$out/project_description.json\"
-";
 
 /// A fake esptool: spelled by the version in version.txt, answers from files beside it.
 const ESPTOOL: &str = "#!/bin/sh
@@ -46,7 +34,8 @@ case \"$verb\" in
   read_flash|read-flash)
     [ -f \"$D/readfail\" ] && { echo \"read failed\" >&2; exit 2; }
     n=$2; [ -f \"$D/readsize\" ] && n=$(cat \"$D/readsize\")
-    head -c \"$n\" /dev/zero > \"$3\";;
+    if [ -f \"$D/flash.bin\" ]; then head -c \"$n\" \"$D/flash.bin\" > \"$3\"
+    else head -c \"$n\" /dev/zero | LC_ALL=C tr '\\0' '\\377' > \"$3\"; fi;;
   write_flash|write-flash) [ -f \"$D/writeok\" ];;
   *) echo \"unknown $verb\" >&2; exit 2;;
 esac
@@ -120,6 +109,7 @@ impl Fx {
             log,
         };
         fs::create_dir_all(&fx.dev).expect("dev");
+        fs::write(fx.bin.join("table.bin"), table(IDF)).expect("the table of the build");
         fx.say("flashsize", "8MB");
         fx.say("version.txt", "esptool.py v4.11.0\n4.11.0\n");
         fx.say("boards", "");

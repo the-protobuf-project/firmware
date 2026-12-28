@@ -72,13 +72,14 @@ fn build_flash_and_watch_flags() {
         "--port=/dev/x",
         "--dry-run",
         "--yes",
+        "--lose-owner-and-settings",
         "--esptool",
         "e",
     ]))
     .expect("flash");
     assert_eq!(
-        (a.cmd, a.port.as_deref(), a.dry_run, a.yes),
-        (Cmd::Flash, Some("/dev/x"), true, true)
+        (a.cmd, a.port.as_deref(), a.dry_run, a.yes, a.lose),
+        (Cmd::Flash, Some("/dev/x"), true, true, true)
     );
     let a = parse(&strings(&["watch", "--dry-run", "--port", "p"])).expect("watch");
     assert_eq!((a.cmd, a.dry_run, a.yes), (Cmd::Watch, true, false));
@@ -88,6 +89,7 @@ fn build_flash_and_watch_flags() {
 fn flags_that_do_not_belong_to_a_command_are_refused() {
     let bad = |a: &[&str]| parse(&strings(a)).expect_err("must be refused");
     assert!(bad(&["build", "--yes"]).contains("not valid here"));
+    assert!(bad(&["build", "--lose-owner-and-settings"]).contains("not valid here"));
     assert!(bad(&["build", "--port", "p"]).contains("unknown flag"));
     assert!(bad(&["generate", "--dry-run"]).contains("not valid here"));
     assert!(bad(&["watch", "--yes"]).contains("not valid here"));
