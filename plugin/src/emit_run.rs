@@ -2,7 +2,7 @@
 
 use crate::generate::{Params, load, params, read_file, wiring_hpp};
 use crate::model::{Language, Wiring};
-use crate::{emit, emit_c, emit_device, emit_entry, emit_model, framework, pin_table};
+use crate::{emit, emit_c, emit_device, emit_entry, emit_model, encryption, framework, pin_table};
 use kiln_abi::header::{self, Info};
 use kiln_abi::irv1;
 use kiln_abi::plugin::{Gen, GenResult};
@@ -31,6 +31,7 @@ pub fn render_all(
         ..Info::default()
     };
     let head = header::render("//", &info);
+    let hash_head = header::render("#", &info);
     let stem = format!("gen/firmware/{}", w.name);
     let mut files = vec![(
         format!("{stem}.wiring.hpp"),
@@ -76,10 +77,25 @@ pub fn render_all(
                 crate::emit_settings::settings_hpp(&w.name, &rows, &head),
             ));
         }
+        if let Some(key) = &w.encryption {
+            app = encryption::add(app, key.value)?;
+            files.push((encryption::MARKER.into(), encryption::marker(&hash_head)));
+        }
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);
         let mut board = match w.build.framework.value.as_str() {
-            framework::ESP_IDF => Some(("app_main.cpp", emit_entry::app_main_cpp(&proj, &head))),
+            framework::ESP_IDF => {
+                let text = emit_entry::app_main_cpp(&proj, &head);
+                let secure = w.encryption.is_some();
+                Some((
+                    "app_main.cpp",
+                    if secure {
+                        encryption::entry(&text)
+                    } else {
+                        text
+                    },
+                ))
+            }
             framework::ARDUINO => Some(("ino", crate::emit_sketch::sketch(&proj, &head))),
             _ => None,
         };

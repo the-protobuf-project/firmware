@@ -94,7 +94,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   (`examples/bench`), and no `NAME.codec.hpp`.
 
 - The transport: `transports: [bluetooth]` (ESP32-S3 with ESP-IDF only, and alone in the list, as `usb` is) writes an entry that starts Bluetooth
-  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted: anyone in range can use the service.
+  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted, unless the next block is there: anyone in range can use the service.
+
+- Encryption, off by default: the block `encryption:` with `key_id: N` (0 to 255) turns on Link's own protection with a pre-shared key. The entries then set `Limits::secure` and `Config::security`, and one more file,
+  `gen/firmware/encryption.cmake`, tells the build. The key is never in `firmware.yaml` or `gen/`: `fw key new` makes it ([../tool/README.md](../tool/README.md)). Not with `framework: arduino`.
+  The one place that decides is `src/encryption.rs`. What it protects and what it does not: runtime-cpp, `firmware/README.md`, "Encryption".
 
 - The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and
   writes by field number. One more file, `NAME.settings.hpp`, has their table; the range comes from `buf.validate`, the default from the block
@@ -131,6 +135,7 @@ src/read*.rs        firmware.yaml into the model, with the shape errors
 src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
+src/encryption.rs   the block encryption:, the one place that decides it, and what it adds to the output
 src/framework.rs    the known frameworks, libraries:; arduino_names.rs has the names that Arduino takes; emit_sketch.rs writes NAME.ino
 src/check.rs        the build checks of safety-and-faults.md, part 9
 src/error*.rs       the one error type and its words

@@ -87,6 +87,9 @@ mod idf_env;
 mod idf_image;
 #[cfg(test)]
 mod idf_image_tests;
+mod key;
+#[cfg(test)]
+mod key_tests;
 mod link_step;
 mod partitions;
 mod ports;
@@ -146,6 +149,7 @@ fn real_main(args: &[String]) -> u8 {
         Cmd::Build => build::run(&a, exe_dir, &env),
         Cmd::Flash => flash::run(&a, exe_dir, &env),
         Cmd::Watch => watch::run(&a, exe_dir, &env),
+        Cmd::KeyNew => key::new(&a),
     };
     match done {
         Ok(code) => u8::try_from(code).unwrap_or(2),

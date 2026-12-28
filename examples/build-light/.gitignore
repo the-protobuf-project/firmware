@@ -1,2 +1,4 @@
 # build/ is the output of fw build and fw flash (docs/design/folders-build-flash.md, A.3). gen/ is committed in this project.
 build/
+# The key of a device with encryption (fw key new): a secret.
+link-key.local

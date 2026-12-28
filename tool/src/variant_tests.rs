@@ -87,6 +87,25 @@ fn it_builds_in_a_folder_of_its_own_with_its_own_settings() {
 }
 
 #[test]
+fn a_name_of_two_words_takes_the_settings_of_the_first_too() {
+    let fx = world("v-words");
+    let entry = fx.project.join("esp-idf");
+    for f in ["radio", "radio-safe", "safe"] {
+        put(&entry.join(format!("sdkconfig.{f}")), "# fake\n");
+    }
+    let want = |file: &str, names: &[&str]| {
+        let list = of(file).expect("a name").defaults(&entry, false);
+        let all: Vec<_> = names.iter().map(|n| entry.join(n)).collect();
+        assert_eq!(list, all, "{file}");
+    };
+    let (all, one) = ("sdkconfig.defaults", "sdkconfig.radio");
+    let two = "sdkconfig.radio-safe";
+    want("firmware.radio-safe.yaml", &[all, one, two]);
+    want("firmware.radio-other.yaml", &[all, one]);
+    want("firmware.yaml", &[all]);
+}
+
+#[test]
 fn stale_files_and_another_framework_stop_it() {
     let fx = world("v-stop");
     let mut say = Say::new(false);
