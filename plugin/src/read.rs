@@ -103,6 +103,8 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
             "Write the build: block (board, framework, transports).",
         )?,
     )?;
+    crate::framework::check(&build)?;
+    let libraries = crate::framework::libraries(&cx, map, &build, name)?;
     let wiring = cx.map(
         req(
             "wiring",
@@ -115,6 +117,7 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         .map(|e| part(&cx, e))
         .collect::<Result<_, _>>()?;
     crate::names::same_identifier(&parts)?;
+    crate::framework::names(&build, &cx.at(name.to_owned(), n), &parts)?;
     let claim = crate::claim::read(&cx, map, &parts)?;
     crate::settings_service::check(&cx, map, device_service)?;
     let mut settings = Vec::new();
@@ -176,5 +179,6 @@ pub fn read(file: &str, text: &str) -> Result<Wiring, Error> {
         switches,
         find: crate::read_find::read(&cx, map)?,
         device_service,
+        libraries,
     })
 }
