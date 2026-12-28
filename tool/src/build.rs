@@ -45,6 +45,20 @@ fn hint(project: &Path) -> String {
     }
 }
 
+/// Refuses a build folder that is a link: fw writes and removes files there, and the save of a board goes there too.
+pub fn real(project: &Path, out: &Path) -> R<()> {
+    match [&project.join("build"), out]
+        .iter()
+        .find(|p| p.is_symlink())
+    {
+        Some(p) => Err(format!(
+            "fw: `{}` is a link. fw writes and removes files in it, so it must be a folder of its own. Remove the link (what it names is not touched) and run fw again.",
+            p.display()
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Builds the project. `image` asks for the flashable image too.
 pub fn make(
     a: &Args,
@@ -86,6 +100,7 @@ pub fn make(
     }
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
     let out: PathBuf = project.join("build").join(&name);
+    real(&project, &out)?;
     let info = match framework.as_str() {
         "host" => {
             let tools = find(&["cmake"], &a.flags, &w)?;

@@ -2,7 +2,7 @@
 //! then: only a file that changed is written, a stale one is removed, and a link
 //! that somebody put into the folder is taken away and never followed.
 
-use crate::fsx::{R, io};
+use crate::fsx::{R, io, write_new};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ impl Tree {
             if let Some(dir) = to.parent() {
                 io("make the folder", dir, fs::create_dir_all(dir))?;
             }
-            io("write", &to, fs::write(&to, &i.bytes))?;
+            write_new(&to, &i.bytes)?;
             written += 1;
         }
         Ok((written, removed))

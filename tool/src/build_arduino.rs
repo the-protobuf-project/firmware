@@ -8,7 +8,7 @@ use crate::arduino_layout::{Parts, build_opt, plan};
 use crate::arduino_libs::find as find_libraries;
 use crate::buildinfo::{BuildInfo, FILE, json_field, parse_size, sdk_value};
 use crate::call::Say;
-use crate::fsx::{R, io};
+use crate::fsx::{R, io, write_new};
 use protoc_gen_firmware::model::Wiring;
 use protoc_gen_firmware::names::{Kind, problem};
 use std::fs;
@@ -60,7 +60,7 @@ impl Arduino {
             io("remove", &last, fs::remove_file(&last))?; // another core: see `clean` below
         }
         let file = out.join("arduino-cli.yaml");
-        io("write", &file, fs::write(&file, self.settings_file(out)))?;
+        write_new(&file, self.settings_file(out).as_bytes())?;
         say.line(format!(
             "fw: laid the sketchbook out in {} ({written} files written, {removed} removed)",
             out.display()
