@@ -1,0 +1,156 @@
+{
+  "channels_needed": 3,
+  "digests": [
+      "00000000",
+      "9515cb6a",
+      "eb0b1e81",
+      "d5640289",
+      "6b597042"
+  ],
+  "entries": [
+    {
+      "digest": "9515cb6a",
+      "hash": "3cf95e58",
+      "id": 32,
+      "input": "tpp.firmware.v1.ExecuteCommandRequest",
+      "kind": "call",
+      "name": "tpp.firmware.v1.Device.ExecuteCommand",
+      "output": "tpp.firmware.v1.ExecuteCommandResponse",
+      "removed": false
+    },
+    {
+      "digest": "eb0b1e81",
+      "hash": "8c48e44f",
+      "id": 33,
+      "input": "tpp.firmware.v1.PublishEventRequest",
+      "kind": "topic",
+      "name": "tpp.firmware.v1.Device.PublishEvent",
+      "output": "tpp.firmware.v1.PublishEventResponse",
+      "removed": false
+    },
+    {
+      "digest": "d5640289",
+      "hash": "e8a86bd3",
+      "id": 34,
+      "input": "buildlight.v1.GetLightRequest",
+      "kind": "call",
+      "name": "buildlight.v1.BuildLight.GetLight",
+      "output": "buildlight.v1.Light",
+      "removed": false
+    },
+    {
+      "digest": "6b597042",
+      "hash": "f2c6a79f",
+      "id": 35,
+      "input": "buildlight.v1.ReportBuildRequest",
+      "kind": "call",
+      "name": "buildlight.v1.BuildLight.ReportBuild",
+      "output": "buildlight.v1.Light",
+      "removed": false
+    }
+  ],
+  "facts": "none",
+  "max_message": 244,
+  "schema_digest": {"hex": "7ea3933a", "u32": 982754174},
+  "services": [
+    {
+      "c_prefix": "build_light_link",
+      "cpp_namespace": "buildlight::v1::link",
+      "doc": "A light on a desk that shows how a software build is going.",
+      "file": "buildlight/v1/buildlight.proto",
+      "full_name": "buildlight.v1.BuildLight",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Reads what the light shows.",
+          "full_name": "buildlight.v1.BuildLight.GetLight",
+          "id": 34,
+          "idempotent": false,
+          "input": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.GetLightRequest", "max_size": 10},
+          "kind": "call",
+          "method_class": "get",
+          "name": "get_light",
+          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 46},
+          "position": 3,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Tells the light how a build is going, and returns what it shows now.",
+          "full_name": "buildlight.v1.BuildLight.ReportBuild",
+          "id": 35,
+          "idempotent": true,
+          "input": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.ReportBuildRequest", "max_size": 46},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "report_build",
+          "output": {"file": "buildlight/v1/buildlight.proto", "fixed": false, "full_name": "buildlight.v1.Light", "max_size": 46},
+          "position": 4,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "build_light",
+      "package": "buildlight.v1"
+    },
+    {
+      "c_prefix": "device_link",
+      "cpp_namespace": "tpp::firmware::v1::link",
+      "doc": "The standard service of every device.",
+      "file": "tpp/firmware/v1/device.proto",
+      "full_name": "tpp.firmware.v1.Device",
+      "items": [
+        {
+          "channel": 2,
+          "deadline_ms": 5000,
+          "delivery": "acknowledged",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "host_to_device",
+          "doc": "Runs one command and returns its result.",
+          "full_name": "tpp.firmware.v1.Device.ExecuteCommand",
+          "id": 32,
+          "idempotent": false,
+          "input": {"file": "tpp/firmware/v1/device.proto", "fixed": false, "full_name": "tpp.firmware.v1.ExecuteCommandRequest", "max_size": 132},
+          "kind": "call",
+          "method_class": "custom",
+          "name": "execute_command",
+          "output": {"file": "tpp/firmware/v1/device.proto", "fixed": false, "full_name": "tpp.firmware.v1.ExecuteCommandResponse", "max_size": 240},
+          "position": 1,
+          "read_only": false,
+          "resource": null
+        },
+        {
+          "channel": 1,
+          "deadline_ms": 5000,
+          "delivery": "best_effort",
+          "derived": ["doc", "idempotent", "method_class", "read_only", "resource"],
+          "direction": "device_to_host",
+          "doc": "Publishes one event of the device to the host.",
+          "full_name": "tpp.firmware.v1.Device.PublishEvent",
+          "id": 33,
+          "idempotent": false,
+          "input": {"file": "tpp/firmware/v1/device.proto", "fixed": false, "full_name": "tpp.firmware.v1.PublishEventRequest", "max_size": 60},
+          "kind": "topic",
+          "method_class": "custom",
+          "name": "publish_event",
+          "output": {"file": "tpp/firmware/v1/device.proto", "fixed": true, "full_name": "tpp.firmware.v1.PublishEventResponse", "max_size": 0},
+          "position": 2,
+          "read_only": false,
+          "resource": null
+        }
+      ],
+      "name": "device",
+      "package": "tpp.firmware.v1"
+    }
+  ],
+  "stream_window_needed": 0
+}

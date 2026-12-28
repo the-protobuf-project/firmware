@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package buildlight.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "BuildLightProto";
+option java_package = "com.example.buildlight.v1";
+
+// A light on a desk that shows how a software build is going.
+// The backend and the device use this one file.
+service BuildLight {
+  // Reads what the light shows.
+  rpc GetLight(GetLightRequest) returns (Light) {
+    option (google.api.http) = {get: "/v1/{name=light}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // Tells the light how a build is going, and returns what it shows now.
+  // The last report wins. The same report twice changes nothing.
+  // This is a custom method on purpose. Update needs a FieldMask,
+  // and the paths of a FieldMask have no bound.
+  rpc ReportBuild(ReportBuildRequest) returns (Light) {
+    option (google.api.http) = {
+      post: "/v1/{name=light}:reportBuild"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name,phase,build";
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+// The light. It is a singleton: the device has one, so it has no id.
+message Light {
+  option (google.api.resource) = {
+    type: "buildlight.example.com/Light"
+    pattern: "light"
+    singular: "light"
+    plural: "lights"
+  };
+
+  // How a build is going. It is the phase of the build, which the backend
+  // knows, and not a state of the light.
+  enum Phase {
+    // Nobody said. A report with this phase is refused.
+    PHASE_UNSPECIFIED = 0;
+
+    // The build runs. The light breathes blue.
+    RUNNING = 1;
+
+    // The build passed. The light is green.
+    PASSED = 2;
+
+    // The build failed. The light is red.
+    FAILED = 3;
+
+    // Nothing is known. The light is dark. The device starts like this,
+    // and it forgets the last report when it loses the computer.
+    CLEARED = 4;
+  }
+
+  // The name of the light. It is always "light".
+  string name = 1 [
+    (google.api.field_behavior) = IDENTIFIER,
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // What the light shows.
+  Phase phase = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // The build of the last report. Empty when the report had none.
+  string build = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 32
+  ];
+}
+
+// The request to read the light.
+message GetLightRequest {
+  // The name of the light. It is "light".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "buildlight.example.com/Light"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+}
+
+// The request to report a build.
+message ReportBuildRequest {
+  // The name of the light. It is "light".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "buildlight.example.com/Light"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // How the build is going.
+  Light.Phase phase = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {
+      defined_only: true
+      not_in: [0]
+    }
+  ];
+
+  // A short name for people, such as "make test".
+  string build = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_bytes = 32
+  ];
+}
