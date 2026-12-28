@@ -27,6 +27,23 @@ for phase in RUNNING PASSED FAILED CLEARED PASSED; do report $phase; shows $phas
 call ReportBuild '{"name":"light","phase":"RUNNING","build":"0123456789abcdef0123456789abcdef"}' || fail "a build of 32 bytes: $OUT"
 shows RUNNING 0123456789abcdef0123456789abcdef
 
+echo "== a color that a person chose, until the next report"
+call ShowColor '{"name":"light","color":{"hueDegrees":200,"saturationPercent":40,"brightnessPercent":60}}' || fail "ShowColor: $OUT"
+for n in 1 2; do
+  [ "$(echo "$OUT" | tr -d ' \n' | grep -c '"phase":"CLEARED","build":"","color":{"hueDegrees":200,"saturationPercent":40,"brightnessPercent":60}')" = 1 ] || fail "the color came back as $OUT"
+  shows CLEARED ""
+done
+refuse ShowColor '{"name":"lamp","color":{}}' InvalidArgument
+refuse ShowColor '{"name":"light"}' InvalidArgument
+for c in '"hueDegrees":360' '"hueDegrees":-1' '"saturationPercent":101' '"saturationPercent":-1' '"brightnessPercent":101' '"brightnessPercent":-1'; do
+  refuse ShowColor "{\"name\":\"light\",\"color\":{$c}}" InvalidArgument
+done
+shows CLEARED ""
+echo "$OUT" | grep -q '"hueDegrees": 200' || fail "a refused color changed the light: $OUT"
+call ReportBuild '{"name":"light","phase":"RUNNING","build":"0123456789abcdef0123456789abcdef"}' || fail "a report after a color: $OUT"
+echo "$OUT" | grep -q hueDegrees && fail "the color outlived a report: $OUT"
+shows RUNNING 0123456789abcdef0123456789abcdef
+
 echo "== requests that are wrong"
 refuse GetLight '{"name":"lamp"}' InvalidArgument
 refuse GetLight '{}' InvalidArgument

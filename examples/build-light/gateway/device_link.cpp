@@ -104,6 +104,10 @@ struct DeviceLink::Impl {
       answer.code = static_cast<unsigned>(o.status);
       answer.phase = tpp::fw::NumberOf(o.value.phase);
       answer.build = o.value.build;
+      answer.chosen = o.value.has_color;
+      answer.hue = o.value.color.hue_degrees;
+      answer.saturation = o.value.color.saturation_percent;
+      answer.brightness = o.value.color.brightness_percent;
       done = true;
     };
     std::uint32_t sent = 0;  // the opening of the port that the call went out on
@@ -125,7 +129,7 @@ struct DeviceLink::Impl {
     }
     const std::lock_guard<std::mutex> hold(mu);
     call = tpp::link::Call{};  // cancels a call that is still running, under the lock, before take's captures end
-    if (sent != 0) answer = LightAnswer{4, 0, {}};  // DeadlineExceeded
+    if (sent != 0) answer.code = 4;  // DeadlineExceeded
     return answer;
   }
 };
@@ -169,5 +173,15 @@ LightAnswer DeviceLink::ReportBuild(int phase, const std::string& build) {
     std::memcpy(request.build, build.c_str(), std::min(build.size(), sizeof request.build - 1));
     request.phase = static_cast<buildlight_v1_Light_Phase>(phase);
     return service.ReportBuild().Call(request, take, Now());
+  });
+}
+
+LightAnswer DeviceLink::ShowColor(int hue, int saturation, int brightness) {
+  return impl_->Run([hue, saturation, brightness](hl::BuildLight& service, const auto& take) {
+    buildlight::v1::ShowColorRequest request = buildlight_v1_ShowColorRequest_init_zero;
+    std::memcpy(request.name, "light", 6);
+    request.has_color = true;
+    request.color = {hue, saturation, brightness};
+    return service.ShowColor().Call(request, take, Now());
   });
 }

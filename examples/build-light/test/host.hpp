@@ -41,6 +41,10 @@ class Host {
   tpp::link::Status report(int phase, const char* build, std::uint64_t now, const char* name = "light");
   /// Calls GetLight.
   tpp::link::Status get(std::uint64_t now);
+  /// Calls ShowColor.
+  tpp::link::Status color(std::int32_t hue, std::int32_t saturation, std::int32_t brightness, std::uint64_t now, const char* name = "light");
+  /// Calls ShowColor with raw bytes, which need not be a request.
+  tpp::link::Status color_raw(const Raw& bytes, std::uint64_t now);
   /// Calls ReportBuild with raw bytes, which need not be a request.
   tpp::link::Status report_raw(const Raw& bytes, std::uint64_t now);
   /// Closes the link; the wire end stays.

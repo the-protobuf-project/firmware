@@ -1,4 +1,5 @@
 // app.hpp: ALL the code the owner writes for the build light. It names no framework and no pin: the base class and the parts come from the generated files.
+#include <algorithm>
 #include <cstring>
 
 #include "buildlight.app.hpp"
@@ -70,8 +71,10 @@ struct App : buildlight::v1::BuildlightApp<App> {
     light.color = c;
     if (!before.has_color || std::memcmp(&before.color, &c, sizeof c) != 0) {
       const std::uint64_t now = runner().now();
-      const bool sliding = before.has_color && now - chosen_at < 400;  // a finger on a slider: follow it closely, from the colour of this moment
-      glow.to(runner(), tpp::fw::FromHsv(static_cast<std::uint32_t>(c.hue_degrees), static_cast<std::uint32_t>(c.saturation_percent), static_cast<std::uint32_t>(c.brightness_percent), kFull), sliding ? 150 : 600);
+      const std::uint64_t gap = before.has_color ? now - chosen_at : UINT64_MAX;
+      // A finger on a slider changes it many times a second: follow it closely, from the colour of this moment. Twice the gap: slower would lag, faster would move in steps.
+      const std::uint32_t ms = gap < 400 ? std::clamp(static_cast<std::uint32_t>(2 * gap), 50u, 150u) : 600;
+      glow.to(runner(), tpp::fw::FromHsv(static_cast<std::uint32_t>(c.hue_degrees), static_cast<std::uint32_t>(c.saturation_percent), static_cast<std::uint32_t>(c.brightness_percent), kFull), ms);
       chosen_at = now;
     }
     GetLight({}, out);

@@ -54,4 +54,23 @@ tpp::link::Status Host::report_raw(const Raw& bytes, std::uint64_t now) {
   return c.status();
 }
 
+tpp::link::Status Host::color(std::int32_t hue, std::int32_t saturation, std::int32_t brightness, std::uint64_t now, const char* name) {
+  answer = Answer{};
+  buildlight::v1::ShowColorRequest request = buildlight_v1_ShowColorRequest_init_zero;
+  std::strncpy(request.name, name, sizeof request.name - 1);
+  request.has_color = true;
+  request.color = {hue, saturation, brightness};
+  auto c = service_->ShowColor().Call(request, [this](const tpp::link::Outcome<Light>& o) { Take(o); }, now);
+  if (c) call_ = std::move(c.value());
+  return c.status();
+}
+
+tpp::link::Status Host::color_raw(const Raw& bytes, std::uint64_t now) {
+  answer = Answer{};
+  constexpr tpp::link::Method<Raw, Light> kShow{.id = hl::kShowColor.id, .channel = hl::kShowColor.channel};
+  auto c = conn_->call(kShow, bytes, 1000, [this](const tpp::link::Outcome<Light>& o) { Take(o); }, now);
+  if (c) call_ = std::move(c.value());
+  return c.status();
+}
+
 }  // namespace buildlight_test

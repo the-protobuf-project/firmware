@@ -26,6 +26,11 @@ grpc::Status Reply(const LightAnswer& answer, Light* light) {
     light->set_name("light");
     light->set_phase(static_cast<Light::Phase>(answer.phase));
     light->set_build(answer.build);
+    if (answer.chosen) {
+      light->mutable_color()->set_hue_degrees(answer.hue);
+      light->mutable_color()->set_saturation_percent(answer.saturation);
+      light->mutable_color()->set_brightness_percent(answer.brightness);
+    }
     return grpc::Status::OK;
   }
   if (answer.code == 14) return {grpc::StatusCode::UNAVAILABLE, "the light is not there"};
@@ -51,6 +56,17 @@ class Gateway final : public buildlight::v1::BuildLight::Service {
     if (request->phase() == Light::PHASE_UNSPECIFIED || !Light::Phase_IsValid(request->phase())) return Refuse("phase is RUNNING, PASSED, FAILED or CLEARED");
     if (request->build().size() > 32 || request->build().find('\0') != std::string::npos) return Refuse("build has at most 32 bytes and no zero byte");
     return Reply(device_.ReportBuild(request->phase(), request->build()), light);
+  }
+
+  /// ShowColor over gRPC becomes ShowColor over Link, with the bounds of the proto checked here.
+  grpc::Status ShowColor(grpc::ServerContext*, const buildlight::v1::ShowColorRequest* request, Light* light) override {
+    if (request->name() != "light") return Refuse("the name of the light is \"light\"");
+    if (!request->has_color()) return Refuse("color is not set");
+    const Light::Color& c = request->color();
+    if (c.hue_degrees() < 0 || c.hue_degrees() > 359) return Refuse("hue_degrees is 0 to 359");
+    if (c.saturation_percent() < 0 || c.saturation_percent() > 100) return Refuse("saturation_percent is 0 to 100");
+    if (c.brightness_percent() < 0 || c.brightness_percent() > 100) return Refuse("brightness_percent is 0 to 100");
+    return Reply(device_.ShowColor(c.hue_degrees(), c.saturation_percent(), c.brightness_percent()), light);
   }
 
  private:

@@ -20,7 +20,7 @@ start_wire() {
 
 # Runs light_ctl on B with one command, leaves at once, and checks its output line.
 expect() {
-  out=$("$CTL" "$B" "$1" 0 2>"$DIR/err") || fail "light_ctl $1: $(cat "$DIR/err")"
+  out=$("$CTL" "$B" $1 0 2>"$DIR/err") || fail "light_ctl $1: $(cat "$DIR/err")"
   [ "$out" = "$2" ] || fail "light_ctl $1 said '$out', wanted '$2'"
   echo "ok: $1 -> $out"
 }
@@ -36,6 +36,8 @@ for mode in "" "--garbage"; do
   expect passed "light passed"
   expect failed "light failed"
   expect clear "light cleared"
+  expect "color 200 40 60" "light color 200 40 60"
+  expect "color 0 100 100" "light color 0 100 100"
   expect passed "light passed"
   expect get "light cleared"  # another program is another computer: the device forgot the report when the last one left
   kill $DPID 2>/dev/null
@@ -50,7 +52,7 @@ t0=$(date +%s)
 [ $(($(date +%s) - t0)) -ge 2 ] || fail "light_ctl left too early"
 
 echo "== wrong calls and nobody there"
-for args in "" "$B" "$B on" "$B passed x" "$B passed -1" "$B passed 99999999" "$B passed 1 2"; do
+for args in "" "$B" "$B on" "$B passed x" "$B passed -1" "$B passed 99999999" "$B passed 1 2" "$B color" "$B color 360" "$B color -1" "$B color 10 50" "$B color 10 101 50" "$B color 10 50 101" "$B color 10 50 50 x" "$B color 1 2 3 4 5"; do
   "$CTL" $args 2>/dev/null; [ $? -eq 2 ] || fail "light_ctl $args did not say how it is called"
 done
 start_wire "--solo"

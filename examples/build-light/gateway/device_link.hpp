@@ -9,6 +9,10 @@ struct LightAnswer {
   unsigned code = 14;  ///< 0 is Ok; 14, Unavailable, when no session is open.
   int phase = 0;       ///< What the light shows, by the numbers of the proto, when code is 0.
   std::string build;   ///< The build of the last report, when code is 0.
+  bool chosen = false;  ///< The light shows a color that a person chose: the three numbers below.
+  int hue = 0;         ///< Its hue in degrees.
+  int saturation = 0;  ///< Its saturation in percent.
+  int brightness = 0;  ///< Its brightness in percent.
 };
 
 /// The light behind the gateway. A thread of its own keeps the link open, opens the port again when the board was unplugged and is back, and asks the board every two
@@ -25,6 +29,8 @@ class DeviceLink {
   LightAnswer GetLight();
   /// Calls ReportBuild on the device and waits for the answer. build has at most 32 bytes.
   LightAnswer ReportBuild(int phase, const std::string& build);
+  /// Calls ShowColor on the device and waits for the answer. hue is 0 to 359, the others are 0 to 100.
+  LightAnswer ShowColor(int hue, int saturation, int brightness);
 
  private:
   struct Impl;
