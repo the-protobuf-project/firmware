@@ -8,12 +8,14 @@ Status: **generate, check and build are real** (written, tested on this computer
 `build` also built a real ESP-IDF image to the ELF, offline, once, and the image of
 `examples/blink-arduino` with Arduino). **Stages 2 to 6 of `flash` (find, security,
 compare, save, the look into `nvs`) ran on a real ESP32-S3; its write as it is now and `watch` have not:
-they are tested with fake vendor programs only** (see "Tested with fakes only, and what ran on a board" below). `new` does not exist yet.
+they are tested with fake vendor programs only** (see "Tested with fakes only, and what ran on a board" below).
 
 ```console
+$ fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|arduino] [--project DIR] [TOOL FLAGS]
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
 $ fw check    [--project DIR] [--release] [--runtime DIR]
 $ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
+$ fw test     [--project DIR] [TOOL FLAGS]
 $ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release] [TOOL FLAGS]
 $ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
 $ fw help | fw version
@@ -25,7 +27,18 @@ $ fw help | fw version
 
 One `fw generate` runs six steps in order and writes nothing until all have worked; build, flash and watch follow.
 
-Every command but `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
+Every command but `new`, `test`, `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
+
+## fw new and fw test
+
+`fw new NAME` writes the files of the owner into a new folder, then runs `fw generate --update-lock` there. [A new project](../docs/new-project.md) is the page for users.
+
+- The texts are in `template/`: `project/` has the files of the owner, `build/` the build files that `fw generate` writes. They are nowhere else.
+- A project with the folder `config/` gets its build files from `fw generate`: `platformio.ini`, `CMakeLists.txt`, `src/` and `host/CMakeLists.txt`, and
+  `gen/build/`. `--check` compares them too. They hold no value of `config/`, so an edit there needs no generation. `--wiring` is refused in such a project.
+- The keys of `config/` are one table in the plugin (`src/config_topics.rs`). The lines of `platformio.ini` and the checks in `gen/build/firmware.cmake` are made from it. A new topic,
+  encryption for example, is a new row there, a new file in `template/project/config/` and its use in `template/build/firmware.cmake`.
+- `fw test` runs the check, builds `host/` into `build/host` and runs the tests of `test/*.cpp`. It needs `TPP_RUNTIME`.
 
 ## fw generate
 
@@ -109,11 +122,10 @@ $ fw build [--project DIR] [--build NAME] [--release] [--image]
      `fw flash` does it by itself. See "The esptool question".
    - `--release` adds `esp-idf/sdkconfig.release` to the defaults, if the project has it.
 
-**The project's entry is not written by `fw`.** `fw build` expects the CMake project of
+**In a project without `config/`, the CMake project is not written by `fw`.** `fw build` then expects the CMake project of
 the image at `DIR/esp-idf/CMakeLists.txt` (with `sdkconfig.defaults` beside it) and, for
 the computer build, `DIR/host/CMakeLists.txt`. A missing one is one message with the
-path. (The design says `fw` writes an entry into `build/`; the owner's CMake files are
-another worker's, so this is the convention until that is settled.)
+path. With `config/`, the CMake project is the project folder itself, and `fw generate` writes it.
 
 ## Two builds of one project
 
@@ -332,7 +344,7 @@ vendor programs into a temporary folder.
 
 ## What is not there yet
 
-- `fw new`.
+- `fw new` for another board than the ESP32-S3, and `config/` for Arduino.
 - Anything but esp32s3 with esp-idf or arduino (and host) in `build` and `flash`: Pico, Zephyr.
 - `fw watch` for an Arduino build.
 - The SHA-256 of the backup (the design asks for it); the size check is done.

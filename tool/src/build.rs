@@ -121,7 +121,8 @@ pub fn make(
             let tools = find(&ids, &a.flags, &w)?;
             let mut defines = defines(&tools);
             variant.define(&mut defines);
-            let entry = project.join(build_idf::ENTRY);
+            defines.extend(wiring.config.iter().flat_map(|c| c.defines()));
+            let entry = build_idf::folder(&project);
             let job = build_idf::Job {
                 project: &project,
                 name: &wiring.name,

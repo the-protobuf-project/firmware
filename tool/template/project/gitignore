@@ -1,0 +1,5 @@
+# What fw build, fw test and PlatformIO make. gen/ is committed, so that a build needs no generator.
+build/
+.pio/
+# Where this computer has its own copy of runtime-cpp.
+config/local.ini

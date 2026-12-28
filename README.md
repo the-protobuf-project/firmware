@@ -42,6 +42,17 @@ struct App : blink::v1::BlinkApp<App> {
 };
 ```
 
+## Start a project
+
+```sh
+fw new lamp && cd lamp
+fw test        # on this computer
+pio run        # the firmware, with PlatformIO; or: fw build
+```
+
+You own the app, the proto, `firmware.yaml` and the small files in `config/`, which say whether the device uses USB, Bluetooth or a choice between them. Everything
+else is generated, `platformio.ini` too. [A new project](docs/new-project.md) has the details.
+
 ## Where to start
 
 Read [One LED, from a proto to a backend](docs/led-story.md) first: it follows one gRPC call through the
@@ -71,7 +82,7 @@ A backend calls the LED with gRPC, and the gateway makes the same call to the de
 | [`proto/`](proto) | The standard device service: information, commands, pins, settings, health and log. | Yes |
 | [`examples/`](examples) | What a user's project contains. `blink` is complete: app, `firmware.yaml`, proto, `gen/`, a computer build with tests, `blink_ctl` (the program for the computer) with an end-to-end test over pseudo-terminals, `gateway/` (gRPC to Link, for a backend) and an ESP-IDF entry (Link on UART0, console on USB Serial/JTAG). `dial` shows a product's settings. `parking` is protos and `firmware.yaml` only. | Yes |
 | [`plugin/`](plugin) | `protoc-gen-firmware`, in Rust, on kiln's plugin template: reads `firmware.yaml`, checks the wiring, writes the wiring table, the application base and the entries. One service per proto. | Yes |
-| [`tool/`](tool) | The command `fw`, in Rust: generate, check, build, flash (with a dry run) and watch. `flash` has only met fake vendor programs. | Yes |
+| [`tool/`](tool) | The command `fw`, in Rust: new (with the template of a project in `tool/template/`), generate, check, build, test, flash (with a dry run) and watch. `flash` has only met fake vendor programs. | Yes |
 | [`design/`](design) | Sketches that run on a computer. About half of the files are generated. | No, thrown away after the build starts |
 | [`LINK-NEEDS.md`](LINK-NEEDS.md) | What firmware needs from Link. | Until Link has it |
 
@@ -90,7 +101,7 @@ The firmware repository, the runtime-cpp checkout and your project are three sep
 | Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | On the branch `feat/firmware`. 99 tests ran on a computer |
 | Clients for the other end | `runtime-kotlin`, `runtime-go`, `runtime-rs`, folder `firmware/` | No |
 | Generator and command-line tool `fw` | here: `plugin/`, `tool/` | Yes, in part (see the table above) |
-| Project template | here: `template/` | No |
+| Project template | here: `tool/template/` | Yes, for the ESP32-S3 |
 | Your application and the code generated for it | your own project | |
 
 [Folders, build and flash](docs/design/folders-build-flash.md) and

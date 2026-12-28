@@ -5,7 +5,7 @@
 use crate::arduino_call::{ARDUINO_NEEDS, Arduino};
 use crate::arduino_image::Image;
 use crate::args::Args;
-use crate::build_idf::{ENTRY, entry};
+use crate::build_idf::folder;
 use crate::call::Call;
 use crate::esptool::Esptool;
 use crate::find::{Where, find};
@@ -13,7 +13,7 @@ use crate::fsx::R;
 use crate::idf_env::{ENTRY_NEEDS, IDF_NEEDS, Idf, IdfVerb, defines};
 use crate::variant::Variant;
 use protoc_gen_firmware::framework::ARDUINO;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// How the image of the project is built and written.
 pub enum Way {
@@ -58,7 +58,10 @@ impl Way {
         let idf = Idf::from(&tools)?;
         let et = Esptool::locate(&tools, &idf, project)?;
         let mut defines = defines(&tools);
-        Variant::of(a)?.define(&mut defines);
+        let variant = Variant::of(a)?;
+        variant.define(&mut defines);
+        let config = protoc_gen_firmware::config::load(&variant.shown(project))?;
+        defines.extend(config.iter().flat_map(|c| c.defines()));
         Ok((Way::Idf(idf, defines), et))
     }
 
@@ -66,7 +69,7 @@ impl Way {
     pub fn build_calls(&self, project: &Path, name: &str, out: &Path, a: &Args) -> R<Vec<Call>> {
         Ok(match self {
             Way::Idf(idf, defines) => {
-                let e = esp_entry(project);
+                let e = folder(project);
                 let defaults = Variant::of(a)?.defaults(&e, a.release);
                 vec![
                     idf.configure(&e, out, &defaults, defines),
@@ -88,15 +91,10 @@ impl Way {
     /// The call of idf.py that shows the console; None for Arduino, which has no such call in fw.
     pub fn monitor(&self, project: &Path, out: &Path, port: &str) -> Option<Call> {
         match self {
-            Way::Idf(idf, _) => Some(idf.idf_py(IdfVerb::Monitor, &esp_entry(project), out, port)),
+            Way::Idf(idf, _) => Some(idf.idf_py(IdfVerb::Monitor, &folder(project), out, port)),
             Way::Arduino(_) => None,
         }
     }
-}
-
-/// The folder of the project's ESP-IDF entry, there or not.
-fn esp_entry(project: &Path) -> PathBuf {
-    entry(project).unwrap_or_else(|_| project.join(ENTRY))
 }
 
 /// Why `fw watch` does not run for an Arduino build, and what a person does instead.

@@ -1,0 +1,16 @@
+# @NAME@: what is wired to the board. You own this file. After a change run: fw generate
+# How Link reaches the device, its name and its build options are in config/, not here.
+firmware: v1
+name: @NAME@
+proto: proto/@NAME@/v1/@NAME@.proto
+language: @LANGUAGE@
+build:
+  board: @BOARD@
+  framework: @FRAMEWORK@
+wiring:
+  led:
+    part: led
+    kind: ws2812      # an addressable RGB LED (one data pin); a plain LED is `gpio`
+    pin: 48           # the LED on many ESP32-S3 boards. Yours can differ (38, for example): check the print on it
+    active: high
+    safe: "off"       # its state at the start and when the program is in trouble. Quoted: a bare off is false in YAML
