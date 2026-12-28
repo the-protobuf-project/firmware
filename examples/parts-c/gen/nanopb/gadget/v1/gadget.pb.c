@@ -15,4 +15,7 @@ PB_BIND(gadget_v1_GetGadgetStateRequest, gadget_v1_GetGadgetStateRequest, AUTO)
 PB_BIND(gadget_v1_AdjustDimmerRequest, gadget_v1_AdjustDimmerRequest, AUTO)
 
 
+PB_BIND(gadget_v1_Remembered, gadget_v1_Remembered, AUTO)
+
+
 

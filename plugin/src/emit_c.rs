@@ -4,6 +4,7 @@
 
 use crate::emit::base;
 use crate::emit_c_parts::{events, members};
+use crate::emit_c_remembered;
 use crate::emit_c_settings;
 use crate::emit_model::{Method, Proj};
 use crate::names_words::C_WORDS;
@@ -84,8 +85,9 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
     let n = &p.name;
     let g = format!("{}_APP_H_", n.to_uppercase());
     let mut o = format!(
-        "{head}\n\n/* The application of {n} for an owner who writes C11. The owner's file includes this header and defines {n}_app_handlers. */\n#ifndef {g}\n#define {g}\n\n#include \"{}\"\n#include \"tpp/firmware/app.h\"\n\n#ifdef __cplusplus\nextern \"C\" {{\n#endif\n\n",
-        p.source.replace(".proto", ".pb.h")
+        "{head}\n\n/* The application of {n} for an owner who writes C11. The owner's file includes this header and defines {n}_app_handlers. */\n#ifndef {g}\n#define {g}\n\n#include \"{}\"\n#include \"tpp/firmware/app.h\"\n{}\n#ifdef __cplusplus\nextern \"C\" {{\n#endif\n\n",
+        p.source.replace(".proto", ".pb.h"),
+        emit_c_remembered::include(p)
     );
     if !p.parts.is_empty() {
         let _ = writeln!(
@@ -96,6 +98,7 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
         let _ = writeln!(o, "}} {n}_parts;\n");
     }
     o.push_str(&emit_c_settings::structs(p));
+    o.push_str(&emit_c_remembered::structs(p));
     let _ = writeln!(
         o,
         "/** The application, given to every handler. There is one, and it lives as long as the program. */\ntypedef struct {n}_app {{"
@@ -104,10 +107,12 @@ pub fn app_h(p: &Proj, head: &str) -> Result<String, String> {
         let _ = writeln!(o, "  {n}_parts parts; /**< The parts. */");
     }
     o.push_str(&emit_c_settings::members(p));
+    o.push_str(&emit_c_remembered::member(p));
     let _ = writeln!(
         o,
         "  tpp_fw_runner *runner; /**< The runner, for alarms and posted records. */\n}} {n}_app;\n"
     );
+    o.push_str(&emit_c_remembered::functions(p));
     let more = if events(p).is_empty() && p.settings.is_none() {
         "three optional ones"
     } else if p.settings.is_none() {
@@ -158,14 +163,15 @@ pub fn app_hpp(p: &Proj, head: &str) -> String {
         .map(|x| format!("    c_.parts.{0} = tpp::fw::CHandle(parts.{0});\n", x.name))
         .collect();
     let mut o = format!(
-        "{head}\n\n// The App of a project in C: it gives each call to the owner's table {n}_app_handlers ({n}.app.h). All behaviour is in {n}.app.hpp and the library,\n// as for a project in C++.\n#ifndef {g}\n#define {g}\n\n#include \"{n}.app.h\"\n#include \"{n}.app.hpp\"\n#include \"tpp/firmware/app_c.hpp\"\n\n/// The application: the base of {n} over the owner's C functions.\nstruct App : {ns}::{b}<App> {{\n  /// Makes the C handles on the parts{}.\n  App() {{\n{}{}  }}\n  App(const App&) = delete;             ///< Not copyable: the C handles point into it.\n  App& operator=(const App&) = delete;  ///< Not assignable.\n\n  /// Gives the C side the runner, then serves the methods.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner{reach}) {{\n    c_.runner = tpp::fw::CHandle(runner);\n    return {b}::bind(conn, runner{pass});\n  }}\n",
+        "{head}\n\n// The App of a project in C: it gives each call to the owner's table {n}_app_handlers ({n}.app.h). All behaviour is in {n}.app.hpp and the library,\n// as for a project in C++.\n#ifndef {g}\n#define {g}\n\n#include \"{n}.app.h\"\n#include \"{n}.app.hpp\"\n#include \"tpp/firmware/app_c.hpp\"\n\n/// The application: the base of {n} over the owner's C functions.\nstruct App : {ns}::{b}<App> {{\n  /// Makes the C handles on the parts{}.\n  App() {{\n{}{}{}  }}\n  App(const App&) = delete;             ///< Not copyable: the C handles point into it.\n  App& operator=(const App&) = delete;  ///< Not assignable.\n\n  /// Gives the C side the runner, then serves the methods.\n  tpp::link::Status bind(tpp::link::Connection conn, tpp::fw::Runner& runner{reach}) {{\n    c_.runner = tpp::fw::CHandle(runner);\n    return {b}::bind(conn, runner{pass});\n  }}\n",
         if p.settings.is_some() {
             " and the settings"
         } else {
             ""
         },
         fill.concat(),
-        emit_c_settings::fill(p)
+        emit_c_settings::fill(p),
+        emit_c_remembered::fill(p)
     );
     for m in &p.methods {
         let (name, c) = (&m.name, snake(&m.name));

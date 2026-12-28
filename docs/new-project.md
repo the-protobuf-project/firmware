@@ -37,6 +37,31 @@ and writes nothing. Commit both columns.
 | `firmware.yaml` | `fw generate`, then the build |
 | the proto, with a new method | `fw generate --update-lock`, then the build |
 
+## What comes back after a power cut
+
+Write a message `Remembered` in the proto. Each field is one value that the device keeps in its flash:
+
+```proto
+// What the device remembers when its power is cut.
+message Remembered {
+  // How bright the lamp was, in percent.
+  int32 brightness = 1;
+}
+```
+
+After `fw generate` the app has it, loaded before `started()`:
+
+```cpp
+std::int32_t percent = 50;            // what holds when nothing is remembered
+remembered.brightness.get(percent);   // false, and percent as it was, when there is none
+remembered.brightness.keep(80);       // from now on. In C: lamp_remembered_brightness_keep(app, &percent)
+remembered.brightness.forget();
+```
+
+The flash is written once the value stood still for 2 seconds, and at most once in 10 seconds, so call `keep` as often as you like; a power cut in the first seconds can lose the last change.
+At most 4 fields: put values that belong together in one message. After an update that changes a field's type or rules its old value is ignored. A factory reset does not erase
+these values: call `forget()` for that. [All the rules](../plugin/README.md).
+
 ## config/
 
 One small file for each topic. Every key must be there, and each fact is in one place: a key of `config/` in `firmware.yaml` (`transports:`, `main_stack:`, `encryption:`) is an error. Only

@@ -33,6 +33,7 @@ pub mod emit_c;
 pub mod emit_c_parts;
 #[cfg(test)]
 mod emit_c_parts_tests;
+pub mod emit_c_remembered;
 pub mod emit_c_settings;
 #[cfg(test)]
 mod emit_c_settings_tests;
@@ -46,6 +47,7 @@ pub mod emit_entry;
 mod emit_entry_tests;
 pub mod emit_model;
 pub mod emit_parts;
+pub mod emit_remembered;
 pub mod emit_run;
 pub mod emit_settings;
 pub mod emit_sketch;
@@ -100,6 +102,10 @@ mod read_build;
 mod read_cx;
 mod read_find;
 mod read_part;
+pub mod remembered;
+mod remembered_shape;
+#[cfg(test)]
+mod remembered_tests;
 pub mod settings;
 #[cfg(test)]
 mod settings_check_tests;

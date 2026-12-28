@@ -53,6 +53,14 @@ typedef struct _buildlight_v1_Light {
     buildlight_v1_Light_Color color;
 } buildlight_v1_Light;
 
+/* What the light remembers when its power is cut, each field on its own. No
+ method carries this message: the device library stores it. */
+typedef struct _buildlight_v1_Remembered {
+    /* The color that a person chose last. */
+    bool has_color;
+    buildlight_v1_Light_Color color;
+} buildlight_v1_Remembered;
+
 /* The request to read the light. */
 typedef struct _buildlight_v1_GetLightRequest {
     /* The name of the light. It is "light". */
@@ -92,6 +100,7 @@ extern "C" {
 
 
 
+
 #define buildlight_v1_ReportBuildRequest_phase_ENUMTYPE buildlight_v1_Light_Phase
 
 
@@ -99,11 +108,13 @@ extern "C" {
 /* Initializer values for message structs */
 #define buildlight_v1_Light_init_default         {"", _buildlight_v1_Light_Phase_MIN, "", false, buildlight_v1_Light_Color_init_default}
 #define buildlight_v1_Light_Color_init_default   {0, 0, 0}
+#define buildlight_v1_Remembered_init_default    {false, buildlight_v1_Light_Color_init_default}
 #define buildlight_v1_GetLightRequest_init_default {""}
 #define buildlight_v1_ReportBuildRequest_init_default {"", _buildlight_v1_Light_Phase_MIN, ""}
 #define buildlight_v1_ShowColorRequest_init_default {"", false, buildlight_v1_Light_Color_init_default}
 #define buildlight_v1_Light_init_zero            {"", _buildlight_v1_Light_Phase_MIN, "", false, buildlight_v1_Light_Color_init_zero}
 #define buildlight_v1_Light_Color_init_zero      {0, 0, 0}
+#define buildlight_v1_Remembered_init_zero       {false, buildlight_v1_Light_Color_init_zero}
 #define buildlight_v1_GetLightRequest_init_zero  {""}
 #define buildlight_v1_ReportBuildRequest_init_zero {"", _buildlight_v1_Light_Phase_MIN, ""}
 #define buildlight_v1_ShowColorRequest_init_zero {"", false, buildlight_v1_Light_Color_init_zero}
@@ -116,6 +127,7 @@ extern "C" {
 #define buildlight_v1_Light_phase_tag            2
 #define buildlight_v1_Light_build_tag            3
 #define buildlight_v1_Light_color_tag            4
+#define buildlight_v1_Remembered_color_tag       1
 #define buildlight_v1_GetLightRequest_name_tag   1
 #define buildlight_v1_ReportBuildRequest_name_tag 1
 #define buildlight_v1_ReportBuildRequest_phase_tag 2
@@ -140,6 +152,12 @@ X(a, STATIC,   SINGULAR, INT32,    brightness_percent,   3)
 #define buildlight_v1_Light_Color_CALLBACK NULL
 #define buildlight_v1_Light_Color_DEFAULT NULL
 
+#define buildlight_v1_Remembered_FIELDLIST(X, a) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  color,             1)
+#define buildlight_v1_Remembered_CALLBACK NULL
+#define buildlight_v1_Remembered_DEFAULT NULL
+#define buildlight_v1_Remembered_color_MSGTYPE buildlight_v1_Light_Color
+
 #define buildlight_v1_GetLightRequest_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, STRING,   name,              1)
 #define buildlight_v1_GetLightRequest_CALLBACK NULL
@@ -161,6 +179,7 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  color,             2)
 
 extern const pb_msgdesc_t buildlight_v1_Light_msg;
 extern const pb_msgdesc_t buildlight_v1_Light_Color_msg;
+extern const pb_msgdesc_t buildlight_v1_Remembered_msg;
 extern const pb_msgdesc_t buildlight_v1_GetLightRequest_msg;
 extern const pb_msgdesc_t buildlight_v1_ReportBuildRequest_msg;
 extern const pb_msgdesc_t buildlight_v1_ShowColorRequest_msg;
@@ -168,6 +187,7 @@ extern const pb_msgdesc_t buildlight_v1_ShowColorRequest_msg;
 /* Defines for backwards compatibility with code written before nanopb-0.4.0 */
 #define buildlight_v1_Light_fields &buildlight_v1_Light_msg
 #define buildlight_v1_Light_Color_fields &buildlight_v1_Light_Color_msg
+#define buildlight_v1_Remembered_fields &buildlight_v1_Remembered_msg
 #define buildlight_v1_GetLightRequest_fields &buildlight_v1_GetLightRequest_msg
 #define buildlight_v1_ReportBuildRequest_fields &buildlight_v1_ReportBuildRequest_msg
 #define buildlight_v1_ShowColorRequest_fields &buildlight_v1_ShowColorRequest_msg
@@ -177,6 +197,7 @@ extern const pb_msgdesc_t buildlight_v1_ShowColorRequest_msg;
 #define buildlight_v1_GetLightRequest_size       10
 #define buildlight_v1_Light_Color_size           33
 #define buildlight_v1_Light_size                 81
+#define buildlight_v1_Remembered_size            35
 #define buildlight_v1_ReportBuildRequest_size    46
 #define buildlight_v1_ShowColorRequest_size      45
 

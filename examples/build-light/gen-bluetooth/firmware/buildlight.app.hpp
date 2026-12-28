@@ -15,6 +15,7 @@
 
 #include "buildlight.codec.hpp"
 #include "buildlight.wiring.hpp"
+#include "buildlight.remembered.hpp"
 #include "tpp/firmware.hpp"
 
 namespace buildlight::v1 {
@@ -43,6 +44,8 @@ template <class App>
 class BuildlightApp : public tpp::fw::AppBase<App> {
  public:
   Parts parts;  ///< The parts, for the owner's methods.
+  tpp::fw::Store store;  ///< Values that survive a restart.
+  ::buildlight::RememberedValues remembered{store};  ///< What comes back after a power cut, by name: remembered.NAME.get(value), .keep(value) and .forget(). It is read before started().
 
   /// Gives the runner the wiring table and the parts. Needs no link. Ok, or why not.
   tpp::link::Status wire(tpp::fw::Runner& runner) {
@@ -83,6 +86,7 @@ class BuildlightApp : public tpp::fw::AppBase<App> {
         });
       });
     }
+    remembered.color.load(runner);
     return st ? this->bind_runner(conn, runner) : st;
   }
 

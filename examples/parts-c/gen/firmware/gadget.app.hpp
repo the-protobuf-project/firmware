@@ -15,6 +15,7 @@
 
 #include "gadget.codec.hpp"
 #include "gadget.wiring.hpp"
+#include "gadget.remembered.hpp"
 #include "tpp/firmware.hpp"
 
 namespace gadget::v1 {
@@ -45,6 +46,8 @@ template <class App>
 class GadgetApp : public tpp::fw::AppBase<App> {
  public:
   Parts parts;  ///< The parts, for the owner's methods.
+  tpp::fw::Store store;  ///< Values that survive a restart.
+  ::gadget::RememberedValues remembered{store};  ///< What comes back after a power cut, by name: remembered.NAME.get(value), .keep(value) and .forget(). It is read before started().
 
   /// Gives the runner the wiring table and the parts. Needs no link. Ok, or why not.
   tpp::link::Status wire(tpp::fw::Runner& runner) {
@@ -83,6 +86,9 @@ class GadgetApp : public tpp::fw::AppBase<App> {
       if constexpr (requires(App& a) { a.button_pressed(); }) { if (down) app->button_pressed(); }
       if constexpr (requires(App& a) { a.button_released(); }) { if (!down) app->button_released(); }
     }));
+    remembered.presses.load(runner);
+    remembered.label.load(runner);
+    remembered.state.load(runner);
     return st ? this->bind_runner(conn, runner) : st;
   }
 

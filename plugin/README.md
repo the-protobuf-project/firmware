@@ -112,6 +112,13 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   A `settings:` block without `device_service: true` is refused with its line. A message `Settings` in the proto without the service is no error, because
   the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
 
+- What the device remembers over a power cut: each field of a top-level message `Remembered` in the project's proto, a value of its own. The message is found by its name, as `Settings` is, so
+  no option and no import is needed, and a field can be renamed freely. One more file, `NAME.remembered.hpp`, has the values with their store keys (1000 + the field number); the application base gets
+  the member `remembered` and loads it before `started()`. In C++: `remembered.color.get(v)`, `.keep(v)`, `.forget()`; in C: `NAME_remembered_color_get(app, &v)`, `_keep`, `_forget`.
+  A field is a number, a bool, an enum, a message, or a string with `max_bytes` (a `char` array in both languages). A message with strings, bytes or lists in it must be one that a method carries, because only those have
+  bounds. Not taken: lists, maps, `oneof` members, a field of type `bytes`, types of another file, field numbers above 999, and more than 4 fields, the room that the smallest store has. The shape number of a value
+  covers its types, field numbers, rules and enum numbers: when one of them changes, the stored value is ignored after the update. No method carries the message, so Link's ids and the digest stay as they are.
+
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
 strapping pins, wake pins; today only the device checks, for commands), and the build files of each framework.
 
@@ -133,6 +140,7 @@ src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
 src/model.rs        the typed wiring: build, parts, settings, switches
 src/read*.rs        firmware.yaml into the model, with the shape errors
 src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
+src/remembered*.rs  the message Remembered into values, with their shape numbers; emit_remembered.rs and emit_c_remembered.rs write them
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
 src/config*.rs      the folder config/: ini.rs reads a file, config_topics.rs is the table of the keys, config_check.rs compares them with firmware.yaml

@@ -16,6 +16,6 @@ struct App : @NAME@::v1::@BASE@App<App> {
     return tpp::link::Rpc::Ok;
   }
 
-  // Also there when you need them: started(), link_up() and link_lost(); runner() for alarms; tpp::fw::Kept for a value that comes back after a power cut;
+  // Also there when you need them: started(), link_up() and link_lost(); runner() for alarms; a message Remembered in the proto for values that come back after a power cut;
   // and use_bluetooth(true or false) when config/bluetooth.ini says enabled = switchable.
 };

@@ -39,7 +39,10 @@ for mode in "" "--garbage"; do
   expect "color 200 40 60" "light color 200 40 60"
   expect "color 0 100 100" "light color 0 100 100"
   expect passed "light passed"
-  expect get "light cleared"  # another program is another computer: the device forgot the report when the last one left
+  expect get "light color 0 100 100"  # another program is another computer: the device forgot the report when the last one left, and not the color that a person chose
+  expect clear "light cleared"
+  expect passed "light passed"
+  expect get "light cleared"
   kill $DPID 2>/dev/null
 done
 

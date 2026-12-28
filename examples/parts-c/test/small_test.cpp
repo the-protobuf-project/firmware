@@ -71,3 +71,22 @@ TEST(Small, WhatAnEventSwitchedOnGoesSafeAfterALostLink) {
   EXPECT_TRUE(r.RunUntil([] { return sim::pwm_permille(kDimmerPin) == 0; }, 60000));
   EXPECT_EQ(r.app.parts.dimmer.value(), 0u);
 }
+
+TEST(Small, WhatIsRememberedComesBackAfterThePowerWasCut) {
+  {
+    Open r;
+    ASSERT_TRUE(r.Go(300));
+    EXPECT_EQ(small.kept, -1);
+    EXPECT_EQ(small.mv, -1);
+    r.Press();
+    ASSERT_EQ(r.State().status, Rpc::Ok);
+    r.RunFor(2100);
+  }
+  sim::power_loss();
+  small = small_seen{};
+  Rig r;
+  ASSERT_TRUE(r.Start());
+  EXPECT_EQ(small.kept, 1);
+  EXPECT_STREQ(small.label, "somebody");
+  EXPECT_EQ(small.mv, 300);
+}

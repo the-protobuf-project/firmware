@@ -68,6 +68,16 @@ pub fn render_all(
                 claim: w.claim.is_some(),
             });
         }
+        if !w.proto.is_empty() {
+            proj.remembered = crate::remembered::values(f)?;
+        }
+        if !proj.remembered.is_empty() {
+            app = crate::emit_remembered::add(app, &proj, &proj.remembered)?;
+            files.push((
+                format!("{stem}.remembered.hpp"),
+                crate::emit_remembered::remembered_hpp(&proj, &proj.remembered, &head),
+            ));
+        }
         if !w.device_service && crate::settings_service::message(f).is_some() {
             app = crate::settings_service::note(app, &w.proto)?;
         }

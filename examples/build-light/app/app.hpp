@@ -16,8 +16,6 @@ struct App : buildlight::v1::BuildlightApp<App> {
 
   Light light = buildlight_v1_Light_init_zero;  ///< What was reported last.
   tpp::fw::Glow glow{parts.led};                ///< Smooth changes of the LED.
-  tpp::fw::Store store;                         ///< The flash.
-  tpp::fw::Kept<Color> chosen{store, tpp::fw::kFirstAppKey};  ///< The colour that a person chose last: it comes back after a power cut.
   std::uint64_t chosen_at = 0;                  ///< When a person last changed the colour, on the runner's clock.
 
   /// The device has started: nobody is there yet. It asks for the computer all the time, to notice when it is gone without a word.
@@ -32,7 +30,7 @@ struct App : buildlight::v1::BuildlightApp<App> {
   /// The computer is gone: what it said of a build may be wrong by now, so the light forgets it. A colour that a person chose is still their choice.
   void link_lost() {
     forget();
-    light.has_color = chosen.load(light.color) && Good(light.color);
+    light.has_color = remembered.color.get(light.color);  // it comes back after a power cut too: the message Remembered of the proto
     glow.to(runner(), light.has_color ? Shown(light.color) : kAlone, 1000);
   }
   /// True when the numbers of a colour are in their ranges.
@@ -66,7 +64,7 @@ struct App : buildlight::v1::BuildlightApp<App> {
         default: return tpp::link::Rpc::InvalidArgument;
       }
     }
-    if (phase == buildlight_v1_Light_Phase_CLEARED) chosen.forget(runner());  // a report covers the colour for a while; "clear" ends it
+    if (phase == buildlight_v1_Light_Phase_CLEARED) remembered.color.forget();  // a report covers the colour for a while; "clear" ends it
     light.phase = report.phase;
     light.has_color = false;
     std::memcpy(light.build, report.build, sizeof light.build);
@@ -82,7 +80,7 @@ struct App : buildlight::v1::BuildlightApp<App> {
     forget();
     light.has_color = true;
     light.color = c;
-    chosen.keep(runner(), c);
+    remembered.color.keep(c);
     if (!before.has_color || std::memcmp(&before.color, &c, sizeof c) != 0) {
       const std::uint64_t now = runner().now();
       const std::uint64_t gap = before.has_color ? now - chosen_at : UINT64_MAX;

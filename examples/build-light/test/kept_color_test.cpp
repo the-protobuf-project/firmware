@@ -78,8 +78,37 @@ TEST(KeptColor, ADamagedOneIsNotShown) {
     Lamp r;
     ASSERT_TRUE(r.Go() && r.Blue());
   }
-  ASSERT_TRUE(sim::store_damage(tpp::fw::kFirstAppKey, 6));
+  ASSERT_TRUE(sim::store_damage(tpp::fw::kFirstRememberedKey + 1, 6));
   sim::power_loss();
+  Lamp r;
+  ASSERT_TRUE(r.Start(false));
+  r.RunFor(1100);
+  EXPECT_EQ(Led(), kAlone);
+}
+
+TEST(KeptColor, StaysAlsoWhenTheComputerLeavesBeforeTheFlashHasIt) {
+  sim::reset();
+  {
+    Lamp r;
+    ASSERT_TRUE(r.Go() && r.host.color(240, 100, 100, r.now).ok() && r.RunAnswer());
+    r.host.Close();
+    r.RunFor(1500);
+    EXPECT_EQ(Led(), kChosen);
+    r.RunFor(2000);
+  }
+  sim::power_loss();
+  Lamp r;
+  ASSERT_TRUE(r.Start(false));
+  r.RunFor(1100);
+  EXPECT_EQ(Led(), kChosen);
+}
+
+TEST(KeptColor, AValueOfTheProgramBeforeThisOneIsIgnored) {
+  sim::reset();
+  tpp::fw::Store store;
+  const std::array<std::int32_t, 3> old{240, 100, 100};  // the hand-written code kept the numbers alone, under the first key of an application
+  ASSERT_TRUE(store.save(tpp::fw::kFirstAppKey, std::as_bytes(std::span(old))).ok());
+  ASSERT_TRUE(store.save(tpp::fw::kFirstRememberedKey + 1, std::as_bytes(std::span(old))).ok());  // and even under the key of today
   Lamp r;
   ASSERT_TRUE(r.Start(false));
   r.RunFor(1100);

@@ -149,7 +149,7 @@ The fades and the colour wheel are in the library (`Glow` in `tpp/firmware/fade.
 - A report replaces a chosen colour, also while a person moves the slider. `GetLight` has `color` only while the light shows one; its phase is then `CLEARED`.
 - The board refuses a hue over 359, a percentage over 100, and a number below 0. A number that is left out is 0: a colour without a brightness is dark.
 - The board refuses a phase it does not know, a build name over 32 bytes, and another name than `light`.
-- `light_ctl PORT get` always says `light cleared`: a new program on the port is a new computer for the board. Ask the gateway instead.
+- `light_ctl PORT get` never tells the last report: a new program on the port is a new computer for the board. It says the chosen colour, or `light cleared` when there is none. Ask the gateway instead.
 
 ## What a diagram should show
 
