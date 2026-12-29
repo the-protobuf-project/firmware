@@ -100,7 +100,7 @@ fn names_that_arduino_h_uses_are_refused_for_arduino_only() {
 }
 
 #[test]
-fn usb_stands_alone_and_needs_esp_idf() {
+fn usb_stands_alone_and_needs_the_chip() {
     let usb = |framework: &str, list: &str| {
         let y = BASE
             .replace("framework: arduino", &format!("framework: {framework}"))
@@ -110,9 +110,10 @@ fn usb_stands_alone_and_needs_esp_idf() {
             .map_err(|e| e.to_string())
     };
     assert_eq!(usb("esp-idf", "[usb]"), Ok(true));
+    assert_eq!(usb("arduino", "[usb]"), Ok(true));
     assert_eq!(usb("esp-idf", "[serial]"), Ok(false));
     for (f, l) in [
-        ("arduino", "[usb]"),
+        ("arduino", "[serial, usb]"),
         ("host", "[usb]"),
         ("esp-idf", "[serial, usb]"),
     ] {
