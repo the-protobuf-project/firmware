@@ -1,0 +1,21 @@
+# The OTA light on an ESP32-S3 with 8 MB of flash: the settings that differ from ESP-IDF's defaults.
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# Two places for the program, and nvs where the other examples have it.
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# The bootloader starts a new program ON TRIAL: a restart before the program was confirmed brings the old one back. This writes to the flash only.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# NEVER here: anti-rollback, secure boot, flash encryption, or anything else that burns an eFuse. That is for ever, and check_settings.sh refuses it.
+
+# The one task of the program checks signatures, which takes more stack than the light alone. An ESTIMATE, not measured.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
+
+# Link is on the USB socket of the chip ("usb"); the log is on UART0.
+CONFIG_TPP_LINK_UART1=n
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

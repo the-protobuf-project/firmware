@@ -1,0 +1,7 @@
+# Bounds for nanopb. What this sample refuses has room for one, so that the refusal can name it.
+protobuf.rfc9124.manifest.v1.ManifestEnvelope.manifest max_size:2048
+protobuf.rfc9124.manifest.v1.ManifestEnvelope.signatures max_count:2
+protobuf.rfc9124.manifest.v1.ManifestEnvelope.delegation_chains max_count:1
+protobuf.rfc9124.manifest.v1.ManifestEnvelope.integrated_payloads max_count:1
+protobuf.rfc9124.manifest.v1.Signature.key_id max_size:32
+protobuf.rfc9124.manifest.v1.Signature.value max_size:64

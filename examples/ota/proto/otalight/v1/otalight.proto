@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package otalight.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "OtaLightProto";
+option java_package = "com.example.otalight.v1";
+
+// A light whose firmware is replaced over Link. This is the service of the
+// application. The service that takes the updates is tpp.updates.v1.Updates,
+// and both are on one link.
+service OtaLight {
+  // Reads which program runs and what the light shows.
+  rpc GetLight(GetLightRequest) returns (Light) {
+    option (google.api.http) = {get: "/v1/{name=light}"};
+    option (google.api.method_signature) = "name";
+  }
+}
+
+// The light. It is a singleton: the device has one, so it has no id.
+message Light {
+  option (google.api.resource) = {
+    type: "otalight.example.com/Light"
+    pattern: "light"
+    singular: "light"
+    plural: "lights"
+  };
+
+  // The color that the program shows. Each version of the sample has its own.
+  enum Color {
+    // Never sent.
+    COLOR_UNSPECIFIED = 0;
+
+    // Version 1.
+    BLUE = 1;
+
+    // Version 2.
+    GREEN = 2;
+
+    // Version 3, which is broken on purpose.
+    RED = 3;
+  }
+
+  // The name of the light. It is always "light".
+  string name = 1 [
+    (google.api.field_behavior) = IDENTIFIER,
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // The version of the program that runs, such as "1.0.0".
+  string firmware_version = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).string.max_bytes = 16
+  ];
+
+  // The color that the light breathes.
+  Color color = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to read the light.
+message GetLightRequest {
+  // The name of the light. It is "light".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "otalight.example.com/Light"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+}

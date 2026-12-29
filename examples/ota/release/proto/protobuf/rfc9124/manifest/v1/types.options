@@ -1,0 +1,7 @@
+# Bounds for nanopb.
+protobuf.rfc9124.manifest.v1.Digest.value max_size:64
+protobuf.rfc9124.manifest.v1.DeviceClass.vendor_id max_size:16
+protobuf.rfc9124.manifest.v1.DeviceClass.class_id max_size:16
+protobuf.rfc9124.manifest.v1.Version.segments max_count:4
+protobuf.rfc9124.manifest.v1.StorageLocation.storage_id max_size:32
+protobuf.rfc9124.manifest.v1.StorageLocation.path max_size:1

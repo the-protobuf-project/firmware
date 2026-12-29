@@ -1,0 +1,9 @@
+# Bounds for nanopb. What this sample refuses has room for one, so that the refusal can name it.
+protobuf.rfc9124.manifest.v1.Component.component_id max_size:32
+protobuf.rfc9124.manifest.v1.Component.device_classes max_count:1
+protobuf.rfc9124.manifest.v1.Component.payloads max_count:2
+protobuf.rfc9124.manifest.v1.Payload.format max_size:64
+protobuf.rfc9124.manifest.v1.Payload.digests max_count:2
+protobuf.rfc9124.manifest.v1.Payload.processing_steps max_count:1
+protobuf.rfc9124.manifest.v1.Payload.uris max_count:1 max_size:256
+protobuf.rfc9124.manifest.v1.Payload.required_versions max_count:2
