@@ -51,14 +51,19 @@ pub(crate) fn check(b: &Build) -> Result<(), Error> {
         .iter()
         .find(|t| alone.contains(&t.value.as_str()))
         && (b.transports.len() > 1
-            || b.framework.value != ESP_IDF
+            || !(b.framework.value == ESP_IDF || (b.framework.value == ARDUINO && t.value == USB))
             || b.board.value != ARDUINO_BOARD)
     {
+        let with = if t.value == USB {
+            "esp-idf or arduino"
+        } else {
+            "esp-idf"
+        };
         return bad(
             t,
             "build.transports",
             &format!(
-                "used alone, on the board esp32s3 with the framework esp-idf, when it is {}",
+                "used alone, on the board esp32s3 with the framework {with}, when it is {}",
                 t.value
             ),
         );

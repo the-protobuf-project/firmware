@@ -176,7 +176,7 @@ The size of the same firmware with encryption: 345,184 bytes over the wire, 571,
 ## Arduino
 
 `fw new lamp --framework arduino` makes a project **without PlatformIO**: PlatformIO's own Arduino is 2.0.17, and its compiler is too old for the C++20 of the library. `fw build`
-builds it with arduino-cli and Espressif's core 4.0.0. It has no `config/`, no Bluetooth, no encryption and no `fw test`; Link runs on UART0.
+builds it with arduino-cli and Espressif's core 4.0.0. It has no `config/`, no Bluetooth, no encryption and no `fw test`; Link runs on UART0, or on the chip's USB port with `transports: [usb]`.
 
 ## What was run
 

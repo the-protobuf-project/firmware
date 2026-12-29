@@ -57,6 +57,15 @@ void loop() {
 }
 "#;
 
+/// What changes in the sketch when Link runs over the chip's own USB socket.
+const USB: [(&str, &str); 2] = [
+    (
+        "// Link's serial line is UART0, opened as \"uart0\": the application must not use that UART.\n",
+        "// Link's serial line is the chip's own USB socket, opened as \"usb\": the application must not call Serial.begin(), because Serial is that socket.\n",
+    ),
+    ("Connect(store, \"uart0\",", "Connect(store, \"usb\","),
+];
+
 /// Returns NAME.ino.
 pub fn sketch(p: &Proj, head: &str) -> String {
     let device = if p.device {
@@ -64,7 +73,13 @@ pub fn sketch(p: &Proj, head: &str) -> String {
     } else {
         ""
     };
-    let body = SKETCH
+    let body = if p.usb {
+        USB.iter()
+            .fold(SKETCH.to_owned(), |b, (from, to)| b.replace(from, to))
+    } else {
+        SKETCH.to_owned()
+    };
+    let body = body
         .replace("@DEVICE@", device)
         .replace("@STACK@", &LOOP_STACK.to_string())
         .replace("@NAME@", &p.name)

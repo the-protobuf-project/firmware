@@ -39,6 +39,23 @@ fn setup_starts_in_the_order_of_app_main() {
 }
 
 #[test]
+fn with_usb_the_link_opens_the_chips_own_socket() {
+    let p = Proj {
+        usb: true,
+        ..lamp(false)
+    };
+    let t = sketch(&p, "//");
+    places(
+        &t,
+        &[
+            "Connect(store, \"usb\", lamp::v1::LinkConfig())",
+            "must not call Serial.begin()",
+        ],
+    );
+    assert!(!t.contains("uart0"), "{t}");
+}
+
+#[test]
 fn loop_runs_the_runner_and_never_spins() {
     let t = sketch(&lamp(false), "//");
     let at = places(

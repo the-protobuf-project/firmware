@@ -3,7 +3,8 @@
 The project [`../blink`](../blink) again, built with Arduino. One line of `firmware.yaml` makes the difference: `framework: arduino`.
 `app/app.hpp` is the file of `../blink`, byte for byte; two tests hold that.
 
-**Nothing has run on a board.** The tests ran on a computer; the ESP32-S3 image compiles and links.
+**It ran on a board**, an ESP32-S3 with its LED on GPIO 48, over USB, on 29 December 2026: it answered get, on and off, 30 connections of 30, and again after a restart.
+That was a copy of this project with `pin: 48` and `transports: [usb]`. As it stands here, with Link on UART0, it has not run on a board.
 
 ## What you write
 
@@ -16,6 +17,7 @@ The project [`../blink`](../blink) again, built with Arduino. One line of `firmw
 You write no `.ino` file. `fw generate` makes it (`gen/firmware/blink.ino`): `setup()` starts the device and `loop()` runs it. `loop()` does not come back while the
 device runs, so there is no place for code of yours in it: use the alarms of the runner in your app.
 `Serial` is on the USB port of the chip. UART0 (GPIO 43 and 44) carries Link: do not use it.
+With `transports: [usb]` the chip's USB port carries Link instead: one cable is enough, and your app must not call `Serial.begin()`.
 
 ## Build with fw
 
