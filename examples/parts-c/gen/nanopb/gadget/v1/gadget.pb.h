@@ -38,6 +38,18 @@ typedef struct _gadget_v1_AdjustDimmerRequest {
     int32_t dim_permille;
 } gadget_v1_AdjustDimmerRequest;
 
+/* What the gadget remembers when its power is cut, each field on its own. Only
+ the second application of the tests uses it (test/small_app.c). */
+typedef struct _gadget_v1_Remembered {
+    /* How many times the button was pressed. */
+    int32_t presses;
+    /* Who pressed it. */
+    pb_callback_t label;
+    /* The last answer. */
+    bool has_state;
+    gadget_v1_GadgetState state;
+} gadget_v1_Remembered;
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -47,9 +59,11 @@ extern "C" {
 #define gadget_v1_GadgetState_init_default       {"", 0, 0, 0, 0}
 #define gadget_v1_GetGadgetStateRequest_init_default {""}
 #define gadget_v1_AdjustDimmerRequest_init_default {"", 0}
+#define gadget_v1_Remembered_init_default        {0, {{NULL}, NULL}, false, gadget_v1_GadgetState_init_default}
 #define gadget_v1_GadgetState_init_zero          {"", 0, 0, 0, 0}
 #define gadget_v1_GetGadgetStateRequest_init_zero {""}
 #define gadget_v1_AdjustDimmerRequest_init_zero  {"", 0}
+#define gadget_v1_Remembered_init_zero           {0, {{NULL}, NULL}, false, gadget_v1_GadgetState_init_zero}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define gadget_v1_GadgetState_name_tag           1
@@ -60,6 +74,9 @@ extern "C" {
 #define gadget_v1_GetGadgetStateRequest_name_tag 1
 #define gadget_v1_AdjustDimmerRequest_name_tag   1
 #define gadget_v1_AdjustDimmerRequest_dim_permille_tag 2
+#define gadget_v1_Remembered_presses_tag         1
+#define gadget_v1_Remembered_label_tag           2
+#define gadget_v1_Remembered_state_tag           3
 
 /* Struct field encoding specification for nanopb */
 #define gadget_v1_GadgetState_FIELDLIST(X, a) \
@@ -82,16 +99,27 @@ X(a, STATIC,   SINGULAR, INT32,    dim_permille,      2)
 #define gadget_v1_AdjustDimmerRequest_CALLBACK NULL
 #define gadget_v1_AdjustDimmerRequest_DEFAULT NULL
 
+#define gadget_v1_Remembered_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, INT32,    presses,           1) \
+X(a, CALLBACK, SINGULAR, STRING,   label,             2) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  state,             3)
+#define gadget_v1_Remembered_CALLBACK pb_default_field_callback
+#define gadget_v1_Remembered_DEFAULT NULL
+#define gadget_v1_Remembered_state_MSGTYPE gadget_v1_GadgetState
+
 extern const pb_msgdesc_t gadget_v1_GadgetState_msg;
 extern const pb_msgdesc_t gadget_v1_GetGadgetStateRequest_msg;
 extern const pb_msgdesc_t gadget_v1_AdjustDimmerRequest_msg;
+extern const pb_msgdesc_t gadget_v1_Remembered_msg;
 
 /* Defines for backwards compatibility with code written before nanopb-0.4.0 */
 #define gadget_v1_GadgetState_fields &gadget_v1_GadgetState_msg
 #define gadget_v1_GetGadgetStateRequest_fields &gadget_v1_GetGadgetStateRequest_msg
 #define gadget_v1_AdjustDimmerRequest_fields &gadget_v1_AdjustDimmerRequest_msg
+#define gadget_v1_Remembered_fields &gadget_v1_Remembered_msg
 
 /* Maximum encoded size of messages (where known) */
+/* gadget_v1_Remembered_size depends on runtime parameters */
 #define GADGET_V1_GADGET_V1_GADGET_PB_H_MAX_SIZE gadget_v1_GadgetState_size
 #define gadget_v1_AdjustDimmerRequest_size       29
 #define gadget_v1_GadgetState_size               62

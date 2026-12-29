@@ -129,6 +129,13 @@ message Light {
   Color color = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
+// What the light remembers when its power is cut, each field on its own. No
+// method carries this message: the device library stores it.
+message Remembered {
+  // The color that a person chose last.
+  Light.Color color = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
 // The request to read the light.
 message GetLightRequest {
   // The name of the light. It is "light".

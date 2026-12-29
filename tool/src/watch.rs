@@ -85,7 +85,7 @@ pub fn watch(
     };
     let call = idf.idf_py(
         IdfVerb::Monitor,
-        &project.join(crate::build_idf::ENTRY),
+        &crate::build_idf::folder(&project),
         &out,
         &port,
     );

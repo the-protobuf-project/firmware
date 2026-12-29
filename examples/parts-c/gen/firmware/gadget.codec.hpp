@@ -18,6 +18,7 @@ namespace gadget::v1 {
 using GadgetState = ::gadget_v1_GadgetState;  ///< The message GadgetState, as nanopb made it.
 using GetGadgetStateRequest = ::gadget_v1_GetGadgetStateRequest;  ///< The message GetGadgetStateRequest, as nanopb made it.
 using AdjustDimmerRequest = ::gadget_v1_AdjustDimmerRequest;  ///< The message AdjustDimmerRequest, as nanopb made it.
+using Remembered = ::gadget_v1_Remembered;  ///< The message Remembered, as nanopb made it.
 }  // namespace gadget::v1
 
 #include "gadget/v1/Gadget.service.hpp"  // Link's output, role=device; its bounds are used below

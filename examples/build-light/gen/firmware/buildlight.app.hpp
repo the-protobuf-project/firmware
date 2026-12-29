@@ -15,22 +15,41 @@
 
 #include "buildlight.codec.hpp"
 #include "buildlight.wiring.hpp"
+#include "buildlight.remembered.hpp"
 #include "tpp/firmware.hpp"
+#if TPP_LINK_SECURITY  // config/encryption.ini: enabled = yes
+#include "firmware_build.h"  // TPP_FW_LINK_KEY_ID
+#include "tpp/firmware/encryption.hpp"
+#endif
 
 namespace buildlight::v1 {
 
 /// The sizes of the link of the device, from the numbers Link generated for the service BuildLight. The link is a serial line: a byte stream.
 inline constexpr tpp::link::Limits kLimits{.max_packet = 244, .mtu = 244, .channels = buildlight_table::kChannelsNeeded, .max_message = link::BuildLight::kMaxMessage,
                                            .rx_slots = 1, .tx_slots = 1, .max_calls = 3, .handlers = link::BuildLight::kHandlersNeeded, .stream = true,
-                                           .stream_window = 0, .parked = 3};
+                                           .stream_window = 0, .parked = 3, .secure = TPP_LINK_SECURITY != 0};
 static_assert(link::BuildLight::Fits(kLimits), "the limits must fit the service");
 
 /// The memory of the link of the device: no heap.
 using Store = tpp::link::Storage<kLimits>;
 
+#if TPP_LINK_SECURITY
+/// The key of the link: its number from config/encryption.ini, and 32 bytes that the build takes from link-key.local. Whoever can read the flash of the device can read them.
+inline constexpr tpp::fw::LinkKey kLinkKey{.id = TPP_FW_LINK_KEY_ID, .bytes = tpp_fw_link_key};
+#endif
+
+/// Link's own protection with the key of this device; empty when config/encryption.ini says enabled = no.
+inline tpp::link::Security LinkSecurity() {
+#if TPP_LINK_SECURITY
+  return tpp::fw::Encrypted(kLinkKey);
+#else
+  return {};
+#endif
+}
+
 /// What Link needs to know about this side: the names, the schema digest and the protobuf codec of the payloads.
 inline tpp::link::Config LinkConfig() {
-  return tpp::link::Config{.names = buildlight_table::kNames, .schema_digest = buildlight_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}};
+  return tpp::link::Config{.names = buildlight_table::kNames, .schema_digest = buildlight_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}, .security = LinkSecurity()};
 }
 
 /// The parts of buildlight, as the wiring file wires them.
@@ -43,6 +62,8 @@ template <class App>
 class BuildlightApp : public tpp::fw::AppBase<App> {
  public:
   Parts parts;  ///< The parts, for the owner's methods.
+  tpp::fw::Store store;  ///< Values that survive a restart.
+  ::buildlight::RememberedValues remembered{store};  ///< What comes back after a power cut, by name: remembered.NAME.get(value), .keep(value) and .forget(). It is read before started().
 
   /// Gives the runner the wiring table and the parts. Needs no link. Ok, or why not.
   tpp::link::Status wire(tpp::fw::Runner& runner) {
@@ -83,6 +104,7 @@ class BuildlightApp : public tpp::fw::AppBase<App> {
         });
       });
     }
+    remembered.color.load(runner);
     return st ? this->bind_runner(conn, runner) : st;
   }
 

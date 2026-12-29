@@ -32,6 +32,7 @@ mod build;
 mod build_arduino;
 #[cfg(test)]
 mod build_arduino_tests;
+mod build_gateway;
 mod build_host;
 mod build_idf;
 #[cfg(test)]
@@ -76,6 +77,9 @@ mod flash_write;
 mod fsx;
 #[cfg(test)]
 mod fsx_tests;
+mod gateway_step;
+#[cfg(test)]
+mod gateway_tests;
 mod generate;
 #[cfg(test)]
 mod generate_tests;
@@ -87,7 +91,17 @@ mod idf_env;
 mod idf_image;
 #[cfg(test)]
 mod idf_image_tests;
+mod key;
+#[cfg(test)]
+mod key_tests;
+mod layout;
+#[cfg(test)]
+mod layout_tests;
 mod link_step;
+mod new;
+mod new_files;
+#[cfg(test)]
+mod new_tests;
 mod partitions;
 mod ports;
 mod probe;
@@ -97,11 +111,16 @@ mod run;
 mod said;
 #[cfg(test)]
 mod said_tests;
+#[cfg(test)]
+mod shell_tests;
 mod specs;
 mod specs_arduino;
 mod specs_build;
+mod specs_gateway;
 mod stage;
 mod standard;
+mod template;
+mod test_run;
 #[cfg(test)]
 mod testutil;
 mod usage;
@@ -141,11 +160,14 @@ fn real_main(args: &[String]) -> u8 {
             println!("fw {}", env!("CARGO_PKG_VERSION"));
             return 0;
         }
+        Cmd::New => new::run(&a, exe_dir, &env),
+        Cmd::Test => test_run::run(&a, exe_dir, &env),
         Cmd::Generate => generate::run(&a, exe_dir, &env),
         Cmd::Check => check::run(&a, exe_dir, &env),
         Cmd::Build => build::run(&a, exe_dir, &env),
         Cmd::Flash => flash::run(&a, exe_dir, &env),
         Cmd::Watch => watch::run(&a, exe_dir, &env),
+        Cmd::KeyNew => key::new(&a),
     };
     match done {
         Ok(code) => u8::try_from(code).unwrap_or(2),

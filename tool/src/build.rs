@@ -110,6 +110,12 @@ pub fn make(
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
     let out: PathBuf = project.join("build").join(&name);
     real(&project, &out)?;
+    crate::key::ready(
+        &project,
+        &out,
+        protoc_gen_firmware::encryption::is_on(&wiring),
+        say,
+    )?;
     let info = match framework.as_str() {
         "host" => {
             let tools = find(&["cmake"], &a.flags, &w)?;
@@ -121,7 +127,8 @@ pub fn make(
             let tools = find(&ids, &a.flags, &w)?;
             let mut defines = defines(&tools);
             variant.define(&mut defines);
-            let entry = project.join(build_idf::ENTRY);
+            defines.extend(wiring.config.iter().flat_map(|c| c.defines()));
+            let entry = build_idf::folder(&project);
             let job = build_idf::Job {
                 project: &project,
                 name: &wiring.name,
@@ -150,6 +157,9 @@ pub fn make(
 
 /// Runs `fw build`. Returns the exit code.
 pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String>) -> R<i32> {
+    if a.gateway {
+        return crate::build_gateway::run(a, exe_dir, env);
+    }
     let gate = generate_gate(exe_dir, env);
     match make(a, exe_dir, env, &gate, a.image, &mut Say::new(true))? {
         Built::Done(_) => Ok(0),

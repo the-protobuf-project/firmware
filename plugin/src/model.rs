@@ -2,6 +2,7 @@
 //! checks the shape (keys, kinds of value); check.rs holds the rules about the
 //! wiring.
 
+use crate::config::Config;
 use crate::error::Loc;
 
 /// A value and the place it was written.
@@ -82,7 +83,7 @@ pub struct Build {
     pub board: At<String>,
     /// The framework, such as esp-idf.
     pub framework: At<String>,
-    /// The transports: serial, usb, bluetooth, memory, udp.
+    /// The transports: serial, usb, bluetooth, memory, udp. Empty in a project with config/.
     pub transports: Vec<At<String>>,
 }
 
@@ -148,6 +149,8 @@ pub struct Wiring {
     pub parts: Vec<Part>,
     /// The button that gives up the claim, when the claim is on (claim:).
     pub claim: Option<At<String>>,
+    /// The number of the pre-shared key, when Link protects the link (encryption:); None is a plain link.
+    pub encryption: Option<At<u8>>,
     /// The defaults of the settings, in the order of the file.
     pub settings: Vec<Setting>,
     /// The development switches.
@@ -158,4 +161,8 @@ pub struct Wiring {
     pub device_service: bool,
     /// The Arduino libraries of the project (libraries:); a project that lists one builds only for Arduino.
     pub libraries: Vec<At<String>>,
+    /// gateway: true when a program for a backend is generated: gRPC on one side, the serial port of the device on the other.
+    pub gateway: At<bool>,
+    /// The ini files of config/, when the project has that folder: they say how Link reaches the device, and not firmware.yaml.
+    pub config: Option<Config>,
 }

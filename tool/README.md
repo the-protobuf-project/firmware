@@ -8,14 +8,18 @@ Status: **generate, check and build are real** (written, tested on this computer
 `build` also built a real ESP-IDF image to the ELF, offline, once, and the image of
 `examples/blink-arduino` with Arduino). **Stages 2 to 6 of `flash` (find, security,
 compare, save, the look into `nvs`) ran on a real ESP32-S3; its write as it is now and `watch` have not:
-they are tested with fake vendor programs only** (see "Tested with fakes only, and what ran on a board" below). `new` does not exist yet.
+they are tested with fake vendor programs only** (see "Tested with fakes only, and what ran on a board" below).
 
 ```console
+$ fw new NAME [--board esp32s3] [--language cpp|c] [--framework esp-idf|arduino] [--gateway] [--project DIR] [TOOL FLAGS]
 $ fw generate [--project DIR] [--check] [--update-lock] [--release] [TOOL FLAGS]
 $ fw check    [--project DIR] [--release] [--runtime DIR]
 $ fw build    [--project DIR] [--build NAME] [--release] [--image] [TOOL FLAGS]
+$ fw build    --gateway [--project DIR] [--release] [TOOL FLAGS]
+$ fw test     [--project DIR] [TOOL FLAGS]
 $ fw flash    [--project DIR] [--build NAME] [--port P] [--dry-run] [--yes] [--lose-owner-and-settings] [--release] [TOOL FLAGS]
 $ fw watch    [--project DIR] [--build NAME] [--port P] [--dry-run] [TOOL FLAGS]
+$ fw key new  [--project DIR]
 $ fw help | fw version
 ```
 
@@ -25,7 +29,19 @@ $ fw help | fw version
 
 One `fw generate` runs six steps in order and writes nothing until all have worked; build, flash and watch follow.
 
-Every command but `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
+Every command but `new`, `test`, `key`, `help` and `version` also takes `--wiring firmware.NAME.yaml`: see "Two builds of one project".
+
+## fw new and fw test
+
+`fw new NAME` writes the files of the owner into a new folder, then runs `fw generate --update-lock` there. [A new project](../docs/new-project.md) is the page for users.
+
+- The texts are in `template/`: `project/` has the files of the owner, `build/` the build files that `fw generate` writes. They are nowhere else.
+- A project with the folder `config/` gets its build files from `fw generate`: `platformio.ini`, `CMakeLists.txt`, `src/` and `host/CMakeLists.txt`, and
+  `gen/build/`. `--check` compares them too. They hold no value of `config/`, so an edit there needs no generation. `--wiring` is refused in such a project.
+- The keys of `config/` are one table in the plugin (`src/config_topics.rs`). The lines of `platformio.ini` and the checks in `gen/build/firmware.cmake` are made from it. A new topic
+  is a new row there (with the values for a project that has no such file yet), a new file in `template/project/config/` and its use in `template/build/firmware.cmake`.
+- `fw test` runs the check, builds `host/` into `build/host` (the tests, `NAME_device` and its client `NAME_ctl`) and runs the tests of `test/*.cpp`. It needs `TPP_RUNTIME`.
+  When the project has `test/more.cmake`, the build takes it in at its end: other programs and tests that run them (`examples/build-light`).
 
 ## fw generate
 
@@ -42,7 +58,8 @@ options. It writes nothing until every step has worked:
    `link.yaml` made from the project's own (services read from the proto);
 5. nanopb's generator (Python, called, not rewritten) into `gen/nanopb`;
 6. `protoc-gen-firmware` with `wiring=`, `contract=` and `runtime=`: the
-   wiring table `gen/firmware/NAME.wiring.hpp`.
+   wiring table `gen/firmware/NAME.wiring.hpp`, the application base, the entries and
+   the command-line client `gen/host/NAME.ctl.cpp`.
 
 A project with `device_service: true` also gets nanopb's structs for the standard protos. If it has no
 `proto:`, it needs no `link.yaml` and no `link.lock` either: the standard ones (`TPP_FW_PROTO`) are used, with
@@ -109,11 +126,21 @@ $ fw build [--project DIR] [--build NAME] [--release] [--image]
      `fw flash` does it by itself. See "The esptool question".
    - `--release` adds `esp-idf/sdkconfig.release` to the defaults, if the project has it.
 
-**The project's entry is not written by `fw`.** `fw build` expects the CMake project of
+**In a project without `config/`, the CMake project is not written by `fw`.** `fw build` then expects the CMake project of
 the image at `DIR/esp-idf/CMakeLists.txt` (with `sdkconfig.defaults` beside it) and, for
 the computer build, `DIR/host/CMakeLists.txt`. A missing one is one message with the
-path. (The design says `fw` writes an entry into `build/`; the owner's CMake files are
-another worker's, so this is the convention until that is settled.)
+path. With `config/`, the CMake project is the project folder itself, and `fw generate` writes it.
+
+## The gateway
+
+With `gateway: true` in `firmware.yaml` a backend can call the device with gRPC. Nothing of it is written by hand ([the design](../docs/design/gateway.md)).
+
+- `fw generate` writes the Rust program `gen/gateway/` in one more step. `kiln` compiles the proto and runs `protoc-gen-service`, which writes the server; `protoc-gen-firmware` wrote the table and the
+  handlers; the rest, `Cargo.lock` included, is `template/gateway/`. Only such a project needs `kiln` and `protoc-gen-service`.
+- `fw build --gateway` makes `build/link-host`, a link to `firmware/gateway/link-host` of your runtime-cpp, and runs `cargo build --locked`. The program is `build/gateway/debug/NAME_gateway`, with
+  `--release` in `build/gateway/release/`. **The first build downloads crates** from crates.io and one fixed commit of runtime-rs; every version is in `Cargo.lock`.
+- `NAME_gateway LISTEN_PORT SERIAL_PORT` listens on 127.0.0.1 only. A configuration with another address and no certificate is refused.
+- To change the commit of runtime-rs, change `REV` in `src/gateway_step.rs` and the lock in `template/gateway/` together; a test compares them.
 
 ## Two builds of one project
 
@@ -121,7 +148,18 @@ A project can have a second wiring file beside `firmware.yaml`, for example `fir
 
 - Its files of `firmware/` go into `gen-bluetooth/`. The rest of `gen/` and `link.lock` are shared: they must be the same for both, and are written only without `--wiring`.
 - It is built into `build/BOARD-FRAMEWORK-bluetooth/`, with `esp-idf/sdkconfig.bluetooth` read after `sdkconfig.defaults`. The CMake variable `TPP_FW_GEN` says which folder has the entry.
-- Only ESP-IDF builds can do this today. `examples/build-light` is one.
+- Only ESP-IDF builds can do this today. No example does: a project with `config/` has one key for it instead.
+- A NAME of several words also takes the settings of its first words: `bluetooth-encrypted` reads `sdkconfig.bluetooth`, then `sdkconfig.bluetooth-encrypted`; a file that is not there is left out.
+
+## fw key new
+
+Makes the key of a device with encryption (`config/encryption.ini`, or `encryption:` in `firmware.yaml`): 32 bytes from the random generator of the operating system, as 64 hex digits in `DIR/link-key.local`.
+
+- Only you can read the file (mode 0600), and the command adds it to the project's `.gitignore` when no line covers it. It never prints the key and never replaces a file that is there.
+- `fw build` stops without it and names this command. The key goes into the image through a file below `build/`, never through `gen/`.
+- In a project with `config/`, the build folders of an older key are removed, those of PlatformIO too. A build with encryption off removes every build folder that held a key. Saved copies of the flash stay.
+- Give the phone or the computer the same file and the same `key_id`. Use one key for one device.
+- **Whoever can read the flash can read the key**, and so can whoever has the image, the folder `build/` or a copy that `fw flash` saved. There is no flash encryption, and Link's design has had no independent review.
 
 ## Arduino
 
@@ -313,6 +351,9 @@ it is for, the variable to set.
 | `--arduino-esptool` | `TPP_ARDUINO_ESPTOOL` | the folder with the program `esptool` (needed with `--arduino-core`) | none |
 | `--arduino-options` | `TPP_ARDUINO_OPTIONS` | board options, `KEY=VALUE` with commas (optional) | none |
 | `--arduino-libraries` | `TPP_ARDUINO_LIBRARIES` | a folder of Arduino libraries (optional) | none |
+| `--kiln` | `TPP_KILN` | kiln, for a project with a gateway | PATH |
+| `--protoc-gen-service` | `TPP_PROTOC_GEN_SERVICE` | the plugin of the service repository, for a project with a gateway | beside `fw`, PATH |
+| `--cargo` | `TPP_CARGO` | cargo, for `fw build --gateway` | PATH |
 
 `TPP_SCRATCH` names the scratch folder (default: one in the temporary folder).
 Exit codes: 0 fine, 1 findings or stale files, 2 a wrong call or a failure.
@@ -332,7 +373,8 @@ vendor programs into a temporary folder.
 
 ## What is not there yet
 
-- `fw new`.
+- A gateway for a device with encryption, or over Bluetooth.
+- `fw new` for another board than the ESP32-S3, and `config/` for Arduino.
 - Anything but esp32s3 with esp-idf or arduino (and host) in `build` and `flash`: Pico, Zephyr.
 - `fw watch` for an Arduino build.
 - The SHA-256 of the backup (the design asks for it); the size check is done.

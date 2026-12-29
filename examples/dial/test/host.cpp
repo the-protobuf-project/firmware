@@ -5,7 +5,8 @@ namespace dial_test {
 namespace hl = tpp::firmware::v1::host_link;
 
 bool Host::Start(tpp::link::memory::End end) {
-  const tpp::link::Config settings{.names = dial_host_table::kNames, .schema_digest = dial_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}};
+  const tpp::link::Config settings{.names = dial_host_table::kNames, .schema_digest = dial_host_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf},
+                                    .security = ::dial::v1::LinkSecurity()};  // the key of the device, when config/encryption.ini says yes
   auto made = tpp::link::memory::Use(store_, end, settings);
   if (!made) return false;
   conn_ = made.value();

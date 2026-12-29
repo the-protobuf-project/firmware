@@ -10,7 +10,8 @@ const blink_handlers blink_app_handlers = {.get_led = get_led, .switch_led = swi
 A method left out of the table is answered "not implemented". A function returns 0, or a status of `tpp/link/codes.h` (`TPP_LINK_STATUS_...`). `started`, `link_up` and
 `link_lost` are optional entries. `app->parts` has the wired parts and `app->runner` the alarms and posted records; the functions are in `tpp/firmware/app.h`.
 
-**Nothing has run on a board.** The tests ran on a computer; the ESP32-S3 image compiles and links.
+**It ran on a board**, an ESP32-S3 with its LED on GPIO 48, over USB, on 28 December 2026: it answered get, on and off. That was a copy with `pin: 48` and `transports: [usb]`, built before the changes of that evening.
+The project as it is here compiles and links for the ESP32-S3, and its tests ran on a computer.
 
 ## How it works
 

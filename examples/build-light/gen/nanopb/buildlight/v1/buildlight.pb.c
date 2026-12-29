@@ -12,6 +12,9 @@ PB_BIND(buildlight_v1_Light, buildlight_v1_Light, AUTO)
 PB_BIND(buildlight_v1_Light_Color, buildlight_v1_Light_Color, AUTO)
 
 
+PB_BIND(buildlight_v1_Remembered, buildlight_v1_Remembered, AUTO)
+
+
 PB_BIND(buildlight_v1_GetLightRequest, buildlight_v1_GetLightRequest, AUTO)
 
 

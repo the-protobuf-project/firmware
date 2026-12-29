@@ -7,6 +7,10 @@ use std::path::PathBuf;
 /// The command to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cmd {
+    /// `fw new`: write a new project.
+    New,
+    /// `fw test`: build the project for this computer and run its tests.
+    Test,
     /// `fw generate`: make gen/ (and link.lock when asked).
     Generate,
     /// `fw check`: read firmware.yaml and print every finding.
@@ -17,6 +21,8 @@ pub enum Cmd {
     Flash,
     /// `fw watch`: show the board's console.
     Watch,
+    /// `fw key new`: make the key of a device with encryption.
+    KeyNew,
     /// `fw help`: print the usage.
     Help,
     /// `fw version`: print the version.
@@ -48,7 +54,9 @@ pub struct Args {
     pub lose: bool,
     /// `--image`: also make the flashable image (ESP-IDF's own bin step).
     pub image: bool,
-    /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...), and `wiring` (variant.rs).
+    /// `--gateway`: build the gateway of the project and not its firmware; for `fw new`, a project that has one.
+    pub gateway: bool,
+    /// The tool flags given, by id (`protoc`, `nanopb-dir`, ...), `wiring` (variant.rs), and those of `fw new` (new.rs).
     pub flags: BTreeMap<String, String>,
 }
 
@@ -64,16 +72,22 @@ fn split(word: &str) -> (&str, Option<&str>) {
 pub fn parse(args: &[String]) -> Result<Args, String> {
     let mut it = args.iter();
     let cmd = match it.next().map(String::as_str) {
+        Some("new") => Cmd::New,
+        Some("test") => Cmd::Test,
         Some("generate") => Cmd::Generate,
         Some("check") => Cmd::Check,
         Some("build") => Cmd::Build,
         Some("flash") => Cmd::Flash,
         Some("watch") => Cmd::Watch,
+        Some("key") => match it.next().map(String::as_str) {
+            Some("new") => Cmd::KeyNew,
+            _ => return Err("the command is `fw key new`.".into()),
+        },
         None | Some("help" | "--help" | "-h") => Cmd::Help,
         Some("version" | "--version" | "-V") => Cmd::Version,
         Some(other) => {
             return Err(format!(
-                "unknown command `{other}`. The commands are generate, check, build, flash, watch, help, version."
+                "unknown command `{other}`. The commands are new, generate, check, build, test, flash, watch, key new, help, version."
             ));
         }
     };
@@ -89,9 +103,14 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         yes: false,
         lose: false,
         image: false,
+        gateway: false,
         flags: BTreeMap::new(),
     };
     while let Some(word) = it.next() {
+        if cmd == Cmd::New && !word.starts_with("--") && !a.flags.contains_key("name") {
+            a.flags.insert("name".into(), word.clone());
+            continue;
+        }
         let (name, inline) = split(word);
         let name = name
             .strip_prefix("--")
@@ -137,11 +156,18 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 on(cmd == Cmd::Build)?;
                 a.image = true
             }
+            "gateway" => {
+                on(matches!(cmd, Cmd::Build | Cmd::New))?;
+                a.gateway = true
+            }
             _ => {
                 let known = match name {
                     "build" => matches!(cmd, Cmd::Build | Cmd::Flash | Cmd::Watch),
                     "port" => matches!(cmd, Cmd::Flash | Cmd::Watch),
-                    n => ["project", "wiring"].contains(&n) || spec(n).is_some(),
+                    "board" | "language" | "framework" => cmd == Cmd::New,
+                    "wiring" => !matches!(cmd, Cmd::New | Cmd::Test | Cmd::KeyNew),
+                    "project" => true,
+                    n => cmd != Cmd::KeyNew && spec(n).is_some(),
                 };
                 if !known || matches!(cmd, Cmd::Help | Cmd::Version) {
                     return Err(format!("unknown flag `--{name}`. Run `fw help`."));

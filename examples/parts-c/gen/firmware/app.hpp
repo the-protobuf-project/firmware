@@ -22,6 +22,9 @@ struct App : gadget::v1::GadgetApp<App> {
     c_.parts.button = tpp::fw::CHandle(parts.button);
     c_.parts.sensor = tpp::fw::CHandle(parts.sensor);
     c_.parts.dimmer = tpp::fw::CHandle(parts.dimmer);
+    c_.remembered.presses = tpp::fw::CHandle(remembered.presses);
+    c_.remembered.label = tpp::fw::CHandle(remembered.label);
+    c_.remembered.state = tpp::fw::CHandle(remembered.state);
   }
   App(const App&) = delete;             ///< Not copyable: the C handles point into it.
   App& operator=(const App&) = delete;  ///< Not assignable.

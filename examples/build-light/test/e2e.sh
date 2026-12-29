@@ -1,12 +1,13 @@
 #!/bin/sh
-# End-to-end test on this computer: the real buildlight_device and the real light_ctl on the two ends of a pair of pseudo-terminals (pty_wire joins them).
-# Usage: e2e.sh BUILDLIGHT_DEVICE LIGHT_CTL PTY_WIRE
+# End-to-end test on this computer: the real buildlight_device and the generated buildlight_ctl on the two ends of a pair of pseudo-terminals (pty_wire joins them).
+# Usage: e2e.sh BUILDLIGHT_DEVICE BUILDLIGHT_CTL PTY_WIRE [KEY_FILE]   (KEY_FILE: of a device with encryption)
 set -u
-DEVICE=$1; CTL=$2; WIRE=$3
+DEVICE=$1; PROGRAM=$2; WIRE=$3; KEY=${4:-}
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/buildlight-e2e.XXXXXX")
 PIDS=""
 trap 'kill $PIDS 2>/dev/null; rm -rf "$DIR"' EXIT INT TERM
 fail() { echo "FAIL: $*" >&2; exit 1; }
+ctl() { if [ -n "$KEY" ]; then "$PROGRAM" --key-file "$KEY" "$@"; else "$PROGRAM" "$@"; fi; }
 
 # Starts a wire (mode as the argument of pty_wire, or none); sets A and B to its two slave paths.
 start_wire() {
@@ -18,12 +19,16 @@ start_wire() {
   read A B < "$DIR/wire.out" || fail "pty_wire gave no ports"
 }
 
-# Runs light_ctl on B with one command, leaves at once, and checks its output line.
+# Runs one command on B, leaves at once, and checks the line it prints; name and build are always the same here.
 expect() {
-  out=$("$CTL" "$B" $1 0 2>"$DIR/err") || fail "light_ctl $1: $(cat "$DIR/err")"
-  [ "$out" = "$2" ] || fail "light_ctl $1 said '$out', wanted '$2'"
+  out=$(ctl "$B" $1 2>"$DIR/err") || fail "$1: $(cat "$DIR/err")"
+  [ "$out" = "{\"name\":\"light\",$2}" ] || fail "$1 said '$out', wanted $2"
   echo "ok: $1 -> $out"
 }
+report() { expect "report-build --phase $1 --build e2e" "\"phase\":\"$1\",\"build\":\"e2e\""; }
+color() { expect "$1" "\"phase\":\"CLEARED\",\"build\":\"\",\"color\":{\"hue_degrees\":$2,\"saturation_percent\":$3,\"brightness_percent\":$4}"; }
+choose() { color "show-color --color.hue_degrees $1 --color.saturation-percent=$2 --color.brightness_percent $3" $1 $2 $3; }
+dark() { expect get-light '"phase":"CLEARED","build":""'; }
 
 for mode in "" "--garbage"; do
   echo "== wire $mode"
@@ -31,15 +36,18 @@ for mode in "" "--garbage"; do
   "$DEVICE" "$A" 2>"$DIR/dev.err" &
   DPID=$!
   PIDS="$PIDS $DPID"
-  expect get "light cleared"
-  expect running "light running"
-  expect passed "light passed"
-  expect failed "light failed"
-  expect clear "light cleared"
-  expect "color 200 40 60" "light color 200 40 60"
-  expect "color 0 100 100" "light color 0 100 100"
-  expect passed "light passed"
-  expect get "light cleared"  # another program is another computer: the device forgot the report when the last one left
+  dark
+  report RUNNING
+  report PASSED
+  report FAILED
+  report CLEARED
+  choose 200 40 60
+  choose 0 100 100
+  report PASSED
+  color get-light 0 100 100  # another program is another computer: the device forgot the report when the last one left, and not the color that a person chose
+  report CLEARED
+  report PASSED
+  dark
   kill $DPID 2>/dev/null
 done
 
@@ -48,16 +56,27 @@ start_wire ""
 "$DEVICE" "$A" 2>"$DIR/dev.err" &
 PIDS="$PIDS $!"
 t0=$(date +%s)
-"$CTL" "$B" running 2 > /dev/null || fail "light_ctl running 2 failed"
-[ $(($(date +%s) - t0)) -ge 2 ] || fail "light_ctl left too early"
+ctl --stay 2 "$B" report-build --phase RUNNING > /dev/null || fail "report-build with --stay 2 failed"
+[ $(($(date +%s) - t0)) -ge 2 ] || fail "it left too early"
+
+echo "== the device refuses"
+if ctl "$B" show-color --color.hue_degrees 360 >"$DIR/out" 2>"$DIR/err"; then fail "a hue of 360 was taken"; fi
+grep -q "the call ended with INVALID_ARGUMENT" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
+if ctl "$B" get-light --name lamp 2>"$DIR/err"; then fail "another name was taken"; fi
 
 echo "== wrong calls and nobody there"
-for args in "" "$B" "$B on" "$B passed x" "$B passed -1" "$B passed 99999999" "$B passed 1 2" "$B color" "$B color 360" "$B color -1" "$B color 10 50" "$B color 10 101 50" "$B color 10 50 101" "$B color 10 50 50 x" "$B color 1 2 3 4 5"; do
-  "$CTL" $args 2>/dev/null; [ $? -eq 2 ] || fail "light_ctl $args did not say how it is called"
+"$PROGRAM" 2>/dev/null; [ $? -eq 2 ] || fail "no words at all"
+for args in "" "on" "get-light x" "get-light --phase PASSED" "report-build --phase GREEN" "report-build --phase" "report-build --build a-name-that-is-longer-than-the-32-bytes" \
+            "show-color --color 5" "show-color --color.hue_degrees x" "show-color --color.hue_degrees 99999999999" "show-color --color.hue_degrees.x 1"; do
+  ctl "$B" $args 2>/dev/null; [ $? -eq 2 ] || fail "$args did not say how it is called"
 done
+ctl --stay x "$B" get-light 2>/dev/null; [ $? -eq 2 ] || fail "--stay x was taken"
+"$PROGRAM" help show-color | grep -q -- "--color.hue_degrees NUMBER" || fail "the help lacks a field"
+"$PROGRAM" --key-file "$DIR/none" "$B" get-light 2>"$DIR/err"; [ $? -eq 2 ] || fail "it took a key file that is missing"
+grep -q "without encryption\|cannot read the key file" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
 start_wire "--solo"
-if "$CTL" "$B" get >"$DIR/out" 2>"$DIR/err"; then fail "light_ctl succeeded with no device"; fi
+if ctl "$B" get-light >"$DIR/out" 2>"$DIR/err"; then fail "it succeeded with no device"; fi
 grep -q "nothing answered" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
-if "$CTL" "$DIR/no-such-port" get 2>"$DIR/err"; then fail "light_ctl opened a missing port"; fi
+if ctl "$DIR/no-such-port" get-light 2>"$DIR/err"; then fail "it opened a missing port"; fi
 grep -q "cannot open the port" "$DIR/err" || fail "no clear sentence: $(cat "$DIR/err")"
 echo "PASS"

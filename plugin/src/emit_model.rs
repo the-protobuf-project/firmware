@@ -65,6 +65,8 @@ pub struct Proj {
     pub parts: Vec<PartDecl>,
     /// The settings, when the device has any (emit_run.rs fills it).
     pub settings: Option<crate::emit_c_settings::Decl>,
+    /// What the device remembers over a power cut (emit_run.rs fills it).
+    pub remembered: Vec<crate::remembered::Value>,
     /// The language of the owner's code.
     pub language: Language,
     /// True when the device answers the standard service (device_service: true).

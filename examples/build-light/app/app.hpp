@@ -7,6 +7,7 @@
 /// The owner's application: it shows the last report on the RGB LED, and stops showing it when the computer is gone.
 struct App : buildlight::v1::BuildlightApp<App> {
   using Light = buildlight::v1::Light;  ///< The message Light.
+  using Color = decltype(Light::color);  ///< Its colour: hue, saturation, brightness.
   using Colour = tpp::fw::Colour;       ///< How much red, green and blue light, 0 to 255.
   static constexpr Colour kBreathLow{0, 0, 20}, kBreathHigh{0, 0, 90};  ///< Running: blue looks dimmer than the others, so it gets more.
   static constexpr Colour kGreen{0, 28, 0}, kRed{44, 0, 0};             ///< Passed and failed.
@@ -19,17 +20,27 @@ struct App : buildlight::v1::BuildlightApp<App> {
 
   /// The device has started: nobody is there yet. It asks for the computer all the time, to notice when it is gone without a word.
   void started() { runner().check_peer(true); link_lost(); }
-  /// The computer is there and has said nothing: dark.
-  void link_up() { glow.to(runner(), tpp::fw::kDark, 1000); }
+  /// The computer is there and has said nothing: dark, or the colour that a person chose.
+  void link_up() { if (!light.has_color) glow.to(runner(), tpp::fw::kDark, 1000); }
   /// Forgets the report and the chosen colour.
   void forget() {
     light = buildlight_v1_Light_init_zero;
     light.phase = buildlight_v1_Light_Phase_CLEARED;
   }
-  /// The computer is gone: what it said may be wrong by now, so the light forgets it.
+  /// The computer is gone: what it said of a build may be wrong by now, so the light forgets it. A colour that a person chose is still their choice.
   void link_lost() {
     forget();
-    glow.to(runner(), kAlone, 1000);
+    light.has_color = remembered.color.get(light.color);  // it comes back after a power cut too: the message Remembered of the proto
+    glow.to(runner(), light.has_color ? Shown(light.color) : kAlone, 1000);
+  }
+  /// True when the numbers of a colour are in their ranges.
+  static bool Good(const Color& c) {
+    const auto within = [](std::int32_t number, std::int32_t most) { return number >= 0 && number <= most; };
+    return within(c.hue_degrees, 359) && within(c.saturation_percent, 100) && within(c.brightness_percent, 100);
+  }
+  /// What the LED shows for a good colour.
+  static Colour Shown(const Color& c) {
+    return tpp::fw::FromHsv(static_cast<std::uint32_t>(c.hue_degrees), static_cast<std::uint32_t>(c.saturation_percent), static_cast<std::uint32_t>(c.brightness_percent), kFull);
   }
 
   /// Answers GetLight.
@@ -53,6 +64,7 @@ struct App : buildlight::v1::BuildlightApp<App> {
         default: return tpp::link::Rpc::InvalidArgument;
       }
     }
+    if (phase == buildlight_v1_Light_Phase_CLEARED) remembered.color.forget();  // a report covers the colour for a while; "clear" ends it
     light.phase = report.phase;
     light.has_color = false;
     std::memcpy(light.build, report.build, sizeof light.build);
@@ -63,18 +75,18 @@ struct App : buildlight::v1::BuildlightApp<App> {
   /// Answers ShowColor: goes to the colour that a person chose, and forgets the last report.
   tpp::link::Rpc ShowColor(const buildlight::v1::ShowColorRequest& request, Light& out) {
     const auto& c = request.color;
-    const auto within = [](std::int32_t number, std::int32_t most) { return number >= 0 && number <= most; };
-    if (!request.has_color || !within(c.hue_degrees, 359) || !within(c.saturation_percent, 100) || !within(c.brightness_percent, 100)) return tpp::link::Rpc::InvalidArgument;
+    if (!request.has_color || !Good(c)) return tpp::link::Rpc::InvalidArgument;
     const Light before = light;
     forget();
     light.has_color = true;
     light.color = c;
+    remembered.color.keep(c);
     if (!before.has_color || std::memcmp(&before.color, &c, sizeof c) != 0) {
       const std::uint64_t now = runner().now();
       const std::uint64_t gap = before.has_color ? now - chosen_at : UINT64_MAX;
       // A finger on a slider changes it many times a second: follow it closely, from the colour of this moment. Twice the gap: slower would lag, faster would move in steps.
       const std::uint32_t ms = gap < 400 ? std::clamp<std::uint32_t>(static_cast<std::uint32_t>(2 * gap), 50, 150) : 600;
-      glow.to(runner(), tpp::fw::FromHsv(static_cast<std::uint32_t>(c.hue_degrees), static_cast<std::uint32_t>(c.saturation_percent), static_cast<std::uint32_t>(c.brightness_percent), kFull), ms);
+      glow.to(runner(), Shown(c), ms);
       chosen_at = now;
     }
     GetLight({}, out);

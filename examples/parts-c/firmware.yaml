@@ -6,7 +6,6 @@ language: c             # app/app.c is plain C; without this line the owner writ
 build:
   board: esp32s3
   framework: esp-idf
-  transports: [serial]
 wiring:
   button:
     part: button

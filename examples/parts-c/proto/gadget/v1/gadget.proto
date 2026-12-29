@@ -100,3 +100,19 @@ message AdjustDimmerRequest {
     (buf.validate.field).int32.lte = 1000
   ];
 }
+
+// What the gadget remembers when its power is cut, each field on its own. Only
+// the second application of the tests uses it (test/small_app.c).
+message Remembered {
+  // How many times the button was pressed.
+  int32 presses = 1 [(google.api.field_behavior) = OPTIONAL];
+
+  // Who pressed it.
+  string label = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // The last answer.
+  GadgetState state = 3 [(google.api.field_behavior) = OPTIONAL];
+}

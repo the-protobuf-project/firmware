@@ -12,6 +12,7 @@
 
 #include "gadget/v1/gadget.pb.h"
 #include "tpp/firmware/app.h"
+#include "tpp/firmware/remembered.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,11 +25,40 @@ typedef struct gadget_parts {
   tpp_fw_dimmer dimmer; /**< The part "dimmer". */
 } gadget_parts;
 
+/** What gadget remembers when its power is cut: the fields of the message Remembered. The functions gadget_remembered_* use them. */
+typedef struct gadget_remembered {
+  tpp_fw_remembered presses; /**< The field "presses". */
+  tpp_fw_remembered label; /**< The field "label". */
+  tpp_fw_remembered state; /**< The field "state". */
+} gadget_remembered;
+
 /** The application, given to every handler. There is one, and it lives as long as the program. */
 typedef struct gadget_app {
   gadget_parts parts; /**< The parts. */
+  gadget_remembered remembered; /**< What comes back after a power cut. */
   tpp_fw_runner *runner; /**< The runner, for alarms and posted records. */
 } gadget_app;
+
+/** Copies the remembered presses into *value. False, and *value as it was, when there is none. */
+static inline bool gadget_remembered_presses_get(const gadget_app *app, int32_t *value) { return tpp_fw_remembered_get(&app->remembered.presses, value, (uint32_t)sizeof *value); }
+/** Remembers presses from now on. The flash follows once it stood still for 2 s, and at most once in 10 s. 0 when it worked. */
+static inline int32_t gadget_remembered_presses_keep(const gadget_app *app, const int32_t *value) { return tpp_fw_remembered_keep(&app->remembered.presses, value, (uint32_t)sizeof *value); }
+/** Forgets presses. */
+static inline int32_t gadget_remembered_presses_forget(const gadget_app *app) { return tpp_fw_remembered_forget(&app->remembered.presses); }
+
+/** Copies the remembered label into *value. False, and *value as it was, when there is none. */
+static inline bool gadget_remembered_label_get(const gadget_app *app, char value[9]) { return tpp_fw_remembered_get(&app->remembered.label, value, 9u); }
+/** Remembers label from now on. The flash follows once it stood still for 2 s, and at most once in 10 s. INVALID_ARGUMENT when it is too long: then nothing changes. 0 when it worked. */
+static inline int32_t gadget_remembered_label_keep(const gadget_app *app, const char *value) { return tpp_fw_remembered_keep_text(&app->remembered.label, value); }
+/** Forgets label. */
+static inline int32_t gadget_remembered_label_forget(const gadget_app *app) { return tpp_fw_remembered_forget(&app->remembered.label); }
+
+/** Copies the remembered state into *value. False, and *value as it was, when there is none. */
+static inline bool gadget_remembered_state_get(const gadget_app *app, gadget_v1_GadgetState *value) { return tpp_fw_remembered_get(&app->remembered.state, value, (uint32_t)sizeof *value); }
+/** Remembers state from now on. The flash follows once it stood still for 2 s, and at most once in 10 s. 0 when it worked. */
+static inline int32_t gadget_remembered_state_keep(const gadget_app *app, const gadget_v1_GadgetState *value) { return tpp_fw_remembered_keep(&app->remembered.state, value, (uint32_t)sizeof *value); }
+/** Forgets state. */
+static inline int32_t gadget_remembered_state_forget(const gadget_app *app) { return tpp_fw_remembered_forget(&app->remembered.state); }
 
 /**
  * What the owner writes: one function for each method of Gadget, and optional ones for the life of the device and for each button. A method that is left out is answered "not implemented".

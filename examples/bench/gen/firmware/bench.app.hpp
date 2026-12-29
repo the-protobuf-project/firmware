@@ -14,21 +14,39 @@
 #include "bench.device.hpp"
 #include "bench.wiring.hpp"
 #include "tpp/firmware.hpp"
+#if TPP_LINK_SECURITY  // config/encryption.ini: enabled = yes
+#include "firmware_build.h"  // TPP_FW_LINK_KEY_ID
+#include "tpp/firmware/encryption.hpp"
+#endif
 
 namespace bench {
 
 /// The sizes of the link of the device, from the numbers Link generated for the whole table: the standard service Device is served too. The link is a serial line: a byte stream.
 inline constexpr tpp::link::Limits kLimits{.max_packet = 244, .mtu = 244, .channels = bench_table::kChannelsNeeded, .max_message = bench_table::kMaxMessage,
                                            .rx_slots = 1, .tx_slots = 1, .max_calls = 1, .handlers = bench_table::kHandlersNeeded, .stream = true,
-                                           .stream_window = 0, .parked = 1};
+                                           .stream_window = 0, .parked = 1, .secure = TPP_LINK_SECURITY != 0};
 static_assert(bench_table::Fits(kLimits), "the limits must fit the table");
 
 /// The memory of the link of the device: no heap.
 using Store = tpp::link::Storage<kLimits>;
 
+#if TPP_LINK_SECURITY
+/// The key of the link: its number from config/encryption.ini, and 32 bytes that the build takes from link-key.local. Whoever can read the flash of the device can read them.
+inline constexpr tpp::fw::LinkKey kLinkKey{.id = TPP_FW_LINK_KEY_ID, .bytes = tpp_fw_link_key};
+#endif
+
+/// Link's own protection with the key of this device; empty when config/encryption.ini says enabled = no.
+inline tpp::link::Security LinkSecurity() {
+#if TPP_LINK_SECURITY
+  return tpp::fw::Encrypted(kLinkKey);
+#else
+  return {};
+#endif
+}
+
 /// What Link needs to know about this side: the names, the schema digest and the protobuf codec of the payloads.
 inline tpp::link::Config LinkConfig() {
-  return tpp::link::Config{.names = bench_table::kNames, .schema_digest = bench_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}};
+  return tpp::link::Config{.names = bench_table::kNames, .schema_digest = bench_table::kSchemaDigest, .codecs = {tpp::link::Codec::Protobuf}, .security = LinkSecurity()};
 }
 
 /// The parts of bench, as the wiring file wires them.

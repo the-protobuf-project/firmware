@@ -72,20 +72,6 @@ TEST(Color, EndsWithAnyReportAlsoWithClearAndWithTheSamePhaseAsBefore) {
   }
 }
 
-TEST(Color, IsForgottenWithTheComputer) {
-  Colors r;
-  ASSERT_TRUE(r.Go() && r.Choose(120, 100, 100));
-  r.RunFor(700);
-  r.host.Close();
-  r.RunFor(2000);
-  EXPECT_EQ(Led(), kAlone);
-  ASSERT_TRUE(r.host.Reopen() && r.RunOpen());
-  r.RunFor(1100);
-  EXPECT_EQ(Led(), kDark);
-  ASSERT_TRUE(r.host.get(r.now).ok() && r.RunAnswer());
-  EXPECT_FALSE(r.host.answer.light.has_color);
-}
-
 TEST(Color, FollowsAFingerOnASliderSmoothly) {
   for (const std::uint32_t every : {30u, 100u, 250u}) {
     Colors r;

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "dial.app.hpp"  // the sizes and the key of the device
 #include "link/drivers/memory/memory.hpp"
 #include "tpp/firmware/device_codec.hpp"
 #include "tpp/firmware/v1/DeviceHost.service.hpp"
@@ -18,7 +19,8 @@ using Event = tpp::firmware::v1::PublishEventRequest;        ///< One event.
 
 /// The sizes of the host's link: the same table and channels.
 inline constexpr tpp::link::Limits kHostLimits{.max_packet = 244, .mtu = 244, .channels = dial_host_table::kChannelsNeeded, .max_message = dial_host_table::kMaxMessage,
-                                               .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = dial_host_table::kHandlersNeeded, .stream = true, .stream_window = 0};
+                                               .rx_slots = 1, .tx_slots = 1, .max_calls = 2, .handlers = dial_host_table::kHandlersNeeded, .stream = true, .stream_window = 0,
+                                               .secure = ::dial::v1::kLimits.secure};
 
 /// What the host knows of the last command it sent.
 struct Answer {

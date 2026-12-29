@@ -95,6 +95,14 @@ fn part<'a>(p: &'a Part, used: &mut BTreeMap<u32, &'a str>, out: &mut Vec<Error>
             path: path.clone(),
         });
     }
+    if let Some(h) = p.max_hold_ms.as_ref().filter(|_| p.role != Role::Output) {
+        out.push(Error::BadValue {
+            at: h.at.clone(),
+            path: format!("{path}.max_hold_ms"),
+            want: "left out: only an output (led, output, dimmer) has a hold time".into(),
+            got: h.value.to_string(),
+        });
+    }
     if !p.needs_link.value {
         return;
     }

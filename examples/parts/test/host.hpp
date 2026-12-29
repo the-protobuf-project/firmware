@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "gadget.codec.hpp"
+#include "gadget.app.hpp"  // the sizes and the key of the device
 #include "gadget/v1/GadgetHost.service.hpp"
 #include "link/drivers/memory/memory.hpp"
 
@@ -13,7 +13,8 @@ namespace gadget_test {
 
 /// The sizes of the host's link: the same table and channels as the device's, one call at a time.
 inline constexpr tpp::link::Limits kHostLimits{.max_packet = 244, .mtu = 244, .channels = gadget_host_table::kChannelsNeeded, .max_message = 64, .rx_slots = 1,
-                                               .tx_slots = 1, .max_calls = 2, .handlers = gadget_host_table::kRetired.size(), .stream = true, .stream_window = 0};
+                                               .tx_slots = 1, .max_calls = 2, .handlers = gadget_host_table::kRetired.size(), .stream = true, .stream_window = 0,
+                                               .secure = gadget::v1::kLimits.secure};
 
 /// What the host knows of the last call it made.
 struct Answer {

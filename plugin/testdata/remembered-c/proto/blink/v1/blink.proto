@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package blink.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "BlinkProto";
+option java_package = "com.example.blink.v1";
+
+// The one LED of a device. A computer reads it and switches it.
+// The firmware needs two handlers: one returns the state, one sets it.
+service Blink {
+  // Reads the LED.
+  rpc GetLed(GetLedRequest) returns (Led) {
+    option (google.api.http) = {get: "/v1/{name=led}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // Switches the LED on or off and returns the new state.
+  // This is a custom method on purpose. Update needs a FieldMask,
+  // and the paths of a FieldMask have no bound.
+  rpc SwitchLed(SwitchLedRequest) returns (Led) {
+    option (google.api.http) = {
+      post: "/v1/{name=led}:switch"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name,on";
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+// The LED. It is a singleton: the device has one, so it has no id.
+message Led {
+  option (google.api.resource) = {
+    type: "blink.example.com/Led"
+    pattern: "led"
+    singular: "led"
+    plural: "leds"
+  };
+
+  // The name of the LED. It is always "led".
+  string name = 1 [
+    (google.api.field_behavior) = IDENTIFIER,
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // True when the LED is lit.
+  bool on = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The request to read the LED.
+message GetLedRequest {
+  // The name of the LED. It is "led".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blink.example.com/Led"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+}
+
+// The request to switch the LED.
+message SwitchLedRequest {
+  // The name of the LED. It is "led".
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blink.example.com/Led"},
+    (buf.validate.field).string.max_bytes = 8
+  ];
+
+  // True to light the LED. False to put it out.
+  bool on = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// What the device remembers when its power is cut: one field of each kind.
+message Remembered {
+  // How a value is shown.
+  enum Mode {
+    // Nobody said.
+    MODE_UNSPECIFIED = 0;
+
+    // Slowly.
+    SLOW = 1;
+  }
+
+  // Two numbers. No method carries it, and it needs no bound.
+  message Speed {
+    // One number.
+    double hertz = 1;
+
+    // Another.
+    bool fixed = 2;
+  }
+
+  // A number.
+  int32 level = 1;
+
+  // A choice.
+  Mode mode = 4;
+
+  // A text.
+  string label = 2 [(buf.validate.field).string.max_bytes = 12];
+
+  // A message.
+  Speed speed = 7;
+}

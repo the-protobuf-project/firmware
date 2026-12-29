@@ -4,6 +4,7 @@
 
 use crate::specs_arduino::ARDUINO_SPECS;
 use crate::specs_build::BUILD_SPECS;
+use crate::specs_gateway::GATEWAY_SPECS;
 
 /// How to tell that a path is the thing wanted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,12 +133,13 @@ pub const SPECS: &[Spec] = &[
     },
 ];
 
-/// Every spec: those of generation, those of build and flash, and those of Arduino.
+/// Every spec: those of generation, those of build and flash, those of Arduino, and those of the gateway.
 pub fn all() -> impl Iterator<Item = &'static Spec> {
     SPECS
         .iter()
         .chain(BUILD_SPECS.iter())
         .chain(ARDUINO_SPECS.iter())
+        .chain(GATEWAY_SPECS.iter())
 }
 
 /// Returns the spec with this id, if there is one.

@@ -89,17 +89,16 @@ impl Variant {
     }
 
     /// The files of sdkconfig defaults of the entry, in the order they are passed; those that are there.
+    /// A NAME of two words, such as bluetooth-encrypted, takes sdkconfig.bluetooth first and then its own.
     pub fn defaults(&self, entry: &Path, release: bool) -> Vec<PathBuf> {
-        let own = self.name.as_ref().map(|n| format!("sdkconfig.{n}"));
-        let names = [
-            Some("sdkconfig.defaults".to_owned()),
-            own,
-            release.then(|| "sdkconfig.release".to_owned()),
-        ];
-        names
+        let name = self.name.as_deref().unwrap_or_default();
+        let words = name.match_indices('-').map(|(at, _)| &name[..at]);
+        let own = words.chain((!name.is_empty()).then_some(name));
+        ["defaults"]
             .into_iter()
-            .flatten()
-            .map(|f| entry.join(f))
+            .chain(own)
+            .chain(release.then_some("release"))
+            .map(|f| entry.join(format!("sdkconfig.{f}")))
             .filter(|p| p.is_file())
             .collect()
     }

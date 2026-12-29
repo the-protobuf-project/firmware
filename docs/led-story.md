@@ -119,7 +119,7 @@ payload, and both ends agree on its format when they connect.
 | --- | --- |
 | gRPC to gateway to device program, over a serial line and over UDP | ran on one computer, with the simulated chip (`gateway/e2e.sh`) |
 | The device leaves and comes back | ran in the same test, over UDP |
-| The ESP32-S3 image, with Link on the serial port | compiled and linked; never run on a board |
+| The ESP32-S3 image, with Link on the serial port | compiled and linked. A copy with Link on USB switched the LED of a board; Link on UART0 has not run on one |
 | FlatBuffers and Cap'n Proto schemas for `blink.proto` | written by Buffers; not used by the firmware |
 
 ## What is not there yet
@@ -129,4 +129,4 @@ payload, and both ends agree on its format when they connect.
 - **FlatBuffers as the payload** of the generated firmware.
 - **The device calling first.** Link can publish messages from the device, and gRPC can stream them. Blink has no such method.
 - **Security.** Link has no encryption yet, and the example gateway has no TLS and no sign-in. Keep both on a network you trust.
-- **A general gateway.** This one is written by hand for `Blink`. A generator could write it from any service.
+- **The generated gateway for Blink.** This one is written by hand. For a new project `gateway: true` in `firmware.yaml` makes one ([a new project](new-project.md#a-gateway-for-a-backend)), over a serial line only.

@@ -16,8 +16,8 @@ namespace dial {
 
 /// The wired pins of the project, from firmware.yaml.
 inline constexpr tpp::fw::Wire kWiring[] = {
-    {.part = "lamp", .pin = 5, .role = tpp::fw::Role::Output, .active = tpp::fw::Active::High, .safe = 0, .needs_link = false},
-    {.part = "key", .pin = 9, .role = tpp::fw::Role::Input, .active = tpp::fw::Active::Low, .safe = 0, .needs_link = false},
+    {.part = "lamp", .pin = 5, .role = tpp::fw::Role::Output, .active = tpp::fw::Active::High, .safe = 0, .needs_link = false, .max_hold_ms = 0},
+    {.part = "key", .pin = 9, .role = tpp::fw::Role::Input, .active = tpp::fw::Active::Low, .safe = 0, .needs_link = false, .max_hold_ms = 0},
 };
 /// How many pins are wired.
 inline constexpr std::size_t kWiringCount = 2;

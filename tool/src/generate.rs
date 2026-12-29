@@ -4,6 +4,8 @@
 use crate::args::Args;
 use crate::find::{Tools, Where, find};
 use crate::fsx::{self, R, Scratch, io};
+use crate::layout::Layout;
+use crate::specs_gateway::GATEWAY_NEEDS;
 use crate::stage::Job;
 use crate::variant::Variant;
 use protoc_gen_firmware::generate::{Params, load};
@@ -78,14 +80,26 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
         Err(findings) => {
             eprintln!(
                 "{findings}\nfw: {} is refused; nothing was written.",
-                variant.file()
+                if findings.starts_with("config/") {
+                    "config/".to_owned()
+                } else {
+                    variant.file()
+                }
             );
             return Ok(1);
         }
     };
+    let tools = if wiring.gateway.value {
+        find(&[NEEDS, GATEWAY_NEEDS].concat(), &a.flags, &w)?
+    } else {
+        tools
+    };
     let scratch = scratch(env)?;
     let stage = scratch.0.join("stage");
     let project = std::path::absolute(&a.project).map_err(|e| format!("fw: project: {e}"))?;
+    if wiring.config.is_some() && variant.own_gen().is_some() {
+        return Err("fw: --wiring is for a project without config/. In this one the ini files make the difference: config/bluetooth.ini, for example.".into());
+    }
     let update_lock = a.update_lock && !wiring.proto.is_empty(); // without a proto the lock is the standard one
     let job = Job {
         project: &project,
@@ -97,6 +111,7 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
         name: &wiring.name,
         proto: &wiring.proto,
         device_service: wiring.device_service,
+        gateway: wiring.gateway.value,
     };
     if let Err(e) = job.all() {
         // In --check, a lock that Link's plugin refuses is a lock that is not current.
@@ -106,12 +121,17 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
         }
         return Err(e);
     }
+    let layout = Layout::stage(&wiring, &stage, tools.need("nanopb-dir")?)?;
+    if let Some(l) = layout.as_ref().filter(|_| !a.check) {
+        l.refuse(&project)?;
+    }
     if let Some(own) = variant.own_gen() {
         return variant.settle(&stage, &project, &own, a.check);
     }
     let (made, have) = (stage.join("gen"), project.join("gen"));
     if a.check {
-        let stale = fsx::diff(&made, &have, "gen/")?;
+        let mut stale = fsx::diff(&made, &have, "gen/")?;
+        stale.extend(layout.iter().flat_map(|l| l.stale(&project)));
         stale.iter().for_each(|l| eprintln!("{l}"));
         println!(
             "{}",
@@ -146,6 +166,13 @@ pub fn run(a: &Args, exe_dir: Option<&Path>, env: &dyn Fn(&str) -> Option<String
             fs::copy(&lock, project.join("link.lock")),
         )?;
     }
-    println!("fw: wrote {} files into gen/.", fsx::files(&have)?.len());
+    let beside = match &layout {
+        Some(l) => format!(" and {} build files beside it", l.write(&project)?),
+        None => String::new(),
+    };
+    println!(
+        "fw: wrote {} files into gen/{beside}.",
+        fsx::files(&have)?.len()
+    );
     Ok(0)
 }

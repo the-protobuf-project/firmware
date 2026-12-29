@@ -1,4 +1,4 @@
-//! Tests of the build checks: one test for each message, and the two real files.
+//! Tests of the build checks: one test for each message. The real files are in check_real_tests.rs.
 
 use crate::check::{Rules, check};
 use crate::read::read;
@@ -27,18 +27,6 @@ fn release(more: &str) -> Vec<String> {
             runtime: None,
         },
     )
-}
-
-/// Reads one of the real files of the firmware repository.
-fn real(name: &str, rules: &Rules) -> Vec<String> {
-    let path = format!(
-        "{}/../examples/{name}/firmware.yaml",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    let w =
-        read(&format!("examples/{name}/firmware.yaml"), &text).unwrap_or_else(|e| panic!("{e}"));
-    check(&w, rules).iter().map(ToString::to_string).collect()
 }
 
 #[test]
@@ -86,6 +74,20 @@ fn refuses_needs_link_without_a_hold_time_or_a_pull() {
     assert!(
         e[1].starts_with("f.yaml:13: wiring.led.needs_link is true but external_pull is not set.")
     );
+}
+
+#[test]
+fn a_hold_time_is_above_zero_and_for_an_output_only() {
+    let zero = BASE.replacen("safe: off", "safe: off\n    max_hold_ms: 0", 1);
+    let e = read("f.yaml", &zero).expect_err("0 would be no limit");
+    assert!(e.to_string().contains("above 0"), "{e}");
+    assert!(with("safe: off", "safe: off\n    max_hold_ms: 1").is_empty());
+    let e = with(
+        "part: output\n    pin: 2\n    safe: off",
+        "part: button\n    pin: 2\n    max_hold_ms: 100",
+    );
+    assert_eq!(e.len(), 1);
+    assert!(e[0].contains("wiring.led.max_hold_ms"), "{e:?}");
 }
 
 #[test]
@@ -161,34 +163,4 @@ fn refuses_the_memory_transport_in_a_release_build() {
     );
     assert_eq!(e.len(), 1);
     assert!(e[0].contains("build.transports is `memory`"));
-}
-
-/// The real Blink file says `pin: unknown` until the board is chosen. It may
-/// be set while this runs, so the test accepts only the pin error, or none.
-#[test]
-fn blink_is_refused_only_for_its_pin() {
-    let e = real("blink", &Rules::default());
-    assert!(e.len() <= 1, "{e:?}");
-    assert!(
-        e.iter()
-            .all(|m| m.starts_with("examples/blink/firmware.yaml:")
-                && m.contains("wiring.led.pin is not set.")),
-        "{e:?}"
-    );
-}
-
-#[test]
-fn parking_is_refused_for_its_open_pins_and_kinds() {
-    let e = real("parking", &Rules::default());
-    assert_eq!(
-        e.iter().filter(|m| m.contains(".pin is not set.")).count(),
-        2,
-        "{e:?}"
-    );
-    assert_eq!(
-        e.iter().filter(|m| m.contains(".kind is not set.")).count(),
-        2,
-        "{e:?}"
-    );
-    assert_eq!(e.len(), 4);
 }

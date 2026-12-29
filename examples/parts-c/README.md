@@ -24,11 +24,13 @@ Each part of `firmware.yaml` is a member of `app->parts`; the functions are in `
 
 The build needs a C++20 compiler, as for `../blink-c`: the runner, the parts and the link are the C++ library. The owner's file and the headers it includes are C11.
 
-**Nothing has run on a board.** The tests ran on a computer.
+**It ran on a board**, an ESP32-S3 over USB, on 28 December 2026, before the project got its `config/`: 17 of 17 checks passed, the same as for `../parts`. The build of today is compiled, and its tests ran on a computer.
+
+The project has the layout of [`fw new`](../../docs/new-project.md): `config/` says USB or Bluetooth, encryption, the name and the console, and the build files are generated.
 
 ```sh
-cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> [-DTPP_SANITIZE=ON]
-cmake --build BUILD && ctest --test-dir BUILD --output-on-failure
+fw test            # builds into build/host and runs the tests
+fw build           # the firmware for the ESP32-S3, with ESP-IDF
 ```
 
-`gadget_c_test` is the test source of `../parts`, unchanged, on the C app; `gadget_c_small_test` tests a table with a method and an event left out.
+`gadget_c_test` is the test source of `../parts`, unchanged, on the C app; `gadget_c_small_test` (`test/small/`) tests a table with a method and an event left out. `test/more.cmake` adds both to the generated build.

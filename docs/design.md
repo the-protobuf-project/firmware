@@ -4,7 +4,7 @@
 
 **What was read.** Link as read-only snapshots, in two steps. Step 2: runtime-cpp `18bf2f6` and link `403cb23`. Step 3: runtime-cpp `ae96e81` and link `60d1346`. A mark about Link written in step 2 and not read again in step 3 was read at the step 2 snapshots. Also the notes of step 2 (`docs/notes/`), the sketches `design/blink`, `design/commands`, `design/editions`, `design/prefix`, `design/parking` and `design/power`, the examples `examples/blink` and `examples/parking`, `proto/`, and some vendor files on this computer. Yesterday's notes are not kept: a fact that rests only on them is marked [assumed: from yesterday's notes]. Link moves fast, so every claim about Link is checked in the snapshots.
 
-**Nothing in this design has run on a board.** "Compiled" is not "tested". "Ran on this computer" is not "ran on a board". Link says the same about itself: nothing of Link has run on hardware [checked: rt:link/platforms/README.md:236].
+**When this was written, nothing in this design had run on a board.** What has run since is in the READMEs of `examples/build-light` and `examples/parts`. "Compiled" is not "tested". "Ran on this computer" is not "ran on a board". Link says the same about itself: nothing of Link has run on hardware [checked: rt:link/platforms/README.md:236].
 
 ## Goals
 
@@ -109,6 +109,7 @@ Each part has a **Decision.**, the details, **Rejected.** (one alternative) and 
 | 14 Generated | [generated.md](design/generated.md) | All runtime code lives in runtime-cpp. A pair file and an API number tie the repositories. `protoc-gen-firmware` (Rust) reads `firmware.yaml` and Link's contract JSON. | The runtime inside the firmware repository. A generator after the first build. |
 | 15 Folders, build, flash | [folders-build-flash.md](design/folders-build-flash.md) | Three layouts. One tool `fw` that calls each framework's own build and one careful flash command. | A build system of our own in place of each framework's. |
 | Parking sensor | [parking.md](design/parking.md) | The second application, on the real protos: 127 code lines (169 in all), 53 tests that ran on this computer. It keeps what must survive a deep sleep in `kept`, and a report that cannot go waits there until a session opens. A lost report is repaired by the next one. The interval is a setting; there is no `SetInterval`. | A `SetInterval` method. |
+| Gateway | [gateway.md](design/gateway.md) | Built, tested on a computer and not with a board: a Rust program that passes the bytes of a message between gRPC and Link; the gRPC side from `protoc-gen-service`, one generated row for each method. | A C++ gateway that copies fields, as `examples/build-light` had. |
 | Pico store | [pico-store.md](design/pico-store.md) | A log of 256-byte records in four sectors below BTstack's bank, at most 8 keys of at most 240 bytes. We write it (about 250 lines [estimate]). | A file system (LittleFS). |
 
 ## Decisions for the owner
@@ -160,11 +161,12 @@ This list keeps what concerns the whole. Each part has its own list. Read them w
 - [generated.md](design/generated.md): "Open, in one place" and "Not checked".
 - [folders-build-flash.md](design/folders-build-flash.md): "Open" and "Not checked".
 - [pico-store.md](design/pico-store.md): "Open".
+- [gateway.md](design/gateway.md): "Open".
 - [parking.md](design/parking.md): what it says is not shown.
 
 The whole:
 
-- **Nothing ran on a board.** Five sketches ran on this Mac only: `design/blink` (7 tests), `design/commands`, `design/prefix`, `design/parking` (53 tests, including a simulated deep sleep and a simulated session on demand) and the calculation of `design/power`. Everything else was read. No generator, no `fw`, no library, no hw implementation, no store and no board file exists.
+- **Nothing ran on a board** when this was written. Five sketches ran on this Mac only: `design/blink` (7 tests), `design/commands`, `design/prefix`, `design/parking` (53 tests, including a simulated deep sleep and a simulated session on demand) and the calculation of `design/power`. Everything else was read. No generator, no `fw`, no library, no hw implementation, no store and no board file exists.
 - **The diagrams of step 2 were not drawn again in step 3.** They are `layers`, `running` and `life` in `docs/assets/`. Their `.diagram.ts` files were read against the parts and not edited. Words that do not agree any more:
   - `life`: the box Updating says "reserved". Part 4 and part 12 now enter Updating through our own update commands. There is also no arrow for a wake from deep sleep into Boot, and nothing for a wake with the transports off (LinkWait without a radio, part 4). Those two are omissions, not wrong words.
   - `running`: the box run_due says "records, alarms, pump". In an on-demand build the pump runs only while a session is wanted (part 3), and the watchdog feed of parts 3 and 11 is not drawn, although the text under the picture in shape.md names it. The box wait says "sleeps until the next alarm": it ends at the earliest of the next alarm, Link's next time and the end of a wait for a session.

@@ -16,6 +16,7 @@
 
 namespace buildlight::v1 {
 using Light = ::buildlight_v1_Light;  ///< The message Light, as nanopb made it.
+using Remembered = ::buildlight_v1_Remembered;  ///< The message Remembered, as nanopb made it.
 using GetLightRequest = ::buildlight_v1_GetLightRequest;  ///< The message GetLightRequest, as nanopb made it.
 using ReportBuildRequest = ::buildlight_v1_ReportBuildRequest;  ///< The message ReportBuildRequest, as nanopb made it.
 using ShowColorRequest = ::buildlight_v1_ShowColorRequest;  ///< The message ShowColorRequest, as nanopb made it.

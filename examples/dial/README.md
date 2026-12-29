@@ -13,11 +13,11 @@ defaults in `firmware.yaml`, and `device_service: true`. A host then lists, read
 - `pairing_code` has `INPUT_ONLY`: it is a secret, and the device never sends it back.
 - Setting 19000 is the library's own: how long the button must be held to give the claim up, in milliseconds.
 
-> **Status: draft.** Tested on a computer, on the simulated chip over Link's memory wire. **Nothing here has run on a board**, and there is no ESP-IDF entry.
+> **Status: draft.** Tested on a computer, on the simulated chip over Link's memory wire. The ESP32-S3 image compiles and links. **Nothing here has run on a board.**
 
-`gen/` is made by `fw generate --project .` and is committed.
+The project has the layout of [`fw new`](../../docs/new-project.md): `config/` says USB or Bluetooth, encryption, the name and the console, and the build files are generated.
 
 ```sh
-cmake -S . -B BUILD -DTPP_RUNTIME_CPP=<runtime-cpp> -DTPP_NANOPB_DIR=<nanopb> [-DTPP_SANITIZE=ON]
-cmake --build BUILD && ctest --test-dir BUILD --output-on-failure
+fw test            # builds into build/host and runs the tests
+fw build           # the firmware for the ESP32-S3, with ESP-IDF
 ```

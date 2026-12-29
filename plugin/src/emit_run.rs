@@ -2,7 +2,7 @@
 
 use crate::generate::{Params, load, params, read_file, wiring_hpp};
 use crate::model::{Language, Wiring};
-use crate::{emit, emit_c, emit_device, emit_entry, emit_model, framework, pin_table};
+use crate::{emit, emit_c, emit_device, emit_entry, emit_model, encryption, framework, pin_table};
 use kiln_abi::header::{self, Info};
 use kiln_abi::irv1;
 use kiln_abi::plugin::{Gen, GenResult};
@@ -31,6 +31,7 @@ pub fn render_all(
         ..Info::default()
     };
     let head = header::render("//", &info);
+    let hash_head = header::render("#", &info);
     let stem = format!("gen/firmware/{}", w.name);
     let mut files = vec![(
         format!("{stem}.wiring.hpp"),
@@ -54,8 +55,24 @@ pub fn render_all(
             emit_device::bare_app(&proj, &head)
         } else {
             files.push((format!("{stem}.codec.hpp"), emit::codec(&proj, &head)));
+            files.push((
+                format!("gen/host/{}.ctl.cpp", w.name),
+                crate::emit_ctl::ctl_cpp(&proj, f, &head)?,
+            ));
             emit::app(&proj, &head)
         };
+        if w.gateway.value {
+            use crate::emit_gateway::{handlers, table};
+            let service = &f.services[0]; // emit_model::project has checked that there is one
+            files.push((
+                "gen/gateway/src/table.rs".into(),
+                table(service, &contract, &head)?,
+            ));
+            files.push((
+                "gen/gateway/src/handlers.rs".into(),
+                handlers(service, &head),
+            ));
+        }
         if let Some(c) = &w.claim {
             app = crate::claim::add(app, &proj, &emit_model::ident(&c.value))?;
         }
@@ -67,6 +84,16 @@ pub fn render_all(
                 claim: w.claim.is_some(),
             });
         }
+        if !w.proto.is_empty() {
+            proj.remembered = crate::remembered::values(f)?;
+        }
+        if !proj.remembered.is_empty() {
+            app = crate::emit_remembered::add(app, &proj, &proj.remembered, w.claim.is_some())?;
+            files.push((
+                format!("{stem}.remembered.hpp"),
+                crate::emit_remembered::remembered_hpp(&proj, &proj.remembered, &head),
+            ));
+        }
         if !w.device_service && crate::settings_service::message(f).is_some() {
             app = crate::settings_service::note(app, &w.proto)?;
         }
@@ -76,10 +103,35 @@ pub fn render_all(
                 crate::emit_settings::settings_hpp(&w.name, &rows, &head),
             ));
         }
+        if let Some(key) = &w.encryption {
+            app = encryption::add(app, key.value)?;
+            files.push((encryption::MARKER.into(), encryption::marker(&hash_head)));
+        } else if w.config.is_some() {
+            app = encryption::add_switch(app)?;
+            files.push((
+                encryption::MARKER.into(),
+                encryption::marker_switch(&hash_head),
+            ));
+        }
         files.push((format!("{stem}.app.hpp"), app));
         let mut main = emit_entry::main_cpp(&proj, &head);
         let mut board = match w.build.framework.value.as_str() {
-            framework::ESP_IDF => Some(("app_main.cpp", emit_entry::app_main_cpp(&proj, &head))),
+            framework::ESP_IDF => {
+                let text = if w.config.is_some() {
+                    crate::emit_switch::app_main_cpp(&proj, &head)
+                } else {
+                    emit_entry::app_main_cpp(&proj, &head)
+                };
+                let secure = w.encryption.is_some();
+                Some((
+                    "app_main.cpp",
+                    if secure {
+                        encryption::entry(&text)
+                    } else {
+                        text
+                    },
+                ))
+            }
             framework::ARDUINO => Some(("ino", crate::emit_sketch::sketch(&proj, &head))),
             _ => None,
         };

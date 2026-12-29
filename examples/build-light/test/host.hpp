@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "buildlight.codec.hpp"
+#include "buildlight.app.hpp"  // the sizes and the key of the device
 #include "buildlight/v1/BuildLightHost.service.hpp"
 #include "link/drivers/memory/memory.hpp"
 
@@ -19,7 +19,15 @@ struct Raw {
 
 /// The sizes of the host's link: the same table and channels, and room for a larger message than the device accepts, so that the host can try to send it.
 inline constexpr tpp::link::Limits kHostLimits{.max_packet = 244, .mtu = 244, .channels = buildlight_host_table::kChannelsNeeded, .max_message = 64, .rx_slots = 1,
-                                               .tx_slots = 1, .max_calls = 2, .handlers = buildlight_host_table::kRetired.size(), .stream = true, .stream_window = 0};
+                                               .tx_slots = 1, .max_calls = 2, .handlers = buildlight_host_table::kRetired.size(), .stream = true, .stream_window = 0,
+                                               .secure = buildlight::v1::kLimits.secure};
+
+/// The same for a host that has no key (keyless): it speaks plain to a device with encryption.
+inline constexpr tpp::link::Limits kKeylessLimits = [] {
+  tpp::link::Limits l = kHostLimits;
+  l.secure = false;
+  return l;
+}();
 
 /// What the host knows of the last call it made.
 struct Answer {
@@ -51,12 +59,14 @@ class Host {
   void Close() { conn_.close(); }
   Answer answer;        ///< What the last call got.
   bool opened = false;  ///< The session was opened (Ev::Open was seen).
+  bool keyless = false; ///< Set before Start: the host has no key, also when the device has one (config/encryption.ini).
 
  private:
   /// Keeps what a call ended with.
   void Take(const tpp::link::Outcome<buildlight::v1::Light>& o) { answer = Answer{true, o.status, o.value}; }
   tpp::link::memory::End end_;                                  ///< The end of the wire.
   tpp::link::Storage<kHostLimits> store_;                       ///< All the memory of the host's link.
+  tpp::link::Storage<kKeylessLimits> keyless_store_;            ///< The same without a key.
   tpp::link::Connection conn_;                                  ///< The link.
   std::optional<buildlight::v1::host_link::BuildLight> service_;  ///< The service on the link.
   tpp::link::Call call_;                                        ///< The call in flight; dropping it would cancel it, so it is kept until done.

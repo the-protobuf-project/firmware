@@ -42,7 +42,7 @@ It reads four inputs and writes five files; the wiring table needs only `firmwar
 project's `firmware.yaml`, checks the wiring, and writes files under
 `gen/firmware/`.
 
-**Real now** (written, tested on this computer, not run on a board):
+**Real now** (written and tested on this computer; on a board only what the entries of `examples/build-light`, `parts` and `parts-c` use):
 
 - The parameters `wiring=PATH` (firmware.yaml), `contract=PATH` (Link's
   contract JSON, which switches on the four files that follow), `runtime=PATH` (the runtime-cpp checkout) and
@@ -59,9 +59,11 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   `runtime=` has no folder for, and a development switch (`dev_open_radio`,
   `dev_identity`, `pins: open`, the memory transport) with `release=true`.
 - `gen/firmware/NAME.wiring.hpp`: a constexpr table of the wired pins (part,
-  pin, role, active level, safe level, `needs_link`) in namespace `NAME`.
+  pin, role, active level, safe level, `needs_link`, `max_hold_ms`) in namespace `NAME`.
   It includes `<tpp/firmware/wiring.hpp>`, where the device library defines
   the row type.
+- `max_hold_ms: N` (1 or more, for an output): the device puts the output at its safe level when the application has not written it for
+  N ms, with a link or without one. A repeated write of the same value starts the time again. It is required with `needs_link: true` and allowed without it.
 
 - With `contract=`, four more files in `gen/firmware/`: `NAME.codec.hpp` (the
   codec lines), `NAME.app.hpp` (the application base), `NAME.main.cpp` (the entry
@@ -80,7 +82,7 @@ project's `firmware.yaml`, checks the wiring, and writes files under
 
 - The claim, off by default: the line `claim: BUTTON` at the top of
   `firmware.yaml` names a wired button. A new device then waits, outputs safe,
-  until a host sends the command `claim`; holding the button gives the claim up. That is a factory reset: the settings and their secrets are erased first.
+  until a host sends the command `claim`; holding the button gives the claim up. That is a factory reset: the settings, their secrets and the remembered values are erased first.
   The store keeps room for the claim and the settings: an application's own keys are refused before it is used (on NVS that is likely, not guaranteed).
   Without the line the output is unchanged. **The claim is a flag and no
   protection: it has no secret.**
@@ -92,7 +94,14 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   (`examples/bench`), and no `NAME.codec.hpp`.
 
 - The transport: `transports: [bluetooth]` (ESP32-S3 with ESP-IDF only, and alone in the list, as `usb` is) writes an entry that starts Bluetooth
-  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted: anyone in range can use the service.
+  through Link. The name in the air is `find: name:`, else the name of the project. The connection is not encrypted, unless the next block is there: anyone in range can use the service.
+
+- `gateway: true` in `firmware.yaml` (default false): two Rust files, `gen/gateway/src/table.rs` (the digests and a row for each method, from Link's contract) and `src/handlers.rs`. `fw` makes the rest of
+  that program ([../tool/README.md](../tool/README.md)). It is refused without a proto, without a cable in `transports:`, and for a topic or a call that the device makes. Streams are carried.
+
+- Encryption, off by default: the block `encryption:` with `key_id: N` (0 to 255) turns on Link's own protection with a pre-shared key. The entries then set `Limits::secure` and `Config::security`, and one more file,
+  `gen/firmware/encryption.cmake`, tells the build. In a project with `config/`, `config/encryption.ini` says it instead and the output is the same for both values. The key is never in `firmware.yaml` or `gen/`: `fw key new` makes it ([../tool/README.md](../tool/README.md)). Not with `framework: arduino`.
+  The one place that decides is `src/encryption.rs`. What it protects and what it does not: runtime-cpp, `firmware/README.md`, "Encryption".
 
 - The settings: with `device_service: true`, each field of a message `Settings` in the project's proto is a setting that a host reads and
   writes by field number. One more file, `NAME.settings.hpp`, has their table; the range comes from `buf.validate`, the default from the block
@@ -106,9 +115,19 @@ project's `firmware.yaml`, checks the wiring, and writes files under
   A `settings:` block without `device_service: true` is refused with its line. A message `Settings` in the proto without the service is no error, because
   the product may use that name for a message of its own: no setting is made, and `NAME.app.hpp` says so in the comment of the base.
 
+- What the device remembers over a power cut: each field of a top-level message `Remembered` in the project's proto, a value of its own. The message is found by its name, as `Settings` is, so
+  no option and no import is needed, and a field can be renamed freely. One more file, `NAME.remembered.hpp`, has the values with their store keys (1000 + the field number); the application base gets
+  the member `remembered` and loads it before `started()`. With `claim:` they belong to the owner: a factory reset and a claim erase them, those of fields that are gone too. In C++: `remembered.color.get(v)`, `.keep(v)`, `.forget()`; in C: `NAME_remembered_color_get(app, &v)`, `_keep`, `_forget`.
+  A field is a number, a bool, an enum, a message, or a string with `max_bytes` (a `char` array in both languages). A message with strings, bytes or lists in it must be one that a method carries, because only those have
+  bounds. Not taken: lists, maps, `oneof` members, a field of type `bytes`, types of another file, field numbers above 999, and more than 4 fields, the room that the smallest store has. The shape number of a value
+  covers its types, field numbers, rules and enum numbers: when one of them changes, the stored value is ignored after the update. No method carries the message, so Link's ids and the digest stay as they are.
+
+- The command-line client: `gen/host/NAME.ctl.cpp`, with one command for each method, streams too, and one flag for each field. It is a table and a `main()`; the code is the library `firmware/ctl` of
+  runtime-cpp. The comments of the proto are its help. The name of a singleton (`"led"`) is filled in. The host build of a new project makes it; a project with its own CMake files adds it as
+  `examples/kinds/CMakeLists.txt` does. It is C++ because Link's runtime for a computer is. A project with only the standard device service gets none.
+
 **Comes next:** the build check of the wired pins against the board's pin table (refused and
-strapping pins, wake pins; today only the device checks, for commands), the build files of each framework, and the
-`max_hold_ms` column of the wiring table.
+strapping pins, wake pins; today only the device checks, for commands), and the build files of each framework.
 
 ```console
 $ kiln --emit=firmware=out -C firmware.wiring=firmware.yaml proto
@@ -128,8 +147,14 @@ src/yaml*.rs        the YAML reader (lines, scalars, lists, tree)
 src/model.rs        the typed wiring: build, parts, settings, switches
 src/read*.rs        firmware.yaml into the model, with the shape errors
 src/settings*.rs    the message Settings into rows, with their ranges and defaults; emit_settings.rs writes them
+src/emit_ctl.rs     the command-line client
+src/remembered*.rs  the message Remembered into values, with their shape numbers; emit_remembered.rs and emit_c_remembered.rs write them
+src/emit_gateway.rs the table and the handlers of the gateway
 src/pin_table.rs    the pin table of a board, for the device service
 src/emit*.rs        the application base, the codec lines, the entries; emit_device.rs the device service
+src/config*.rs      the folder config/: ini.rs reads a file, config_topics.rs is the table of the keys, config_check.rs compares them with firmware.yaml
+src/emit_switch.rs  the entry of a project with config/: the wire, Bluetooth, or a choice between them
+src/encryption.rs   the block encryption:, the one place that decides it, and what it adds to the output
 src/framework.rs    the known frameworks, libraries:; arduino_names.rs has the names that Arduino takes; emit_sketch.rs writes NAME.ino
 src/check.rs        the build checks of safety-and-faults.md, part 9
 src/error*.rs       the one error type and its words

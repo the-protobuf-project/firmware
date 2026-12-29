@@ -3,7 +3,12 @@
 A device with one LED that a computer switches over Link. The owner writes `app/app.hpp` (two handlers), `firmware.yaml` and `proto/`; `gen/` is generated and is
 committed. **The same app source builds for a computer and for the ESP32-S3.** The LED of `firmware.yaml` is the board's built-in addressable RGB LED (`kind: ws2812`).
 
-**Nothing has run on a board.** On this computer the tests pass and the device program talks to `blink_ctl` over a pseudo-terminal; the ESP32-S3 image compiles and links.
+> **Which way is which.** This is the smallest project that shows every step by hand: its own `CMakeLists.txt`, its own ESP-IDF project in `esp-idf/`, and `transports:` in `firmware.yaml`. For a project of your
+> own use [`fw new`](../../docs/new-project.md): `config/` says USB or Bluetooth and the rest, and the build files are generated. [`../build-light`](../build-light), [`../parts`](../parts),
+> [`../dial`](../dial) and [`../bench`](../bench) have that layout.
+
+**It ran on a board**, an ESP32-S3 with its LED on GPIO 48, on 28 December 2026: the LED switched, and a person saw it blink. That was a copy of this project with `pin: 48` and `transports: [usb]`,
+built before the changes of that evening. The project as it is here, with Link on UART0, has not run on a board. On this computer the tests pass and the device program talks to `blink_ctl` over a pseudo-terminal; the ESP32-S3 image compiles and links.
 
 <p align="center">
   <img src="../../docs/assets/blink-run.svg" alt="From boot to a switched LED: the device sets its outputs safe, the link opens and the handshake runs; then blink_ctl on switches the LED and the device answers." width="900">
@@ -53,11 +58,11 @@ export TPP_RUNTIME_CPP=<runtime-cpp> TPP_NANOPB_DIR=<nanopb> TPP_WIRING=firmware
 idf.py -C esp-idf -B BUILD-IDF set-target esp32s3 build
 ```
 
-The image compiles and links. It was not run on a board.
+The image compiles and links. This image was not run on a board; a copy with another pin and transport was (see the top).
 
 ## Flash and switch the LED
 
-Flashing needs **esptool 5.x**, which ESP-IDF 6.1 brings: `idf.py -B BUILD-IDF -p PORT flash`. Nobody has flashed this image. With the board's USB-serial bridge on UART0
+Flashing needs **esptool 5.x**, which ESP-IDF 6.1 brings: `idf.py -B BUILD-IDF -p PORT flash`. With the board's USB-serial bridge on UART0
 (GPIO 43 and 44), the same cable carries Link; the console is on the chip's USB Serial/JTAG. Other boards: change the pins in menuconfig, "Link".
 
 ```sh
@@ -71,5 +76,5 @@ when the port cannot be opened, nothing answers, or the call fails.
 
 ## Not there yet
 
-- A board: no run on one; the LED pin is `unknown`.
+- A run on a board with Link on UART0. The LED pin is `unknown` until you set it.
 - The standard `Device` service is not served: Link answers its ids as Unimplemented. `device_service: true` in `firmware.yaml` turns it on ([`../bench`](../bench)); it is off here to keep the image small.

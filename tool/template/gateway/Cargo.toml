@@ -1,0 +1,31 @@
+# @MARK@ The gateway of @NAME@: gRPC for a backend; Link and the serial port for the device. Build it: fw build --gateway
+[package]
+name = "@NAME@_gateway"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The server. A fixed commit, never a branch.
+config = { package = "tpp-config", git = "https://github.com/the-protobuf-project/runtime-rs", rev = "@REV@" }
+grpc = { package = "tpp-grpc", git = "https://github.com/the-protobuf-project/runtime-rs", rev = "@REV@", default-features = false, features = ["tls"] }
+prost = "0.14"
+prost-reflect = { version = "0.16", features = ["serde"] }
+prost-types = "0.14"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
+tonic = "0.14"
+tonic-prost = "0.14"
+# Link, from the runtime-cpp of this computer: fw build --gateway makes build/link-host a link to it.
+tpp-link-host = { path = "../../build/link-host" }
+
+[build-dependencies]
+prost = "0.14"
+prost-types = "0.14"
+tonic-prost-build = "0.14"
+
+# Smaller files in build/.
+[profile.dev]
+debug = false
+
+[workspace]

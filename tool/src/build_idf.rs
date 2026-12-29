@@ -1,6 +1,6 @@
 //! The ESP-IDF build of `fw build`: the cmake and ninja calls of the T2 recipe,
 //! with every path from a flag or a variable, into `build/BOARD-FRAMEWORK/`.
-//! The project's own CMake entry (the folder `esp-idf/`) is not written by fw.
+//! The CMake entry is the project's own folder `esp-idf/`, or, with config/, the one that fw generate writes (layout.rs).
 
 use crate::buildinfo::{BuildInfo, json_field, parse_size, sdk_value};
 use crate::call::Say;
@@ -9,8 +9,17 @@ use crate::idf_env::Idf;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The folder of the project that holds the ESP-IDF CMake project.
+/// The folder of the project that holds the ESP-IDF CMake project, in a project without config/.
 pub const ENTRY: &str = "esp-idf";
+
+/// The folder of the ESP-IDF CMake project, there or not: the project itself when fw writes the build files.
+pub fn folder(project: &Path) -> PathBuf {
+    if crate::layout::has_config(project) {
+        project.to_path_buf()
+    } else {
+        project.join(ENTRY)
+    }
+}
 
 /// What a build of one project is called for: the paths, and the options.
 pub struct Job<'a> {
@@ -32,7 +41,7 @@ pub struct Job<'a> {
 
 /// Returns the entry folder, or says what is missing.
 pub fn entry(project: &Path) -> R<PathBuf> {
-    let e = project.join(ENTRY);
+    let e = folder(project);
     if e.join("CMakeLists.txt").is_file() {
         return Ok(e);
     }

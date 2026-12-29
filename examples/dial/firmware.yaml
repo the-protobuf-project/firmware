@@ -7,7 +7,6 @@ claim: key              # nobody can use a new device before a host claimed it; 
 build:
   board: esp32s3
   framework: esp-idf
-  transports: [serial]
 wiring:
   lamp:
     part: dimmer
