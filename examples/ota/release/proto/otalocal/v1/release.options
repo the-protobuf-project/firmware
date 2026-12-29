@@ -1,0 +1,3 @@
+# Bounds of the release file for nanopb.
+otalocal.v1.LocalDevicePart.body max_size:108
+otalocal.v1.LocalDevicePart.signature max_size:64

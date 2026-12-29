@@ -1,0 +1,8 @@
+# Bounds for nanopb. What this sample refuses has room for one, so that the refusal can name it.
+protobuf.rfc9124.manifest.v1.Manifest.device_classes max_count:2
+protobuf.rfc9124.manifest.v1.Manifest.device_ids max_count:2 max_size:16
+protobuf.rfc9124.manifest.v1.Manifest.components max_count:2
+protobuf.rfc9124.manifest.v1.Manifest.dependencies max_count:1
+protobuf.rfc9124.manifest.v1.Manifest.aliases max_count:1
+protobuf.rfc9124.manifest.v1.Manifest.instructions max_count:1
+protobuf.rfc9124.manifest.v1.Manifest.descriptions max_count:1
