@@ -30,6 +30,23 @@ jobs:
         run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
+      # The plugin's cases run through kiln itself.
+      - name: Install kiln
+        if: matrix.crate == 'plugin'
+        env:
+          KILN_VERSION: v0.4.5
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=linux-amd64 sum=bd5e7e50ae4959ab32757892fddaecfa66a28c4364aaf6034299aa571b2681d5 ;;
+            macOS-ARM64) platform=darwin-arm64 sum=be8a1eb8ac8c21a6008c6ed20a4ba048c76716e4d3cb3f0f986c3a7d488f4fc3 ;;
+            *) echo "no kiln is pinned for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          archive=kiln-$KILN_VERSION-$platform.tar.gz
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/the-protobuf-project/kiln/releases/download/$KILN_VERSION/$archive"
+          echo "$sum  $archive" | shasum -a 256 -c -
+          mkdir -p bin && tar -xzf "$archive" -C bin kiln
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       # The tests that need protoc, nanopb or a vendor tool say SKIPPED here and pass.
       - run: cargo test --locked
 
