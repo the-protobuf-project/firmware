@@ -12,10 +12,10 @@ by itself.
 | --- | --- |
 | The whole story on a computer | ran: the real application, the real update service, the real sender and real signatures. The flash, the bootloader and the board are simulated |
 | A cut and a resume, a wrong signature, no confirmation, the power cut at each step of the switch | ran, in the same way |
-| The images of versions 1, 2 and 3 for the ESP32-S3 | **compiled only**, with the network blocked. **None has run on a board** |
+| The images of versions 1, 2 and 3 for the ESP32-S3 | ran on one ESP32-S3 over USB on 2026-12-29: the update from 1 to 2 with a cut and a resume, the return from 3 to 2, and ten refusals: two by the sender, eight by the board, a valid program under the release of another one included |
 | The same over Bluetooth | version 2 compiled. Not run, and the debugger on a phone does not take this device yet (see [Bluetooth](#bluetooth)) |
 
-The part of runtime-cpp that writes the ESP32-S3's slots has never run on a board either.
+Not tried on a board: a power cut during the update. The tests on a computer do that.
 
 ## How it goes
 
@@ -45,7 +45,7 @@ ctest --test-dir build/host --output-on-failure     # about 70 seconds: version 
 
 ## Put it on a board
 
-An ESP32-S3 with 8 MB of flash and an RGB LED on GPIO 48 (`firmware.yaml`; then `tools/generate.sh`). **None of this has run on a board.**
+An ESP32-S3 with 8 MB of flash and an RGB LED on GPIO 48 (`firmware.yaml`; then `tools/generate.sh`).
 
 **1. Two key pairs, once.** Git ignores all four files. The private ones can be read by you alone (mode 0600) and are never printed.
 
