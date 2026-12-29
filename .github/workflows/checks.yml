@@ -1,0 +1,58 @@
+# The generator, the tool and every example, on a computer. No board and no radio is involved.
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: ${{ matrix.crate }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [plugin, tool]
+        os: [ubuntu-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: ${{ matrix.crate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The newest stable Rust
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # The tests that need protoc, nanopb or a vendor tool say SKIPPED here and pass.
+      - run: cargo test --locked
+
+  examples:
+    name: examples on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: firmware
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: the-protobuf-project/runtime-cpp
+          path: runtime-cpp
+      # nanopb 0.4.9.3 (zlib licence), the commit that runtime-cpp tests with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nanopb/nanopb
+          ref: 93550bb52a6216a7396d0a168a42b3a88223d811
+          path: nanopb
+      - name: Build every example from its committed files, and run its tests
+        run: firmware/scripts/test-examples.sh runtime-cpp nanopb

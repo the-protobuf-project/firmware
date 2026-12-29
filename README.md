@@ -100,7 +100,7 @@ The firmware repository, the runtime-cpp checkout and your project are three sep
 
 | Code | Repository | Exists today? |
 | --- | --- | --- |
-| Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | On the branch `feat/firmware`. 99 tests ran on a computer |
+| Device library: runner, parts, hardware functions, boards | `runtime-cpp`, folder `firmware/` | Yes |
 | Clients for the other end | `runtime-kotlin`, `runtime-go`, `runtime-rs`, folder `firmware/` | No |
 | Generator and command-line tool `fw` | here: `plugin/`, `tool/` | Yes, in part (see the table above) |
 | Project template | here: `tool/template/` | Yes, for the ESP32-S3 |
