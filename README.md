@@ -73,6 +73,7 @@ A backend calls the LED with gRPC, and the gateway makes the same call to the de
    [`examples/dial-c`](examples/dial-c) reads settings in C.
    [`examples/kinds`](examples/kinds) tests the generated command-line client.
    [`examples/build-light`](examples/build-light) shows on the board's RGB LED how a software build is going ([README](examples/build-light/README.md)).
+   [`examples/ota`](examples/ota) replaces its own program over Link: signed, on trial, and back by itself when it is broken. Tested on a computer, not yet on a board ([README](examples/ota/README.md)).
 3. [`docs/design.md`](docs/design.md): every decision in one table, with links to the details.
 4. [`docs/design/parking.md`](docs/design/parking.md): a battery parking sensor, all the way through.
 
