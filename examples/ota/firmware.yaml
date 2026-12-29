@@ -1,0 +1,15 @@
+# The OTA light: what is wired to which pin. After a change here: tools/generate.sh
+firmware: v1
+name: otalight
+proto: proto/otalight/v1/otalight.proto
+build:
+  board: esp32s3        # the name of Link's board folder
+  framework: esp-idf
+  transports: [serial]  # Link on the USB cable. esp-idf/ has its own entry, so this only satisfies the plugin
+wiring:
+  led:
+    part: led
+    kind: ws2812        # the board's built-in addressable RGB LED (one data pin)
+    pin: 48             # the ESP32-S3 with 8 MB of flash that examples/build-light was tried on. Another board can differ: check the print on yours
+    active: high
+    safe: "off"         # dark at start. Quoted: an unquoted off is the boolean false in YAML 1.1
